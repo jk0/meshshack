@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RawPacketFeedView } from '../components/RawPacketFeedView';
+import { PACKET_FEED_STATS_HIDDEN_KEY, RawPacketFeedView } from '../components/RawPacketFeedView';
 import { api } from '../api';
 import { HISTORY_PACKET_CAP } from '../hooks/usePacketHistory';
 import { recordRawPacket, resetRawPacketStore, seedRawPacketStore } from '../stores/rawPacketStore';
@@ -115,9 +115,26 @@ function renderView({
   return render(<RawPacketFeedView contacts={contacts} channels={channels} />);
 }
 
+function stubDesktop() {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 768px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+  );
+}
+
 describe('RawPacketFeedView', () => {
   beforeEach(() => {
     resetRawPacketStore();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -197,6 +214,35 @@ describe('RawPacketFeedView', () => {
     expect(screen.getByText('Packet Types')).toBeInTheDocument();
     expect(screen.getByText('Hop Byte Width')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /hide stats/i })).toBeInTheDocument();
+  });
+
+  it('keeps stats hidden on desktop after the user hides them', () => {
+    stubDesktop();
+
+    const first = renderView();
+    fireEvent.click(screen.getByRole('button', { name: /hide stats/i }));
+    expect(screen.queryByText('Packet Types')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderView();
+
+    expect(screen.queryByText('Packet Types')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /show stats/i })).toBeInTheDocument();
+  });
+
+  it('shows stats again by default once the user shows them', () => {
+    stubDesktop();
+    localStorage.setItem(PACKET_FEED_STATS_HIDDEN_KEY, 'true');
+
+    const first = renderView();
+    fireEvent.click(screen.getByRole('button', { name: /show stats/i }));
+    expect(screen.getByText('Packet Types')).toBeInTheDocument();
+    first.unmount();
+
+    renderView();
+
+    expect(screen.getByText('Packet Types')).toBeInTheDocument();
+    expect(localStorage.getItem(PACKET_FEED_STATS_HIDDEN_KEY)).toBeNull();
   });
 
   it('refreshes coverage when packet or session props update without counter deltas', () => {
