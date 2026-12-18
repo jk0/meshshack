@@ -53,6 +53,7 @@ describe('useRepeaterDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetRepeaterDashboardCacheForTests();
+    localStorage.clear();
   });
 
   it('starts with logged out state', () => {
@@ -80,6 +81,67 @@ describe('useRepeaterDashboard', () => {
     expect(result.current.lastLoginAttempt?.heardBack).toBe(true);
     expect(result.current.lastLoginAttempt?.outcome).toBe('confirmed');
     expect(mockApi.repeaterLogin).toHaveBeenCalledWith(REPEATER_KEY, 'secret');
+  });
+
+  describe('after a page reload', () => {
+    // A reload drops the in-memory cache but keeps localStorage.
+    const reload = () => {
+      resetRepeaterDashboardCacheForTests();
+      return renderHook(() => useRepeaterDashboard(repeaterConversation));
+    };
+    const loginWith = async (outcome: 'confirmed' | 'unconfirmed' | 'rejected') => {
+      if (outcome === 'rejected') {
+        mockApi.repeaterLogin.mockRejectedValueOnce(new Error('radio busy'));
+      } else {
+        mockApi.repeaterLogin.mockResolvedValueOnce({
+          status: outcome === 'confirmed' ? 'ok' : 'timeout',
+          authenticated: outcome === 'confirmed',
+          message: outcome === 'confirmed' ? null : 'No reply heard',
+        });
+      }
+      const { result, unmount } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await result.current.login('secret');
+      });
+      unmount();
+    };
+
+    it('stays logged in after a confirmed login', async () => {
+      await loginWith('confirmed');
+
+      const { result } = reload();
+
+      expect(result.current.loggedIn).toBe(true);
+      expect(mockApi.repeaterLogin).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again when the login was never confirmed', async () => {
+      await loginWith('unconfirmed');
+
+      expect(reload().result.current.loggedIn).toBe(false);
+    });
+
+    it('asks again when the login request failed', async () => {
+      await loginWith('rejected');
+
+      expect(reload().result.current.loggedIn).toBe(false);
+    });
+
+    it('asks again after Change Password', async () => {
+      await loginWith('confirmed');
+      const { result, unmount } = reload();
+      act(() => result.current.resetLogin());
+      unmount();
+
+      expect(reload().result.current.loggedIn).toBe(false);
+    });
+
+    it('a failed re-login forgets an earlier confirmed one', async () => {
+      await loginWith('confirmed');
+      await loginWith('rejected');
+
+      expect(reload().result.current.loggedIn).toBe(false);
+    });
   });
 
   it('login sets error on failure', async () => {

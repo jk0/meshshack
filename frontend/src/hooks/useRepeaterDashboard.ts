@@ -156,6 +156,30 @@ function cacheState(publicKey: string, entry: RepeaterDashboardCacheEntry) {
   }
 }
 
+// A confirmed login survives a page reload. The repeater keeps the session in
+// its ACL, so only the page forgot it; reopening the dashboard sends nothing.
+// Cleared by "Change Password" (resetLogin) or a later login that fails.
+const LOGGED_IN_KEY_PREFIX = 'remoteterm-repeater-logged-in';
+
+function loadPersistedLogin(publicKey: string | null): boolean {
+  if (!publicKey) return false;
+  try {
+    return localStorage.getItem(`${LOGGED_IN_KEY_PREFIX}:${publicKey}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function persistLogin(publicKey: string, loggedIn: boolean) {
+  try {
+    const key = `${LOGGED_IN_KEY_PREFIX}:${publicKey}`;
+    if (loggedIn) localStorage.setItem(key, String(Date.now()));
+    else localStorage.removeItem(key);
+  } catch {
+    // localStorage may be unavailable
+  }
+}
+
 export function resetRepeaterDashboardCacheForTests() {
   repeaterDashboardCache.clear();
 }
@@ -217,7 +241,9 @@ export function useRepeaterDashboard(
     activeConversation && activeConversation.type === 'contact' ? activeConversation.id : null;
   const cachedState = getCachedState(conversationId);
 
-  const [loggedIn, setLoggedIn] = useState(cachedState?.loggedIn ?? false);
+  const [loggedIn, setLoggedIn] = useState(
+    () => cachedState?.loggedIn ?? loadPersistedLogin(conversationId)
+  );
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(cachedState?.loginError ?? null);
   const [lastLoginAttempt, setLastLoginAttempt] = useState<ServerLoginAttemptState | null>(
@@ -305,6 +331,7 @@ export function useRepeaterDashboard(
         if (activeIdRef.current !== conversationId) return;
         setLastLoginAttempt(buildServerLoginAttemptFromResponse(method, result, 'repeater'));
         setLoggedIn(true);
+        persistLogin(conversationId, result.authenticated);
         if (!result.authenticated) {
           const msg = result.message ?? 'Repeater login was not confirmed';
           setLoginError(msg);
@@ -315,6 +342,7 @@ export function useRepeaterDashboard(
         const msg = err instanceof Error ? err.message : 'Login failed';
         setLastLoginAttempt(buildServerLoginAttemptFromError(method, msg, 'repeater'));
         setLoggedIn(true);
+        persistLogin(conversationId, false);
         setLoginError(msg);
         toast.error('Login request failed', {
           description: `${msg}. The dashboard is still available, but repeater operations may fail until a login succeeds.`,
@@ -334,10 +362,12 @@ export function useRepeaterDashboard(
 
   // Return to the login form (e.g. after a mistyped password).
   const resetLogin = useCallback(() => {
+    const publicKey = getPublicKey();
+    if (publicKey) persistLogin(publicKey, false);
     setLoggedIn(false);
     setLoginError(null);
     setLastLoginAttempt(null);
-  }, []);
+  }, [getPublicKey]);
 
   const refreshPane = useCallback(
     async (pane: PaneName) => {
