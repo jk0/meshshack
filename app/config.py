@@ -139,6 +139,18 @@ def clear_recent_log_lines() -> None:
     _recent_log_handler.clear()
 
 
+class _LibraryAdviceFilter(logging.Filter):
+    """Drop the meshcore library's "please consider using X_sync" advice.
+
+    The app calls the plain request methods on purpose (it runs its own waits,
+    for example to catch a refused login too), so this line appeared on every
+    room and repeater login and was then counted as a repeat.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.getMessage().startswith("*** please consider using ")
+
+
 class _RepeatSquelch(logging.Filter):
     """Suppress rapid-fire identical messages and emit a summary instead.
 
@@ -159,7 +171,7 @@ class _RepeatSquelch(logging.Filter):
             self._repeat_count += 1
             if self._repeat_count == self._threshold:
                 record.msg = (
-                    "%s (repeated %d times — possible serial port contention from another process)"
+                    "%s (repeated %d times — another process may be holding the radio connection)"
                 )
                 record.args = (msg, self._repeat_count)
                 record.levelno = logging.WARNING
@@ -239,4 +251,7 @@ def setup_logging() -> None:
 
     # Squelch repeated messages from the meshcore library (e.g. rapid-fire
     # "Serial Connection started" when the port is contended).
-    logging.getLogger("meshcore").addFilter(_RepeatSquelch())
+    # Advice lines are dropped first, so they never count as repeats.
+    meshcore_logger = logging.getLogger("meshcore")
+    meshcore_logger.addFilter(_LibraryAdviceFilter())
+    meshcore_logger.addFilter(_RepeatSquelch())

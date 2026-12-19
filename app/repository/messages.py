@@ -251,7 +251,10 @@ class MessageRepository:
         elif len(conversation_key) == 32:
             return "AND conversation_key = ?", conversation_key.upper()
         else:
-            return "AND conversation_key LIKE ?", f"{conversation_key}%"
+            return (
+                "AND conversation_key LIKE ? ESCAPE '\\'",
+                f"{MessageRepository._escape_like(conversation_key)}%",
+            )
 
     @staticmethod
     def _unescape_search_quoted_value(value: str) -> str:
