@@ -296,6 +296,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 ### Messages
 - `GET /messages` — list with filters; supports `q` (full-text search), `mentions=true` (incoming messages containing `@[radio name]`, for the Mentions pane), `after`/`after_id` (forward cursor, ascending; either works alone: `after_id` alone is a plain id cursor)
 - `GET /messages/around/{message_id}` — context messages around a target (for jump-to-message navigation)
+- `GET /messages/dm-retries` — DMs whose background delivery retries are still running (`max_attempts`, `retries`: message id → attempt), so a reloaded page shows them in progress
 - `POST /messages/direct`
 - `POST /messages/channel`
   - Both return 422 for text the firmware would refuse or truncate: over 156 UTF-8 bytes for DMs, or 156 minus `len(radio name) + 2` for channels (`max_text_bytes` in `services/message_send.py`, matching the frontend composer).
@@ -358,7 +359,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `message_acked` — ACK/echo update for existing message (ack count + paths)
 - `message_deleted` — a sent message was deleted (`message_id`, `type`, `conversation_key`)
 - `dm_delivery` — an unacknowledged DM is being sent again (`state: "retrying"`, `attempt` of `max_attempts`) or was given up (`state: "failed"`) after a final full wait
-- `read_state` — a conversation was marked read (`state_key` like `channel-<key>`, or null for mark-all-read; `last_read_at`), so other tabs and devices clear their badges
+- `read_state` — a conversation was marked read (`state_key` like `channel-<key>`, or null for mark-all-read; `last_read_at`), so other tabs and devices clear their badges. With `unread_from_id` and `unread_count` it was instead marked unread from that message (mark-unread), and tabs with it open keep it unread
 - `raw_packet` — every incoming RF packet (for real-time packet feed UI)
 - `contact_deleted` — contact removed from database (payload: `{ public_key }`)
 - `channel` — single channel upsert/update (payload: full `Channel`)

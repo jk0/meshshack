@@ -1,6 +1,8 @@
 ## [3.30.0+jk0.6] - 2026-12-19
 
 * Bugfix: mark unread from here leaves earlier messages in that same second read, and other open tabs stay unread too
+* Bugfix: mark unread now sticks while the conversation is open, instead of being cleared by the next unread refresh
+* Bugfix: opening a copied message link in a new tab jumps to the message, instead of landing on the Public channel
 * Bugfix: a direct message still being retried stays in progress after a reload, instead of looking failed and offering another send
 * Bugfix: the room clock warning drops once a couple of new posts from the room arrive on the corrected clock. Hide dismisses the current reading for this browser session, and it comes back if the offset moves by half a minute or more
 
