@@ -11,7 +11,13 @@ from app.models import (
     SendChannelMessageRequest,
     SendDirectMessageRequest,
 )
-from app.repository import AmbiguousPublicKeyPrefixError, AppSettingsRepository, MessageRepository
+from app.repository import (
+    AmbiguousPublicKeyPrefixError,
+    AppSettingsRepository,
+    ChannelRepository,
+    ContactRepository,
+    MessageRepository,
+)
 from app.services.message_send import (
     SCOPE_UNSET,
     max_text_bytes,
@@ -124,8 +130,6 @@ async def send_direct_message(request: SendDirectMessageRequest) -> Message:
     _require_text_fits(request.text, max_text_bytes())
 
     # First check our database for the contact
-    from app.repository import ContactRepository
-
     try:
         db_contact = await ContactRepository.get_by_key_or_prefix(request.destination)
     except AmbiguousPublicKeyPrefixError as err:
@@ -174,8 +178,6 @@ async def send_channel_message(request: SendChannelMessageRequest) -> Message:
     _require_text_fits(request.text, max_text_bytes(current_radio_name()))
 
     # Get channel info from our database
-    from app.repository import ChannelRepository
-
     db_channel = await ChannelRepository.get_by_key(request.channel_key)
     if not db_channel:
         raise HTTPException(
@@ -239,6 +241,39 @@ async def delete_message(message_id: int) -> dict:
     return {"status": "ok", "message_id": message_id}
 
 
+@router.post("/{message_id}/mark-unread")
+async def mark_unread_from(message_id: int) -> dict:
+    """Mark a conversation unread from this message onwards.
+
+    Moves the conversation's read point to just before the message, so it and
+    every later incoming message count as unread again. Other open tabs pick
+    this up on their next unread refresh.
+    """
+    msg = await MessageRepository.get_by_id(message_id)
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    last_read_at = max(0, msg.received_at - 1)
+    if msg.type == "CHAN":
+        updated = await ChannelRepository.update_last_read_at(msg.conversation_key, last_read_at)
+        state_key = f"channel-{msg.conversation_key}"
+    else:
+        updated = await ContactRepository.update_last_read_at(msg.conversation_key, last_read_at)
+        state_key = f"contact-{msg.conversation_key}"
+    if not updated:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    unread_count = await MessageRepository.count_incoming_after(
+        msg.type, msg.conversation_key, last_read_at
+    )
+    return {
+        "status": "ok",
+        "state_key": state_key,
+        "last_read_at": last_read_at,
+        "unread_count": unread_count,
+    }
+
+
 RESEND_WINDOW_SECONDS = 30
 
 
@@ -260,8 +295,6 @@ async def resend_channel_message(
     new packet. Creates a new message row in the database. No time window restriction.
     """
     radio_manager.require_connected()
-
-    from app.repository import ChannelRepository
 
     msg = await MessageRepository.get_by_id(message_id)
     if not msg:

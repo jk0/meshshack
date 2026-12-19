@@ -266,6 +266,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ channel_names: channelNames, try_historical: tryHistorical }),
     }),
+  markUnreadFrom: (messageId: number) =>
+    fetchJson<{ state_key: string; last_read_at: number; unread_count: number }>(
+      `/messages/${messageId}/mark-unread`,
+      { method: 'POST' }
+    ),
   deleteMessage: (messageId: number) =>
     fetchJson<{ status: string; message_id: number }>(`/messages/${messageId}`, {
       method: 'DELETE',

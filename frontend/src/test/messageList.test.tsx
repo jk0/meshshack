@@ -431,6 +431,53 @@ describe('MessageList channel sender rendering', () => {
   });
 
   describe('message menu', () => {
+    it('quotes, copies a link to, and marks unread from an incoming message', async () => {
+      const onQuoteReply = vi.fn();
+      const onMarkUnreadFrom = vi.fn().mockResolvedValue(undefined);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      await renderList(
+        <MessageList
+          messages={[
+            createMessage({
+              id: 42,
+              text: 'Alice: is anyone else hearing the hilltop repeater today',
+              sender_name: 'Alice',
+            }),
+          ]}
+          contacts={[]}
+          loading={false}
+          onSenderClick={vi.fn()}
+          onQuoteReply={onQuoteReply}
+          onMarkUnreadFrom={onMarkUnreadFrom}
+        />
+      );
+      const open = () =>
+        fireEvent.contextMenu(bubbleOf('is anyone else hearing the hilltop repeater today'), {
+          clientX: 20,
+          clientY: 30,
+        });
+
+      open();
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'Copy text',
+        'Quote reply',
+        'Mention Alice',
+        'Copy link',
+        'Mark unread from here',
+      ]);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Quote reply' }));
+      expect(onQuoteReply).toHaveBeenCalledWith('@[Alice] «is anyone else hearing the…» ');
+
+      open();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/#message\/42$/));
+
+      open();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Mark unread from here' }));
+      expect(onMarkUnreadFrom).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
+    });
+
     const bubbleOf = (text: string) => screen.getByText(text).closest('[class*="rounded-lg"]')!;
 
     it('offers incoming-message actions on right-click', async () => {
@@ -449,7 +496,7 @@ describe('MessageList channel sender rendering', () => {
 
       fireEvent.contextMenu(bubbleOf('hello world'), { clientX: 20, clientY: 30 });
       const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
-      expect(items).toEqual(['Copy text', 'Mention Alice', 'Sender info']);
+      expect(items).toEqual(['Copy text', 'Mention Alice', 'Copy link', 'Sender info']);
 
       await userEvent.click(screen.getByRole('menuitem', { name: 'Mention Alice' }));
       expect(onSenderClick).toHaveBeenCalledWith('Alice');
@@ -471,6 +518,7 @@ describe('MessageList channel sender rendering', () => {
       fireEvent.contextMenu(bubbleOf('oops'), { clientX: 20, clientY: 30 });
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         'Copy text',
+        'Copy link',
         'Send again',
         'Delete…',
       ]);

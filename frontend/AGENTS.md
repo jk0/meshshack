@@ -416,6 +416,7 @@ The unread divider is anchored to `first_unread_ids` — the id of the oldest un
 Read state stays current and in sync:
 
 - Messages arriving in the open conversation are marked read on the server (one request per burst, flushed on leaving), and leaving a conversation drops its unread boundary so the next unread starts a fresh divider.
+- Message menu extras: Quote reply (`formatQuote`: `@[sender] «first words…» ` in channels), Copy link (`#message/<id>`, opened by `useMessageLinks`, which jumps like a search result), and Mark unread from here (`useUnreadCounts.markUnreadFrom`; the open conversation stays unread when you leave it, and new messages there count while it stays open).
 - `MessageInput` keeps unsent text per conversation (`draftKey`, `utils/drafts.ts`, localStorage `remoteterm-drafts`, newest 50). A send that fails after you switched away is saved as the draft of the conversation it came from.
 - Outgoing DM rows show `dm_delivery` progress ("trying 2 of 3…", then "Not delivered" with Retry) from `stores/dmDeliveryStore.ts`, so only that row re-renders. After a reload, an unacknowledged DM older than 2 minutes reads as not delivered. Retry sends the text again and deletes the failed copy.
 - Every mark-read broadcasts `read_state`; other tabs apply it locally with `applyRemoteRead` (no refetch, which would re-mark their own open conversation and echo forever) and never touch their own open conversation's divider.

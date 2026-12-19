@@ -79,6 +79,9 @@ interface MessageListProps {
   reachEnabled?: boolean;
   /** Delete one of your own sent messages. Enables Delete in the message menu. */
   onDeleteMessage?: (messageId: number) => Promise<void>;
+  /** Put a short quote of a message into the message box. */
+  onQuoteReply?: (quote: string) => void;
+  onMarkUnreadFrom?: (message: Message) => Promise<void>;
   /** Send a failed DM again and drop the failed copy. */
   onRetryDirectMessage?: (message: Message) => Promise<void>;
 }
@@ -639,6 +642,9 @@ interface MessageRowProps {
   onOpenMenu?: (target: MessageMenuTarget, x: number, y: number) => void;
   onResendChannelMessage?: (messageId: number, newTimestamp?: boolean) => void;
   onDeleteMessage?: (messageId: number) => Promise<void>;
+  /** Put a short quote of a message into the message box. */
+  onQuoteReply?: (quote: string) => void;
+  onMarkUnreadFrom?: (message: Message) => Promise<void>;
   /** Send a failed DM again and drop the failed copy. */
   onRetryDirectMessage?: (message: Message) => Promise<void>;
 }
@@ -647,6 +653,33 @@ interface MessageRowProps {
 const LONG_PRESS_MS = 500;
 /** A touch that moves farther than this is a scroll, not a long press. */
 const LONG_PRESS_SLOP_PX = 10;
+
+/** Characters of the quoted message kept in a quote reply: mesh messages are short. */
+const QUOTE_MAX_CHARS = 28;
+
+/**
+ * A quote reply's opening: `@[Alice] «first words…» ` in a channel (so Alice is
+ * notified), `«first words…» ` in a DM or for your own message.
+ */
+export function formatQuote(text: string, sender: string | null, inChannel: boolean): string {
+  // Mentions inside the quoted text become plain "@name": quoting a message
+  // must not ping the people it mentioned.
+  const flat = text
+    .replace(/@\[([^\]]*)\]/g, '@$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(flat);
+  let snippet = flat;
+  if (chars.length > QUOTE_MAX_CHARS) {
+    let cut = chars.slice(0, QUOTE_MAX_CHARS).join('');
+    // End on a whole word when there is one to end on.
+    const lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace >= QUOTE_MAX_CHARS / 2) cut = cut.slice(0, lastSpace);
+    snippet = `${cut.trimEnd()}…`;
+  }
+  const mention = inChannel && sender ? `@[${sender}] ` : '';
+  return `${mention}«${snippet}» `;
+}
 
 /** "Trying 2 of 3" while the backend retries a DM, then "Not delivered" with a retry. */
 function DmDeliveryStatus({ delivery, onRetry }: { delivery: DmDelivery; onRetry?: () => void }) {
@@ -706,6 +739,8 @@ const MessageRow = memo(function MessageRow({
   onResendChannelMessage,
   onDeleteMessage,
   onRetryDirectMessage,
+  onQuoteReply,
+  onMarkUnreadFrom,
 }: MessageRowProps) {
   const longPressRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -807,6 +842,21 @@ const MessageRow = memo(function MessageRow({
     confirmed: msg.acked > 0,
     senderLabel: displaySender,
     onMention: canClickSender ? () => onSenderClick(displaySender) : undefined,
+    onQuote: onQuoteReply
+      ? () => onQuoteReply(formatQuote(content, msg.outgoing ? null : displaySender, fromChannel))
+      : undefined,
+    onMarkUnread:
+      !msg.outgoing && onMarkUnreadFrom
+        ? () => {
+            onMarkUnreadFrom(msg).then(
+              () => toast.success('Marked unread from here'),
+              (err: unknown) =>
+                toast.error('Failed to mark unread', {
+                  description: err instanceof Error ? err.message : 'Unknown error',
+                })
+            );
+          }
+        : undefined,
     onSenderInfo:
       !msg.outgoing && avatarKey && avatarVariant !== 'corrupt' && onOpenContactInfo
         ? () => onOpenContactInfo(avatarKey, fromChannel)
@@ -1131,6 +1181,8 @@ export const MessageList = memo(function MessageList({
   reachEnabled = false,
   onDeleteMessage,
   onRetryDirectMessage,
+  onQuoteReply,
+  onMarkUnreadFrom,
 }: MessageListProps) {
   const [menuState, setMenuState] = useState<MessageMenuState | null>(null);
   const openMenu = useCallback((target: MessageMenuTarget, x: number, y: number) => {
@@ -1604,6 +1656,8 @@ export const MessageList = memo(function MessageList({
               onResendChannelMessage={onResendChannelMessage}
               onDeleteMessage={onDeleteMessage}
               onRetryDirectMessage={onRetryDirectMessage}
+              onQuoteReply={onQuoteReply}
+              onMarkUnreadFrom={onMarkUnreadFrom}
             />
           )}
         </Virtualizer>
@@ -1686,7 +1740,7 @@ export const MessageList = memo(function MessageList({
       <MessageContextMenu
         state={menuState}
         onClose={closeMenu}
-        onCopied={() => toast.success('Copied')}
+        onCopied={(what) => toast.success(what === 'link' ? 'Link copied' : 'Copied')}
       />
 
       {/* Path modal */}

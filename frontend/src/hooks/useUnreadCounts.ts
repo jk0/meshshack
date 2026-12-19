@@ -43,6 +43,8 @@ interface UseUnreadCountsResult {
   refreshUnreads: () => Promise<void>;
   /** Apply a read made in another tab or device (stateKey null: everything). */
   applyRemoteRead: (stateKey: string | null, lastReadAt: number) => void;
+  /** Mark a conversation unread from one message onwards ("Mark unread from here"). */
+  markUnreadFrom: (message: Message) => Promise<void>;
 }
 
 export function useUnreadCounts(
@@ -148,6 +150,8 @@ export function useUnreadCounts(
   // Coalesce bursts into one request; flush when the user leaves.
   const pendingReadRef = useRef<{ type: 'channel' | 'contact'; id: string } | null>(null);
   const pendingReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The open conversation the user marked unread: leaving it keeps it unread.
+  const keepUnreadKeyRef = useRef<string | null>(null);
   const flushPendingRead = useCallback(() => {
     if (pendingReadTimerRef.current) {
       clearTimeout(pendingReadTimerRef.current);
@@ -220,6 +224,10 @@ export function useUnreadCounts(
     // the old boundary would make the next unread message reuse it, and the
     // divider would come back above messages the user already read.
     return () => {
+      if (keepUnreadKeyRef.current === key) {
+        keepUnreadKeyRef.current = null;
+        return;
+      }
       flushPendingRead();
       const leftAt = Math.floor(Date.now() / 1000);
       setFirstUnreadIds((prev) => {
@@ -284,7 +292,9 @@ export function useUnreadCounts(
       const updated = setLastMessageTime(stateKey, timestamp);
       setLastMessageTimes(updated);
 
-      if (!isActiveConversation && !msg.outgoing && isNewMessage) {
+      // A conversation marked unread by hand stays unread while it is open.
+      const keptUnread = keepUnreadKeyRef.current === stateKey;
+      if ((!isActiveConversation || keptUnread) && !msg.outgoing && isNewMessage) {
         incrementUnread(stateKey, msg.id, hasMention);
       } else if (isActiveConversation && !msg.outgoing && isNewMessage) {
         scheduleActiveRead(convType, msg.conversation_key);
@@ -409,6 +419,27 @@ export function useUnreadCounts(
     });
   }, []);
 
+  const markUnreadFrom = useCallback(async (message: Message) => {
+    const result = await api.markUnreadFrom(message.id);
+    const key = result.state_key;
+    const pending = pendingReadRef.current;
+    if (pending && getStateKey(pending.type, pending.id) === key) {
+      // A queued mark-read for this conversation would undo it.
+      pendingReadRef.current = null;
+      if (pendingReadTimerRef.current) {
+        clearTimeout(pendingReadTimerRef.current);
+        pendingReadTimerRef.current = null;
+      }
+    }
+    const ac = activeConvRef.current;
+    if (isUnreadTrackedConversation(ac) && getStateKey(ac.type, ac.id) === key) {
+      keepUnreadKeyRef.current = key;
+    }
+    setUnreadCounts((prev) => ({ ...prev, [key]: result.unread_count }));
+    setFirstUnreadIds((prev) => ({ ...prev, [key]: message.id }));
+    setUnreadLastReadAts((prev) => ({ ...prev, [key]: result.last_read_at }));
+  }, []);
+
   return {
     unreadCounts,
     mentions,
@@ -421,5 +452,6 @@ export function useUnreadCounts(
     markAllRead,
     refreshUnreads: fetchUnreads,
     applyRemoteRead,
+    markUnreadFrom,
   };
 }

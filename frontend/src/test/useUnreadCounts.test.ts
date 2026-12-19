@@ -20,6 +20,7 @@ vi.mock('../api', () => ({
     markChannelRead: vi.fn().mockResolvedValue({ status: 'ok', key: '' }),
     markContactRead: vi.fn().mockResolvedValue({ status: 'ok', public_key: '' }),
     markAllRead: vi.fn().mockResolvedValue({ status: 'ok' }),
+    markUnreadFrom: vi.fn(),
   },
 }));
 
@@ -91,6 +92,7 @@ async function getMockedApi() {
     markChannelRead: vi.mocked(api.markChannelRead),
     markContactRead: vi.mocked(api.markContactRead),
     markAllRead: vi.mocked(api.markAllRead),
+    markUnreadFrom: vi.mocked(api.markUnreadFrom),
   };
 }
 
@@ -134,6 +136,45 @@ describe('useUnreadCounts', () => {
       }
     );
   }
+
+  it('keeps an open conversation unread after "mark unread from here", even on leaving', async () => {
+    const mocks = await getMockedApi();
+    const stateKey = getStateKey('channel', CHANNEL_KEY);
+    mocks.markUnreadFrom.mockResolvedValue({
+      state_key: stateKey,
+      last_read_at: 999,
+      unread_count: 3,
+    });
+    const channel = makeChannel(CHANNEL_KEY, '#local');
+    const open: Conversation = { type: 'channel', id: CHANNEL_KEY, name: '#local' };
+    const { result, rerender } = renderWith({ channels: [channel], activeConversation: open });
+    await act(async () => {});
+    mocks.markChannelRead.mockClear();
+
+    await act(() =>
+      result.current.markUnreadFrom(
+        makeMessage({ id: 7, type: 'CHAN', conversation_key: CHANNEL_KEY, received_at: 1000 })
+      )
+    );
+    expect(result.current.unreadCounts[stateKey]).toBe(3);
+    expect(result.current.firstUnreadIds[stateKey]).toBe(7);
+
+    // A new message while still open counts too, instead of marking it read.
+    act(() =>
+      result.current.recordMessageEvent({
+        msg: makeMessage({ id: 8, type: 'CHAN', conversation_key: CHANNEL_KEY }),
+        activeConversation: true,
+        isNewMessage: true,
+      })
+    );
+    expect(result.current.unreadCounts[stateKey]).toBe(4);
+
+    rerender({ channels: [channel], contacts: [], activeConversation: null });
+    await act(async () => {});
+    expect(mocks.markChannelRead).not.toHaveBeenCalled();
+    expect(result.current.unreadCounts[stateKey]).toBe(4);
+    expect(result.current.firstUnreadIds[stateKey]).toBe(7);
+  });
 
   it('fetches unreads and marks the open conversation read once across startup list loads', async () => {
     const mocks = await getMockedApi();

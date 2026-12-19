@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { AtSign, Copy, Info, Route, Send, Trash2 } from 'lucide-react';
+import { AtSign, Copy, Info, Link, MailOpen, Quote, Route, Send, Trash2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { messageLinkUrl } from '../utils/messageLink';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -22,6 +23,8 @@ export interface MessageMenuTarget {
   confirmed: boolean;
   senderLabel: string | null;
   onMention?: () => void;
+  onQuote?: () => void;
+  onMarkUnread?: () => void;
   onSenderInfo?: () => void;
   onViewPaths?: () => void;
   onResend?: () => void;
@@ -37,7 +40,7 @@ export interface MessageMenuState {
 interface MessageContextMenuProps {
   state: MessageMenuState | null;
   onClose: () => void;
-  onCopied?: () => void;
+  onCopied?: (what: 'text' | 'link') => void;
 }
 
 const MENU_MARGIN = 8;
@@ -137,10 +140,10 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
     action();
   };
 
-  const copyText = (text: string) => {
+  const copyText = (text: string, what: 'text' | 'link' = 'text') => {
     void navigator.clipboard
       ?.writeText(text)
-      .then(() => onCopied?.())
+      .then(() => onCopied?.(what))
       .catch(() => {});
   };
 
@@ -163,9 +166,25 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
           <MenuItem icon={<Copy className="h-4 w-4" />} onSelect={run(() => copyText(target.text))}>
             Copy text
           </MenuItem>
+          {target.onQuote && (
+            <MenuItem icon={<Quote className="h-4 w-4" />} onSelect={run(target.onQuote)}>
+              Quote reply
+            </MenuItem>
+          )}
           {target.onMention && (
             <MenuItem icon={<AtSign className="h-4 w-4" />} onSelect={run(target.onMention)}>
               Mention {target.senderLabel}
+            </MenuItem>
+          )}
+          <MenuItem
+            icon={<Link className="h-4 w-4" />}
+            onSelect={run(() => copyText(messageLinkUrl(target.messageId), 'link'))}
+          >
+            Copy link
+          </MenuItem>
+          {target.onMarkUnread && (
+            <MenuItem icon={<MailOpen className="h-4 w-4" />} onSelect={run(target.onMarkUnread)}>
+              Mark unread from here
             </MenuItem>
           )}
           {target.onSenderInfo && (

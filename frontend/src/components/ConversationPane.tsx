@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type Ref } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type Ref } from 'react';
 
 import { ChatHeader } from './ChatHeader';
 import { ChannelUnreadSummaryBanner } from './ChannelUnreadSummaryBanner';
@@ -89,6 +89,7 @@ interface ConversationPaneProps {
   onResendChannelMessage: (messageId: number, newTimestamp?: boolean) => Promise<void>;
   onDeleteMessage?: (messageId: number) => Promise<void>;
   onRetryDirectMessage?: (message: Message) => Promise<void>;
+  onMarkUnreadFrom?: (message: Message) => Promise<void>;
   onTargetReached: () => void;
   mentionsViewProps: Omit<MentionsViewProps, 'contacts' | 'channels'>;
   onLoadNewer: () => Promise<void>;
@@ -198,6 +199,7 @@ export function ConversationPane({
   onResendChannelMessage,
   onDeleteMessage,
   onRetryDirectMessage,
+  onMarkUnreadFrom,
   onTargetReached,
   mentionsViewProps,
   onLoadNewer,
@@ -239,6 +241,14 @@ export function ConversationPane({
     }
     return latest;
   }, [activeContactIsRoom, messages]);
+  const handleQuoteReply = useCallback(
+    (quote: string) => {
+      if (messageInputRef && typeof messageInputRef === 'object') {
+        messageInputRef.current?.appendText(quote);
+      }
+    },
+    [messageInputRef]
+  );
   const roomClockFastBy = useMemo(
     () => (activeContactIsRoom ? roomClockFastBySeconds(messages) : null),
     [activeContactIsRoom, messages]
@@ -457,6 +467,8 @@ export function ConversationPane({
           onSendReaction={onSendMessage}
           onDeleteMessage={onDeleteMessage}
           onRetryDirectMessage={onRetryDirectMessage}
+          onQuoteReply={handleQuoteReply}
+          onMarkUnreadFrom={onMarkUnreadFrom}
         />
       )}
       {showRoomChat && !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) ? (

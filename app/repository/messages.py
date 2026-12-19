@@ -637,6 +637,18 @@ class MessageRepository:
         return row["acked"], MessageRepository._parse_paths(row["paths"])
 
     @staticmethod
+    async def count_incoming_after(msg_type: str, conversation_key: str, after: int) -> int:
+        """Incoming messages in one conversation received after `after`."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT COUNT(*) FROM messages WHERE type = ? AND conversation_key = ? "
+                "AND outgoing = 0 AND received_at > ?",
+                (msg_type, conversation_key, after),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return int(row[0]) if row else 0
+
+    @staticmethod
     async def get_by_id(message_id: int) -> "Message | None":
         """Look up a message by its ID."""
         async with db.readonly() as conn:

@@ -16,6 +16,7 @@ import { useBrowserNotifications } from './hooks/useBrowserNotifications';
 import { useFaviconBadge, useUnreadTitle } from './hooks/useFaviconBadge';
 import { toast } from './components/ui/sonner';
 import { useWhatsNew, WhatsNewDialog } from './components/WhatsNewDialog';
+import { useMessageLinks } from './hooks/useMessageLinks';
 import { AppShell } from './components/AppShell';
 import { getHealth, useRadioConnected } from './stores/healthStore';
 import { StatusBar } from './components/StatusBar';
@@ -323,6 +324,12 @@ export function App() {
     channels,
     handleSelectConversation,
   });
+  useMessageLinks({
+    ready: channelsLoaded && contactsLoaded,
+    channels,
+    contacts,
+    onNavigateToMessage: handleNavigateToMessage,
+  });
 
   // Custom hooks for conversation-specific functionality
   const {
@@ -383,6 +390,7 @@ export function App() {
     markAllRead,
     refreshUnreads,
     applyRemoteRead,
+    markUnreadFrom,
   } = useUnreadCounts(channels, contacts, activeConversation, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
   useUnreadTitle(unreadCounts, contacts, channels);
@@ -784,6 +792,7 @@ export function App() {
           onResendChannelMessage={handleResendChannelMessage}
           onDeleteMessage={handleDeleteMessage}
           onRetryDirectMessage={handleRetryDirectMessage}
+          onMarkUnreadFrom={markUnreadFrom}
           onTargetReached={handleTargetReached}
           mentionsViewProps={{
             myName: config?.name ?? null,
