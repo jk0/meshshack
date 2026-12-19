@@ -1,3 +1,24 @@
+## [3.30.0+jk0.1] - 2026-12-19
+
+Fork release (jk0/remoteterm-meshcore), based on upstream 3.30.0. Issue numbers refer to statico/remoteterm-meshcore.
+
+* Security: other websites can no longer use the browser to change settings or open the live WebSocket. `MESHCORE_ALLOWED_ORIGINS` allows specific origins; reverse proxies must forward the browser's `Host` header (see README_ADVANCED.md)
+* Bugfix: a slow browser tab is disconnected and reconnects instead of silently going stale (#18)
+* Bugfix: background work (WebSocket updates, fanout, push) can no longer be dropped before it finishes (#19)
+* Bugfix: Apprise retries only the URLs that failed instead of re-sending to all of them (#20)
+* Bugfix: a Basic auth password with non-ASCII characters returns 401 instead of 500 (#21)
+* Bugfix: rooms resume pushing posts after login, and a stale room resyncs when its tab is shown again (#22)
+* Bugfix: no toasts for MQTT drops that recover on their own (#23)
+* Bugfix: a reload in development no longer leaves two WebSockets open (#24)
+* Bugfix: writes to each WebSocket are serialized (#25)
+* Change: the radio probe in the debug snapshot and Check Reach now use POST; GET /api/debug skips the probe (#26)
+* Bugfix: the settings API describes the 6-second channel auto-resend (#27)
+* Feature: Packet Feed remembers when the stats column is hidden (#28)
+* Feature: repeater logins survive a page reload (#29)
+* Bugfix: room replies stay below the post they answer when the room server's clock is fast (#30)
+* Bugfix: messages read while a conversation is open, especially busy hashtag channels, no longer come back as unread, and the unread divider no longer reappears above messages already read
+* Change: the Recent traces list in Trace is easier to read on desktop and mobile
+
 ## [3.30.0] - 2026-12-05
 
 * Unread channel summaries can now use OpenAI, any OpenAI-compatible API (OpenRouter, LM Studio, vLLM, llama.cpp server, and others), or Anthropic, in addition to Ollama (#17). Pick a provider, a server URL, a model and an API key in Settings. The API key is write-only: the settings API never returns it.

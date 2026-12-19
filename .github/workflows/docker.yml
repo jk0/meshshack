@@ -1,14 +1,17 @@
 name: Docker
 
-# Builds and pushes the multi-arch container image to GHCR. Runs on pushes to
-# main (tagged :edge), on published releases and version tags (tagged :latest
-# and :X.Y.Z), and on demand. Pull requests build only, to catch Dockerfile
-# breakage without publishing.
+# Builds and pushes the multi-arch container image to Docker Hub
+# (joshkearney/remoteterm-meshcore). Pushes to main publish :latest; fork
+# release tags (vX.Y.Z-jk0.N) publish :X.Y.Z-jk0.N. Every published image also
+# gets a :sha-<short> tag. Pull requests build only.
+#
+# Needs repository secret DOCKERHUB_TOKEN: a Docker Hub access token for
+# joshkearney with Read & Write scope.
 
 on:
   push:
     branches: [main]
-    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v*-jk0.*"]
   pull_request:
   workflow_dispatch:
 
@@ -21,7 +24,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  IMAGE: docker.io/joshkearney/remoteterm-meshcore
+  DOCKERHUB_USERNAME: joshkearney
 
 jobs:
   build:
@@ -29,7 +33,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Check out repository
@@ -41,13 +44,12 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
+      - name: Log in to Docker Hub
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Compute tags and labels
         id: meta
@@ -55,12 +57,9 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=ref,event=branch
+            type=match,pattern=^v(.*-jk0\..*)$,group=1
             type=ref,event=pr
-            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=short
 
       - name: Build and push
