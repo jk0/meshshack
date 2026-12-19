@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 
+import { api } from '../api';
 import type { Contact, PathDiscoveryResponse, PathDiscoveryRoute } from '../types';
 import {
   findContactsByPrefix,
   formatForcedRouteSummary,
   formatLearnedRouteSummary,
   formatRouteLabel,
+  heardDirectRepeaterKeys,
+  narrowToHeardDirect,
   parsePathHops,
 } from '../utils/pathUtils';
 import { Button } from './ui/button';
@@ -38,14 +41,22 @@ function renderRouteNodes(
   route: PathDiscoveryRoute,
   startLabel: string,
   endLabel: string,
-  contacts: Contact[]
+  contacts: Contact[],
+  /** Which hop this radio hears directly: the first going out, the last coming back. */
+  ourHop: 'first' | 'last',
+  heardDirectKeys?: ReadonlySet<string>
 ): string {
   if (route.path_len <= 0 || !route.path) {
     return `${startLabel} -> ${endLabel}`;
   }
 
-  const hops = parsePathHops(route.path, route.path_len).map((prefix) => {
-    const matches = findContactsByPrefix(prefix, contacts, true);
+  const prefixes = parsePathHops(route.path, route.path_len);
+  const ourIndex = ourHop === 'first' ? 0 : prefixes.length - 1;
+  const hops = prefixes.map((prefix, index) => {
+    let matches = findContactsByPrefix(prefix, contacts, true);
+    if (matches.length > 1 && heardDirectKeys && index === ourIndex) {
+      matches = narrowToHeardDirect(matches, heardDirectKeys);
+    }
     if (matches.length === 1) {
       return matches[0].name || `${matches[0].public_key.slice(0, prefix.length)}…`;
     }
@@ -97,6 +108,7 @@ export function ContactPathDiscoveryModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PathDiscoveryResponse | null>(null);
+  const [heardDirectKeys, setHeardDirectKeys] = useState<Set<string> | undefined>();
 
   const learnedRouteSummary = useMemo(() => formatLearnedRouteSummary(contact), [contact]);
   const forcedRouteSummary = useMemo(() => formatForcedRouteSummary(contact), [contact]);
@@ -107,7 +119,9 @@ export function ContactPathDiscoveryModal({
         result.forward_path,
         radioName || 'Local radio',
         contact.name || contact.public_key.slice(0, 12),
-        contacts
+        contacts,
+        'first',
+        heardDirectKeys
       )
     : null;
   const returnChain = result
@@ -115,13 +129,20 @@ export function ContactPathDiscoveryModal({
         result.return_path,
         contact.name || contact.public_key.slice(0, 12),
         radioName || 'Local radio',
-        contacts
+        contacts,
+        'last',
+        heardDirectKeys
       )
     : null;
 
   const handleDiscover = async () => {
     setLoading(true);
     setError(null);
+    // Best effort: tells apart repeaters sharing a short hash next to us.
+    api.getRepeaterAdvertPaths(10).then(
+      (summaries) => setHeardDirectKeys(heardDirectRepeaterKeys(summaries)),
+      () => {}
+    );
     try {
       const discovered = await onDiscover(contact.public_key);
       setResult(discovered);

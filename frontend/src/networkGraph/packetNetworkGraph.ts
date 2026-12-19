@@ -341,6 +341,20 @@ function pickLikelyRepeaterByAdvertPath(
   return top.candidate;
 }
 
+const HEARD_DIRECT_WINDOW_SECONDS = 7 * 24 * 60 * 60;
+
+function isHeardDirect(
+  context: PacketNetworkContext,
+  candidate: Contact,
+  activityAtMs: number
+): boolean {
+  const paths = context.advertPathIndex.byRepeater.get(
+    candidate.public_key.slice(0, 12).toLowerCase()
+  );
+  const since = activityAtMs / 1000 - HEARD_DIRECT_WINDOW_SECONDS;
+  return (paths ?? []).some((path) => path.path_len === 0 && path.last_seen >= since);
+}
+
 function resolveNode(
   state: PacketNetworkState,
   context: PacketNetworkContext,
@@ -348,7 +362,12 @@ function resolveNode(
   isRepeater: boolean,
   showAmbiguous: boolean,
   activityAtMs: number,
-  trafficContext?: { packetSource: string | null; nextPrefix: string | null }
+  trafficContext?: {
+    packetSource: string | null;
+    nextPrefix: string | null;
+    /** The last hop: the repeater that handed this packet to our radio. */
+    lastHop?: boolean;
+  }
 ): string | null {
   if (source.type === 'pubkey') {
     if (source.value.length < 12) return null;
@@ -405,6 +424,33 @@ function resolveNode(
       type: getNodeType(contact),
       isAmbiguous: false,
       lastSeen: contact.last_seen,
+      activityAtMs,
+    });
+    return nodeId;
+  }
+
+  // Several repeaters share this short hash. On the last hop, the repeater
+  // that handed the packet to us must be one we hear directly, so when exactly
+  // one of them sent us a zero-hop advert in the last week it is that one (as
+  // in repeater relay health).
+  const heardDirect =
+    isRepeater && trafficContext?.lastHop
+      ? matches.filter(
+          (candidate) =>
+            candidate.type === CONTACT_TYPE_REPEATER &&
+            isHeardDirect(context, candidate, activityAtMs)
+        )
+      : [];
+  if (heardDirect.length === 1) {
+    const near = heardDirect[0];
+    const nodeId = near.public_key.slice(0, 12).toLowerCase();
+    if (context.myPrefix && nodeId === context.myPrefix) return 'self';
+    addOrUpdateNode(state, {
+      id: nodeId,
+      name: near.name,
+      type: getNodeType(near),
+      isAmbiguous: false,
+      lastSeen: near.last_seen,
       activityAtMs,
     });
     return nodeId;
@@ -583,7 +629,11 @@ function buildCanonicalPathForPacket(
       true,
       true,
       activityAtMs,
-      { packetSource, nextPrefix: parsed.pathBytes[i + 1] || null }
+      {
+        packetSource,
+        nextPrefix: parsed.pathBytes[i + 1] || null,
+        lastHop: i === parsed.pathBytes.length - 1,
+      }
     );
     if (nodeId) {
       path.push(nodeId);

@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 const mockGetPacketReach = vi.fn();
 
 vi.mock('../api', () => ({
-  api: { getPacketReach: (id: number) => mockGetPacketReach(id) },
+  api: {
+    getPacketReach: (id: number) => mockGetPacketReach(id),
+    getRepeaterAdvertPaths: () => Promise.resolve([]),
+  },
 }));
 
 import { PathModal } from '../components/PathModal';

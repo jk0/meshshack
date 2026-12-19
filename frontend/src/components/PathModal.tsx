@@ -1,9 +1,10 @@
-import { useState, lazy, Suspense } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import type { Contact, RadioConfig, MessagePath, PacketReach } from '../types';
 import { api } from '../api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import { Button } from './ui/button';
 import {
+  heardDirectRepeaterKeys,
   resolvePath,
   parsePathHops,
   calculateDistance,
@@ -69,11 +70,28 @@ export function PathModal({
       );
   };
 
+  // Repeaters heard directly, to tell apart repeaters sharing a short hash on
+  // the last hop. Best effort: without it, such a hop just stays ambiguous.
+  const [heardDirectKeys, setHeardDirectKeys] = useState<Set<string> | undefined>();
+  useEffect(() => {
+    if (!open || !hasPaths) return;
+    let cancelled = false;
+    api.getRepeaterAdvertPaths(10).then(
+      (summaries) => {
+        if (!cancelled) setHeardDirectKeys(heardDirectRepeaterKeys(summaries));
+      },
+      () => {}
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, hasPaths]);
+
   // Resolve all paths
   const resolvedPaths = hasPaths
     ? paths.map((p) => ({
         ...p,
-        resolved: resolvePath(p.path, senderInfo, contacts, config, p.path_len),
+        resolved: resolvePath(p.path, senderInfo, contacts, config, p.path_len, heardDirectKeys),
       }))
     : [];
 

@@ -1,4 +1,10 @@
-import type { Contact, ContactRoute, RadioConfig, MessagePath } from '../types';
+import type {
+  Contact,
+  ContactAdvertPathSummary,
+  ContactRoute,
+  RadioConfig,
+  MessagePath,
+} from '../types';
 import type { DistanceUnit } from './distanceUnits';
 import { CONTACT_TYPE_REPEATER } from '../types';
 
@@ -505,12 +511,46 @@ export function formatPathHopWidths(paths: MessagePath[] | null | undefined): st
 /**
  * Build complete path resolution with sender, hops, and receiver
  */
+const HEARD_DIRECT_WINDOW_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * Public keys (lowercase) of repeaters this radio heard directly (a zero-hop
+ * advert) in the last week.
+ */
+export function heardDirectRepeaterKeys(
+  summaries: readonly ContactAdvertPathSummary[],
+  nowSeconds = Math.floor(Date.now() / 1000)
+): Set<string> {
+  const since = nowSeconds - HEARD_DIRECT_WINDOW_SECONDS;
+  const keys = new Set<string>();
+  for (const summary of summaries) {
+    if (summary.paths.some((p) => p.path_len === 0 && p.last_seen >= since)) {
+      keys.add(summary.public_key.toLowerCase());
+    }
+  }
+  return keys;
+}
+
+/**
+ * Several repeaters can share a short hop hash. The last hop of a received
+ * packet is the repeater that handed it to this radio, so it must be one we
+ * hear directly: when exactly one candidate is, it is that one.
+ */
+export function narrowToHeardDirect(
+  matches: Contact[],
+  heardDirectKeys: ReadonlySet<string>
+): Contact[] {
+  const near = matches.filter((c) => heardDirectKeys.has(c.public_key.toLowerCase()));
+  return near.length === 1 ? near : matches;
+}
+
 export function resolvePath(
   path: string | null | undefined,
   sender: SenderInfo,
   contacts: Contact[],
   config: RadioConfig | null,
-  hopCount?: number | null
+  hopCount?: number | null,
+  heardDirectKeys?: ReadonlySet<string>
 ): ResolvedPath {
   const hopPrefixes = parsePathHops(path, hopCount);
   const inferredPathHashMode = inferPathHashMode(path, hopCount);
@@ -547,8 +587,11 @@ export function resolvePath(
   // Start uncertain if sender has no valid location
   let prevHopUncertain = !isValidLocation(sender.lat, sender.lon);
 
-  for (const prefix of hopPrefixes) {
-    const matches = findContactsByPrefix(prefix, contacts, true);
+  for (const [index, prefix] of hopPrefixes.entries()) {
+    let matches = findContactsByPrefix(prefix, contacts, true);
+    if (matches.length > 1 && heardDirectKeys && index === hopPrefixes.length - 1) {
+      matches = narrowToHeardDirect(matches, heardDirectKeys);
+    }
     const sortedMatches = sortContactsByDistance(matches, prevLat, prevLon);
 
     // Calculate distance from previous hop

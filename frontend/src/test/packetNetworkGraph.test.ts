@@ -84,6 +84,107 @@ function createPacket(data: string): RawPacket {
 }
 
 describe('packetNetworkGraph', () => {
+  it('credits a shared short hash to the repeater heard direct', () => {
+    const near = '1092190000000000000000000000000000000000000000000000000000000000';
+    const far = '1034843c00000000000000000000000000000000000000000000000000000000';
+    const state = createPacketNetworkState('Me');
+    const context = buildPacketNetworkContext({
+      contacts: [
+        createContact('aaaaaaaaaaaa0000000000000000000000000000000000000000000000000000', 'Alice'),
+        createContact(near, 'Near', CONTACT_TYPE_REPEATER),
+        createContact(far, 'Far', CONTACT_TYPE_REPEATER),
+      ],
+      config: createConfig('ffffffffffff0000000000000000000000000000000000000000000000000000'),
+      repeaterAdvertPaths: [
+        {
+          public_key: near,
+          paths: [
+            {
+              path: '',
+              path_len: 0,
+              next_hop: null,
+              first_seen: 1_699_990_000,
+              last_seen: 1_699_999_000,
+              heard_count: 50,
+            },
+          ],
+        },
+      ],
+      splitAmbiguousByTraffic: false,
+      useAdvertPathHints: true,
+    });
+    packetFixtures.set('graph-shared-hash', {
+      payloadType: PayloadType.TextMessage,
+      messageHash: 'graph-shared-hash',
+      pathBytes: ['10'],
+      srcHash: 'aaaaaaaaaaaa',
+      dstHash: 'ffffffffffff',
+      advertPubkey: null,
+      groupTextSender: null,
+      anonRequestPubkey: null,
+    });
+
+    ingestPacketIntoPacketNetwork(state, context, createPacket('graph-shared-hash'));
+    const projected = projectPacketNetwork(state, {
+      showAmbiguousNodes: false,
+      showAmbiguousPaths: true,
+      collapseLikelyKnownSiblingRepeaters: false,
+    });
+
+    expect(projected.renderedNodeIds.has('109219000000')).toBe(true);
+    expect(projected.renderedNodeIds.has('?10')).toBe(false);
+  });
+
+  it('leaves a shared short hash ambiguous when it is not the last hop', () => {
+    const near = '1092190000000000000000000000000000000000000000000000000000000000';
+    const far = '1034843c00000000000000000000000000000000000000000000000000000000';
+    const state = createPacketNetworkState('Me');
+    const context = buildPacketNetworkContext({
+      contacts: [
+        createContact('aaaaaaaaaaaa0000000000000000000000000000000000000000000000000000', 'Alice'),
+        createContact(near, 'Near', CONTACT_TYPE_REPEATER),
+        createContact(far, 'Far', CONTACT_TYPE_REPEATER),
+      ],
+      config: createConfig('ffffffffffff0000000000000000000000000000000000000000000000000000'),
+      repeaterAdvertPaths: [
+        {
+          public_key: near,
+          paths: [
+            {
+              path: '',
+              path_len: 0,
+              next_hop: null,
+              first_seen: 1_699_990_000,
+              last_seen: 1_699_999_000,
+              heard_count: 50,
+            },
+          ],
+        },
+      ],
+      splitAmbiguousByTraffic: false,
+      useAdvertPathHints: false,
+    });
+    packetFixtures.set('graph-shared-hash-mid', {
+      payloadType: PayloadType.TextMessage,
+      messageHash: 'graph-shared-hash-mid',
+      pathBytes: ['10', '109219000000'],
+      srcHash: 'aaaaaaaaaaaa',
+      dstHash: 'ffffffffffff',
+      advertPubkey: null,
+      groupTextSender: null,
+      anonRequestPubkey: null,
+    });
+
+    ingestPacketIntoPacketNetwork(state, context, createPacket('graph-shared-hash-mid'));
+    const projected = projectPacketNetwork(state, {
+      showAmbiguousNodes: true,
+      showAmbiguousPaths: true,
+      collapseLikelyKnownSiblingRepeaters: false,
+    });
+
+    expect(projected.renderedNodeIds.has('?10')).toBe(true);
+  });
+
   it('preserves canonical adjacency while projection hides ambiguous repeaters', () => {
     const selfKey = 'ffffffffffff0000000000000000000000000000000000000000000000000000';
     const aliceKey = 'aaaaaaaaaaaa0000000000000000000000000000000000000000000000000000';

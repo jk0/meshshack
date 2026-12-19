@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  heardDirectRepeaterKeys,
   parsePathHops,
   extractPacketPayloadHex,
   findContactsByPrefix,
@@ -876,5 +877,61 @@ describe('formatPathHopWidths', () => {
         { path: '1A2B', path_len: 2, received_at: 1700000001 }, // 1-byte
       ])
     ).toBe('1B/2B');
+  });
+});
+
+describe('heard-direct last hop', () => {
+  const repeater = (key: string, name: string) =>
+    ({ public_key: key, name, type: CONTACT_TYPE_REPEATER, lat: null, lon: null }) as Contact;
+  const near = repeater('109219' + '0'.repeat(58), 'Near');
+  const far = repeater('1034843c' + '0'.repeat(56), 'Far');
+  const now = 1_700_000_000;
+  const keys = heardDirectRepeaterKeys(
+    [
+      {
+        public_key: near.public_key,
+        paths: [
+          {
+            path: '',
+            path_len: 0,
+            next_hop: null,
+            first_seen: 1,
+            last_seen: now - 60,
+            heard_count: 9,
+          },
+        ],
+      },
+      {
+        public_key: far.public_key,
+        paths: [
+          {
+            path: '',
+            path_len: 0,
+            next_hop: null,
+            first_seen: 1,
+            last_seen: now - 30 * 86400,
+            heard_count: 9,
+          },
+        ],
+      },
+    ],
+    now
+  );
+
+  it('only counts recent zero-hop adverts', () => {
+    expect([...keys]).toEqual([near.public_key]);
+  });
+
+  it('resolves a shared hash on the last hop only', () => {
+    const resolved = resolvePath(
+      '1010',
+      { name: 'S', publicKeyOrPrefix: 'aa', lat: null, lon: null },
+      [near, far],
+      null,
+      2,
+      keys
+    );
+    expect(resolved.hops[0].matches).toHaveLength(2);
+    expect(resolved.hops[1].matches).toEqual([near]);
   });
 });
