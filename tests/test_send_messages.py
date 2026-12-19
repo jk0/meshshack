@@ -424,18 +424,26 @@ class TestOutgoingDMBroadcast:
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
             patch.object(radio_manager, "_meshcore", mc),
             patch("app.routers.messages.broadcast_event"),
+            patch("app.websocket.broadcast_event") as ws_broadcast,
             patch("app.services.message_send.asyncio.create_task", side_effect=schedule_retry),
             patch("app.services.message_send.asyncio.sleep", side_effect=no_wait),
         ):
             await send_direct_message(SendDirectMessageRequest(destination=pub_key, text="Hello"))
             await asyncio.gather(*retry_tasks)
 
+        delivery = [c.args[1] for c in ws_broadcast.call_args_list if c.args[0] == "dm_delivery"]
+        assert [(d["state"], d["attempt"]) for d in delivery] == [
+            ("retrying", 2),
+            ("retrying", 3),
+            ("failed", 3),
+        ]
         assert mc.commands.send_msg.await_count == 3
         assert mc.commands.add_contact.await_count == 3
         assert mc.commands.send_msg.await_args_list[1].kwargs["attempt"] == 1
         assert mc.commands.send_msg.await_args_list[2].kwargs["attempt"] == 2
         mc.commands.reset_path.assert_awaited_once_with(pub_key)
-        assert slept_for == pytest.approx([9.6, 8.4])
+        # The last attempt gets a full wait too, before it is reported as failed.
+        assert slept_for == pytest.approx([9.6, 8.4, 7.2])
 
     @pytest.mark.asyncio
     async def test_send_dm_background_retry_stops_after_late_ack(self, test_db):

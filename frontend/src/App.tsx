@@ -523,6 +523,29 @@ export function App() {
     messageInputRef,
     senderName: config?.name,
   });
+
+  // A DM that was never acknowledged: send it again as a new message, then
+  // drop the failed copy. If the send fails, the failed copy stays.
+  const handleRetryDirectMessage = useCallback(
+    async (message: Message) => {
+      try {
+        await handleSendMessage(message.text);
+      } catch (err) {
+        toast.error('Failed to send message', {
+          description: err instanceof Error ? err.message : 'Unknown error',
+        });
+        return;
+      }
+      try {
+        await api.deleteMessage(message.id);
+        removeMessage(message.id);
+      } catch {
+        // The new copy went out; a leftover failed copy is harmless.
+      }
+    },
+    [handleSendMessage, removeMessage]
+  );
+
   const handleCreateCrackedChannel = useCallback(
     async (name: string, key: string) => {
       const created = await api.createChannel(name, key);
@@ -755,6 +778,7 @@ export function App() {
           onLoadOlder={fetchOlderMessages}
           onResendChannelMessage={handleResendChannelMessage}
           onDeleteMessage={handleDeleteMessage}
+          onRetryDirectMessage={handleRetryDirectMessage}
           onTargetReached={handleTargetReached}
           mentionsViewProps={{
             myName: config?.name ?? null,

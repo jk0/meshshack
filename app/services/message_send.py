@@ -582,6 +582,7 @@ async def _retry_direct_message_until_acked(
         await sleep_fn((next_wait_timeout_ms / 1000) * DM_RETRY_WAIT_MARGIN)
         if await _is_message_acked(message_id=message_id):
             return
+        _broadcast_dm_delivery(message_id, "retrying", attempt + 1)
 
         try:
             async with radio_manager.radio_operation("retry_direct_message") as mc:
@@ -692,6 +693,27 @@ async def _retry_direct_message_until_acked(
             return
 
         attempt += 1
+
+    # The last attempt gets the same wait as the others before it is given up.
+    await sleep_fn((next_wait_timeout_ms / 1000) * DM_RETRY_WAIT_MARGIN)
+    if not await _is_message_acked(message_id=message_id):
+        _broadcast_dm_delivery(message_id, "failed", DM_SEND_MAX_ATTEMPTS)
+
+
+def _broadcast_dm_delivery(message_id: int, state: str, attempt: int) -> None:
+    """Tell the UI where a DM's delivery stands: another try, or given up."""
+    from app.websocket import broadcast_event
+
+    broadcast_event(
+        "dm_delivery",
+        {
+            "message_id": message_id,
+            "state": state,
+            "attempt": attempt,
+            "max_attempts": DM_SEND_MAX_ATTEMPTS,
+        },
+        realtime=False,
+    )
 
 
 async def send_direct_message_to_contact(

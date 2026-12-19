@@ -356,6 +356,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `message` — new message (channel or DM, from packet processor or send endpoints)
 - `message_acked` — ACK/echo update for existing message (ack count + paths)
 - `message_deleted` — a sent message was deleted (`message_id`, `type`, `conversation_key`)
+- `dm_delivery` — an unacknowledged DM is being sent again (`state: "retrying"`, `attempt` of `max_attempts`) or was given up (`state: "failed"`) after a final full wait
 - `read_state` — a conversation was marked read (`state_key` like `channel-<key>`, or null for mark-all-read; `last_read_at`), so other tabs and devices clear their badges
 - `raw_packet` — every incoming RF packet (for real-time packet feed UI)
 - `contact_deleted` — contact removed from database (payload: `{ public_key }`)

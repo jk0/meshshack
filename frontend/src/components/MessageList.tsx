@@ -35,6 +35,7 @@ import { RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { toast } from './ui/sonner';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { roomMessageTime } from '../utils/roomMessageOrder';
+import { dmDeliveryFor, useDmDelivery, type DmDelivery } from '../stores/dmDeliveryStore';
 import { Smile } from 'lucide-react';
 import { Virtualizer, type VirtualizerHandle } from 'virtua';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,8 @@ interface MessageListProps {
   reachEnabled?: boolean;
   /** Delete one of your own sent messages. Enables Delete in the message menu. */
   onDeleteMessage?: (messageId: number) => Promise<void>;
+  /** Send a failed DM again and drop the failed copy. */
+  onRetryDirectMessage?: (message: Message) => Promise<void>;
 }
 
 // Renders a MeshCore Open GIF payload, falling back to the raw text on load error.
@@ -636,12 +639,42 @@ interface MessageRowProps {
   onOpenMenu?: (target: MessageMenuTarget, x: number, y: number) => void;
   onResendChannelMessage?: (messageId: number, newTimestamp?: boolean) => void;
   onDeleteMessage?: (messageId: number) => Promise<void>;
+  /** Send a failed DM again and drop the failed copy. */
+  onRetryDirectMessage?: (message: Message) => Promise<void>;
 }
 
 /** Hold this long on a touchscreen to open the message menu. */
 const LONG_PRESS_MS = 500;
 /** A touch that moves farther than this is a scroll, not a long press. */
 const LONG_PRESS_SLOP_PX = 10;
+
+/** "Trying 2 of 3" while the backend retries a DM, then "Not delivered" with a retry. */
+function DmDeliveryStatus({ delivery, onRetry }: { delivery: DmDelivery; onRetry?: () => void }) {
+  if (delivery.state === 'retrying') {
+    return (
+      <span className="ml-1 text-muted-foreground" title="No acknowledgement yet; sending again">
+        trying {delivery.attempt} of {delivery.maxAttempts}…
+      </span>
+    );
+  }
+  return (
+    <span className="ml-1 text-destructive">
+      <span title="No acknowledgement from the recipient">Not delivered</span>
+      {onRetry && (
+        <button
+          type="button"
+          className="ml-1.5 underline underline-offset-2 hover:text-primary"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRetry();
+          }}
+        >
+          Retry
+        </button>
+      )}
+    </span>
+  );
+}
 
 /**
  * One message. Memoized: the virtualizer re-renders on every scroll frame and asks
@@ -672,6 +705,7 @@ const MessageRow = memo(function MessageRow({
   onOpenMenu,
   onResendChannelMessage,
   onDeleteMessage,
+  onRetryDirectMessage,
 }: MessageRowProps) {
   const longPressRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -693,6 +727,18 @@ const MessageRow = memo(function MessageRow({
   // them with the same value; other conversations show when we received the message.
   const displayTime = isRoomServer ? roomMessageTime(msg) : msg.received_at;
   const directSenderName = msg.type === 'PRIV' && isRoomServer ? msg.sender_name || null : null;
+  const liveDelivery = useDmDelivery(msg.id);
+  const delivery = isRoomServer
+    ? null
+    : dmDeliveryFor(msg, liveDelivery, Math.floor(Date.now() / 1000));
+  const [retrying, setRetrying] = useState(false);
+  const onRetry =
+    onRetryDirectMessage && !retrying
+      ? () => {
+          setRetrying(true);
+          onRetryDirectMessage(msg).finally(() => setRetrying(false));
+        }
+      : undefined;
   const channelSenderName = msg.type === 'CHAN' ? msg.sender_name || sender : null;
   const isCorruptChannelMessage = isCorruptUnnamedChannelMessage(msg, sender);
   const displaySender = msg.outgoing
@@ -972,7 +1018,10 @@ const MessageRow = memo(function MessageRow({
                 …
               </span>
             )}
-            {msg.outgoing &&
+            {delivery ? (
+              <DmDeliveryStatus delivery={delivery} onRetry={onRetry} />
+            ) : (
+              msg.outgoing &&
               !msg.pending &&
               (msg.acked > 0 ? (
                 msg.paths && msg.paths.length > 0 ? (
@@ -1024,7 +1073,8 @@ const MessageRow = memo(function MessageRow({
                   {' '}
                   ?
                 </span>
-              ))}
+              ))
+            )}
           </div>
         </div>
         {/* Gated on the rich-payload pref: with it off the reaction you
@@ -1080,6 +1130,7 @@ export const MessageList = memo(function MessageList({
   onSendReaction,
   reachEnabled = false,
   onDeleteMessage,
+  onRetryDirectMessage,
 }: MessageListProps) {
   const [menuState, setMenuState] = useState<MessageMenuState | null>(null);
   const openMenu = useCallback((target: MessageMenuTarget, x: number, y: number) => {
@@ -1552,6 +1603,7 @@ export const MessageList = memo(function MessageList({
               onOpenMenu={openMenu}
               onResendChannelMessage={onResendChannelMessage}
               onDeleteMessage={onDeleteMessage}
+              onRetryDirectMessage={onRetryDirectMessage}
             />
           )}
         </Virtualizer>

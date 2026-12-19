@@ -24,6 +24,7 @@ WsEventType = Literal[
     "message_acked",
     "message_deleted",
     "read_state",
+    "dm_delivery",
     "error",
     "success",
 ]
@@ -60,6 +61,13 @@ class ReadStatePayload(TypedDict):
     last_read_at: int
 
 
+class DmDeliveryPayload(TypedDict):
+    message_id: int
+    state: Literal["retrying", "failed"]
+    attempt: int
+    max_attempts: int
+
+
 class ToastPayload(TypedDict):
     message: str
     details: NotRequired[str]
@@ -77,6 +85,7 @@ _PAYLOAD_ADAPTERS: dict[WsEventType, TypeAdapter[Any]] = {
     "message_acked": TypeAdapter(MessageAckedPayload),
     "message_deleted": TypeAdapter(MessageDeletedPayload),
     "read_state": TypeAdapter(ReadStatePayload),
+    "dm_delivery": TypeAdapter(DmDeliveryPayload),
     "error": TypeAdapter(ToastPayload),
     "success": TypeAdapter(ToastPayload),
 }

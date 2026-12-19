@@ -338,7 +338,7 @@ The message list is windowed with Virtua's `Virtualizer` (scrolling the `Message
 - Auto reconnect (3s) with cleanup guard on unmount.
 - Heartbeat ping every 30s.
 - Incoming JSON is parsed through `wsEvents.ts`, which validates the top-level envelope and known event type strings, then casts payloads at the handler boundary. It does not schema-validate per-event payload shapes.
-- Event handlers: `health`, `message`, `contact`, `contact_resolved`, `channel`, `raw_packet`, `message_acked`, `message_deleted`, `read_state`, `contact_deleted`, `channel_deleted`, `error`, `success`, `pong` (ignored).
+- Event handlers: `health`, `message`, `contact`, `contact_resolved`, `channel`, `raw_packet`, `message_acked`, `message_deleted`, `read_state`, `dm_delivery`, `contact_deleted`, `channel_deleted`, `error`, `success`, `pong` (ignored).
 - For `raw_packet` events, use `observation_id` as event identity; `id` is a storage reference and may repeat.
 
 ## URL Hash Navigation (`utils/urlHash.ts`)
@@ -416,6 +416,7 @@ The unread divider is anchored to `first_unread_ids` — the id of the oldest un
 Read state stays current and in sync:
 
 - Messages arriving in the open conversation are marked read on the server (one request per burst, flushed on leaving), and leaving a conversation drops its unread boundary so the next unread starts a fresh divider.
+- Outgoing DM rows show `dm_delivery` progress ("trying 2 of 3…", then "Not delivered" with Retry) from `stores/dmDeliveryStore.ts`, so only that row re-renders. After a reload, an unacknowledged DM older than 2 minutes reads as not delivered. Retry sends the text again and deletes the failed copy.
 - Every mark-read broadcasts `read_state`; other tabs apply it locally with `applyRemoteRead` (no refetch, which would re-mark their own open conversation and echo forever) and never touch their own open conversation's divider.
 - A tab that becomes visible refreshes unreads, at most once a minute.
 

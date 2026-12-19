@@ -1,4 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
+
+import { setDmDelivery } from './stores/dmDeliveryStore';
 import type { Channel, HealthStatus, Contact, Message, MessagePath, RawPacket } from './types';
 import { parseWsEvent } from './wsEvents';
 
@@ -158,6 +160,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
               paths?: MessagePath[];
               packet_id?: number | null;
             };
+            setDmDelivery(ackData.message_id, null);
             handlers.onMessageAcked?.(
               ackData.message_id,
               ackData.ack_count,
@@ -168,6 +171,13 @@ export function useWebSocket(options: UseWebSocketOptions) {
           }
           case 'read_state':
             handlers.onReadState?.(msg.data.state_key, msg.data.last_read_at);
+            break;
+          case 'dm_delivery':
+            setDmDelivery(msg.data.message_id, {
+              state: msg.data.state,
+              attempt: msg.data.attempt,
+              maxAttempts: msg.data.max_attempts,
+            });
             break;
           case 'message_deleted':
             handlers.onMessageDeleted?.(msg.data.message_id);

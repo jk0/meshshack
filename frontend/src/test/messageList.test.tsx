@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { isPrependOf, MessageList } from '../components/MessageList';
 import { PathHopWidthProvider, SHOW_PATH_HOP_WIDTH_KEY } from '../contexts/PathHopWidthContext';
+import { setDmDelivery } from '../stores/dmDeliveryStore';
 import { CONTACT_TYPE_ROOM, type Contact, type Message } from '../types';
 
 // Passthrough spy: each call is one MessageRow render, which the render-count test counts.
@@ -375,6 +376,58 @@ describe('MessageList channel sender rendering', () => {
     );
 
     expect(screen.getByRole('button', { name: 'View info for Alice' })).toBeInTheDocument();
+  });
+
+  describe('DM delivery status', () => {
+    const dm = (overrides: Partial<Message> = {}) =>
+      createMessage({
+        id: 77,
+        type: 'PRIV',
+        conversation_key: 'ab'.repeat(32),
+        text: 'are you there',
+        outgoing: true,
+        received_at: Math.floor(Date.now() / 1000),
+        ...overrides,
+      });
+
+    afterEach(() => act(() => setDmDelivery(77, null)));
+
+    it('shows retries, then not delivered with a retry button', async () => {
+      const onRetryDirectMessage = vi.fn().mockResolvedValue(undefined);
+      await renderList(
+        <MessageList
+          messages={[dm()]}
+          contacts={[]}
+          loading={false}
+          onRetryDirectMessage={onRetryDirectMessage}
+        />
+      );
+
+      act(() => setDmDelivery(77, { state: 'retrying', attempt: 2, maxAttempts: 3 }));
+      expect(screen.getByText(/trying 2 of 3/)).toBeInTheDocument();
+
+      act(() => setDmDelivery(77, { state: 'failed', attempt: 3, maxAttempts: 3 }));
+      expect(screen.getByText('Not delivered')).toBeInTheDocument();
+      await act(async () => screen.getByRole('button', { name: 'Retry' }).click());
+      expect(onRetryDirectMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 77 }));
+    });
+
+    it('treats an old unacknowledged DM as not delivered, and an acked one as fine', async () => {
+      const old = Math.floor(Date.now() / 1000) - 600;
+      const { rerender } = await renderList(
+        <MessageList messages={[dm({ received_at: old })]} contacts={[]} loading={false} />
+      );
+      expect(screen.getByText('Not delivered')).toBeInTheDocument();
+
+      rerender(
+        <MessageList
+          messages={[dm({ received_at: old, acked: 1 })]}
+          contacts={[]}
+          loading={false}
+        />
+      );
+      expect(screen.queryByText('Not delivered')).not.toBeInTheDocument();
+    });
   });
 
   describe('message menu', () => {
