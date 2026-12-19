@@ -23,6 +23,25 @@ class KeystoreRefreshError(RadioCommandServiceError):
     """Raised when server-side keystore refresh fails after import."""
 
 
+async def _current_repeat_mode(mc) -> int | None:
+    """The companion's repeat flag, to send back unchanged with new radio params.
+
+    Firmware 9+ reads a trailing repeat byte on CMD_SET_RADIO_PARAMS and treats
+    a missing byte as "repeat off", which it saves. Sending params without it
+    silently switched off repeat mode set from the MeshCore app
+    (jkingsman/Remote-Terminal-for-MeshCore#362). Older firmware has no flag
+    (DEVICE_INFO carries no "repeat"), and then the byte is left off.
+    """
+    result = await mc.commands.send_device_query()
+    if result is None or result.type != EventType.DEVICE_INFO:
+        raise RadioCommandRejectedError(
+            "Could not read the radio's repeat mode, so the radio settings were not "
+            "changed (changing them without it would turn repeat mode off)"
+        )
+    repeat = result.payload.get("repeat")
+    return None if repeat is None else int(bool(repeat))
+
+
 async def apply_radio_config_update(
     mc,
     update,
@@ -103,6 +122,7 @@ async def apply_radio_config_update(
             bw=update.radio.bw,
             sf=update.radio.sf,
             cr=update.radio.cr,
+            repeat=await _current_repeat_mode(mc),
         )
 
     if update.path_hash_mode is not None:

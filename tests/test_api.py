@@ -1,4 +1,3 @@
-
 """Tests for API endpoints.
 
 These tests verify the REST API behavior for critical operations.

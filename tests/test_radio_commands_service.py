@@ -31,6 +31,10 @@ def _mock_meshcore_with_info():
     mc.commands.set_coords = AsyncMock()
     mc.commands.set_tx_power = AsyncMock()
     mc.commands.set_radio = AsyncMock()
+    # Firmware older than 9 reports no repeat flag.
+    mc.commands.send_device_query = AsyncMock(
+        return_value=_radio_result(EventType.DEVICE_INFO, {"fw ver": 8})
+    )
     mc.commands.set_path_hash_mode = AsyncMock(return_value=_radio_result())
     mc.commands.set_advert_loc_policy = AsyncMock(return_value=_radio_result())
     mc.commands.set_multi_acks = AsyncMock(return_value=_radio_result())
@@ -64,11 +68,50 @@ class TestApplyRadioConfigUpdate:
         mc.commands.set_name.assert_awaited_once_with("NodeUpdated")
         mc.commands.set_coords.assert_awaited_once_with(lat=1.23, lon=20.0)
         mc.commands.set_tx_power.assert_awaited_once_with(val=17)
-        mc.commands.set_radio.assert_awaited_once_with(freq=910.525, bw=62.5, sf=7, cr=5)
+        mc.commands.set_radio.assert_awaited_once_with(
+            freq=910.525, bw=62.5, sf=7, cr=5, repeat=None
+        )
         mc.commands.set_path_hash_mode.assert_awaited_once_with(1)
         set_path_hash_mode.assert_called_once_with(1)
         sync_radio_time_fn.assert_awaited_once_with(mc)
         mc.commands.send_appstart.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("repeat, sent", [(True, 1), (False, 0)])
+    async def test_radio_params_keep_the_repeat_flag(self, repeat, sent):
+        """Firmware 9+ turns repeat off when the byte is missing (#362)."""
+        mc = _mock_meshcore_with_info()
+        mc.commands.send_device_query = AsyncMock(
+            return_value=_radio_result(EventType.DEVICE_INFO, {"fw ver": 9, "repeat": repeat})
+        )
+
+        await apply_radio_config_update(
+            mc,
+            RadioConfigUpdate(radio=RadioSettings(freq=910.525, bw=62.5, sf=7, cr=5)),
+            path_hash_mode_supported=True,
+            set_path_hash_mode=MagicMock(),
+            sync_radio_time_fn=AsyncMock(),
+        )
+
+        mc.commands.set_radio.assert_awaited_once_with(
+            freq=910.525, bw=62.5, sf=7, cr=5, repeat=sent
+        )
+
+    @pytest.mark.asyncio
+    async def test_radio_params_are_not_sent_when_repeat_flag_is_unknown(self):
+        mc = _mock_meshcore_with_info()
+        mc.commands.send_device_query = AsyncMock(return_value=_radio_result(EventType.ERROR))
+
+        with pytest.raises(RadioCommandRejectedError, match="repeat mode"):
+            await apply_radio_config_update(
+                mc,
+                RadioConfigUpdate(radio=RadioSettings(freq=910.525, bw=62.5, sf=7, cr=5)),
+                path_hash_mode_supported=True,
+                set_path_hash_mode=MagicMock(),
+                sync_radio_time_fn=AsyncMock(),
+            )
+
+        mc.commands.set_radio.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_updates_advert_location_source(self):
