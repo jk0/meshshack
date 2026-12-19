@@ -1,7 +1,12 @@
 import logging
+import re
 import time
+from datetime import UTC, datetime, tzinfo
+from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 from app.event_handlers import track_pending_ack
 from app.models import (
@@ -53,6 +58,60 @@ async def get_messages_around(
         blocked_names=blocked_names,
     )
     return MessagesAroundResponse(messages=messages, has_older=has_older, has_newer=has_newer)
+
+
+@router.get("/export")
+async def export_messages(
+    type: Literal["PRIV", "CHAN"] = Query(description="PRIV or CHAN"),
+    conversation_key: str = Query(description="Channel key or contact public key"),
+    format: Literal["markdown", "csv"] = Query(default="markdown"),
+    tz: str | None = Query(
+        default=None, description="IANA time zone for times, e.g. America/Chicago"
+    ),
+) -> StreamingResponse:
+    """Download one conversation's whole history, oldest first, as Markdown or CSV."""
+    from app.services.conversation_export import export_conversation
+
+    zone: tzinfo = UTC
+    if tz:
+        try:
+            zone = ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=f"Unknown time zone: {tz[:64]}") from exc
+
+    contact_name: str | None = None
+    if type == "CHAN":
+        channel = await ChannelRepository.get_by_key(conversation_key)
+        if not channel:
+            raise HTTPException(status_code=404, detail="Channel not found")
+        key, title = channel.key, channel.name
+    else:
+        contact = await ContactRepository.get_by_key(conversation_key.lower())
+        if not contact:
+            raise HTTPException(status_code=404, detail="Contact not found")
+        key, contact_name = contact.public_key, contact.name
+        title = contact.name or contact.public_key[:12]
+
+    settings = await AppSettingsRepository.get()
+    body = export_conversation(
+        fmt=format,
+        msg_type=type,
+        conversation_key=key,
+        title=title,
+        contact_name=contact_name,
+        self_name=current_radio_name(),
+        tz=zone,
+        blocked_keys=settings.blocked_keys or None,
+        blocked_names=settings.blocked_names or None,
+    )
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-")[:48] or "conversation"
+    extension, media_type = ("csv", "text/csv") if format == "csv" else ("md", "text/markdown")
+    filename = f"remoteterm-{slug}-{datetime.now(zone):%Y-%m-%d}.{extension}"
+    return StreamingResponse(
+        body,
+        media_type=f"{media_type}; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("", response_model=list[Message])

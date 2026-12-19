@@ -386,6 +386,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | POST | `/api/messages/channel` | Send channel message (422 over 156 bytes minus `len(radio name) + 2`) |
 | GET | `/api/changelog` | Recent `CHANGELOG.md` entries, newest first, for the in-app What's new (empty if the file is not shipped) |
 | GET | `/api/statistics/repeater-health` | Per-repeater share of channel traffic heard through it, last 6 hours against the 7 days before; `quiet` when it fell below half its usual share (stored paths only, no radio traffic) |
+| GET | `/api/messages/export` | Download one conversation (`type`, `conversation_key`) as `format=markdown` or `csv`, oldest first, times in `tz` (IANA, default UTC); streamed a page at a time |
 | POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message; returns `state_key`, `last_read_at`, `unread_count` |
 | DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it; stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
 | POST | `/api/messages/channel/{message_id}/resend` | Resend channel message (default: byte-perfect within 30s; `?new_timestamp=true`: fresh timestamp, no time limit, creates new message row) |

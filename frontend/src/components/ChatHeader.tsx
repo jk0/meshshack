@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, ChevronsLeftRight, Globe2, Info, Route, Star, Trash2 } from 'lucide-react';
 import { toast } from './ui/sonner';
 import { DirectTraceIcon } from './DirectTraceIcon';
+import { ExportConversationButton } from './ExportConversationButton';
 import { ContactPathDiscoveryModal } from './ContactPathDiscoveryModal';
 import { FloodScopeOverrideModal } from './FloodScopeOverrideModal';
 import { ChannelPathHashModeOverrideModal } from './ChannelPathHashModeOverrideModal';
@@ -487,6 +488,9 @@ export function ChatHeader({
               aria-hidden="true"
             />
           </button>
+        )}
+        {(conversation.type === 'channel' || conversation.type === 'contact') && (
+          <ExportConversationButton type={conversation.type} conversationKey={conversation.id} />
         )}
         {(conversation.type === 'channel' || conversation.type === 'contact') && (
           <button
