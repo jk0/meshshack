@@ -76,6 +76,10 @@ class WebSocketManager:
                     if conn in self.active_connections:
                         self.active_connections.remove(conn)
             logger.debug("Removed %d disconnected WebSocket clients", len(disconnected))
+            # Close the dropped sockets. Otherwise a client that was merely slow
+            # keeps an open connection (its pings still get pongs) but never
+            # receives another event, so its UI goes silently stale.
+            await asyncio.gather(*[_close_quietly(conn) for conn in disconnected])
 
     async def send_personal(self, websocket: WebSocket, event_type: str, data: Any) -> None:
         """Send an event to a specific client."""
@@ -84,6 +88,13 @@ class WebSocketManager:
             await websocket.send_text(message)
         except Exception as e:
             logger.debug("Failed to send to client: %s", e)
+
+
+async def _close_quietly(websocket: WebSocket) -> None:
+    try:
+        await asyncio.wait_for(websocket.close(code=1011), timeout=SEND_TIMEOUT_SECONDS)
+    except Exception:
+        pass
 
 
 # Global instance

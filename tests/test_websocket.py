@@ -270,3 +270,30 @@ class TestTypedEventSerialization:
             "type": "message_acked",
             "data": {"ack_count": 2},
         }
+
+
+class TestDroppedClientsAreClosed:
+    @pytest.mark.asyncio
+    async def test_failed_client_socket_is_closed(self, ws_manager: WebSocketManager):
+        """A dropped client must be closed so it reconnects instead of going stale."""
+        good_ws = AsyncMock()
+        bad_ws = AsyncMock()
+        bad_ws.send_text.side_effect = Exception("too slow")
+
+        await ws_manager.connect(good_ws)
+        await ws_manager.connect(bad_ws)
+        await ws_manager.broadcast("test", {})
+
+        bad_ws.close.assert_awaited_once()
+        good_ws.close.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_close_errors_are_swallowed(self, ws_manager: WebSocketManager):
+        bad_ws = AsyncMock()
+        bad_ws.send_text.side_effect = Exception("gone")
+        bad_ws.close.side_effect = RuntimeError("already closed")
+
+        await ws_manager.connect(bad_ws)
+        await ws_manager.broadcast("test", {})  # must not raise
+
+        assert bad_ws not in ws_manager.active_connections
