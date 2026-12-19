@@ -337,6 +337,67 @@ describe('ConversationPane', () => {
     expect(screen.getAllByTestId('room-server-panel')).toHaveLength(1);
   });
 
+  it('warns while a room clock is fast, and Hide keeps that reading dismissed', async () => {
+    sessionStorage.clear();
+    const roomKey = 'cc'.repeat(32);
+    const roomContact: Contact = {
+      public_key: roomKey,
+      name: 'Ops Board',
+      type: 3,
+      flags: 0,
+      direct_path: null,
+      direct_path_len: -1,
+      direct_path_hash_mode: -1,
+      last_advert: null,
+      lat: null,
+      lon: null,
+      last_seen: null,
+      on_radio: false,
+      favorite: false,
+      last_contacted: null,
+      last_read_at: null,
+      first_seen: null,
+    };
+    const fast = (id: number, received: number): Message => ({
+      ...message,
+      id,
+      type: 'PRIV',
+      conversation_key: roomKey,
+      sender_timestamp: received + 77,
+      received_at: received,
+      outgoing: false,
+    });
+    const roomProps: Partial<React.ComponentProps<typeof ConversationPane>> = {
+      activeConversation: { type: 'contact', id: roomKey, name: 'Ops Board' },
+      contacts: [roomContact],
+      messages: [fast(1, 1000), fast(2, 2000)],
+    };
+    const { rerender } = render(<ConversationPane {...createProps(roomProps)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Authenticate room' }));
+
+    expect(await screen.findByText(/about 77 seconds fast/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(screen.queryByText(/about 77 seconds fast/)).not.toBeInTheDocument();
+
+    rerender(<ConversationPane {...createProps(roomProps)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Authenticate room' }));
+    await screen.findByTestId('message-list');
+    expect(screen.queryByText(/seconds fast/)).not.toBeInTheDocument();
+
+    const later = (id: number, received: number): Message => ({
+      ...fast(id, received),
+      sender_timestamp: received + 200,
+    });
+    rerender(
+      <ConversationPane
+        {...createProps({ ...roomProps, messages: [later(3, 3000), later(4, 4000)] })}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Authenticate room' }));
+    expect(await screen.findByText(/about 3 minutes fast/)).toBeInTheDocument();
+  });
+
   it('remounts the room panel when switching between room servers', async () => {
     const roomA = 'cc'.repeat(32);
     const roomB = 'dd'.repeat(32);

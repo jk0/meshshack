@@ -97,6 +97,21 @@ describe('roomClockFastBySeconds', () => {
     expect(roomClockFastBySeconds([post(1, 1080, 1000)])).toBeNull();
     expect(roomClockFastBySeconds([post(1, 1080, 1000), post(2, 2090, 2000, true)])).toBeNull();
   });
+
+  it('clears once the two newest posts were stamped on time', () => {
+    const old = Array.from({ length: 18 }, (_, i) =>
+      post(i + 1, 1000 + i * 100 + 77, 1000 + i * 100)
+    );
+    const fixed = [post(19, 5000, 4998), post(20, 5102, 5100)];
+
+    expect(roomClockFastBySeconds([...old, ...fixed])).toBeNull();
+  });
+
+  it('stays up after a single on-time post', () => {
+    expect(
+      roomClockFastBySeconds([post(1, 1080, 1000), post(2, 2080, 2000), post(3, 3002, 3000)])
+    ).toBe(80);
+  });
 });
 
 const roomMsg = (id: number, sender_timestamp: number | null, received_at: number) =>

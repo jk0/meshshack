@@ -38,17 +38,27 @@ const CLOCK_MIN_AGREEING = 2;
  * Only a fast clock can be told apart reliably: a post stamped after it
  * arrived can't be explained by anything else. A slow-looking stamp is
  * normal, because rooms replay stored posts at login with their old times.
+ *
+ * `messages` is display order, oldest first. Stored posts keep a fast stamp
+ * forever, so the two newest incoming posts decide whether the clock is still
+ * fast. Once both were stamped near when they arrived, older posts in the
+ * sample are history from before the clock was set.
  */
 export function roomClockFastBySeconds(messages: readonly Message[]): number | null {
-  const ahead: number[] = [];
-  let sampled = 0;
-  for (let i = messages.length - 1; i >= 0 && sampled < CLOCK_SAMPLE; i--) {
+  const diffs: number[] = [];
+  for (let i = messages.length - 1; i >= 0 && diffs.length < CLOCK_SAMPLE; i--) {
     const msg = messages[i];
     if (msg.outgoing || msg.sender_timestamp == null) continue;
-    sampled++;
-    const diff = msg.sender_timestamp - msg.received_at;
-    if (diff >= FAST_CLOCK_MIN_SECONDS) ahead.push(diff);
+    diffs.push(msg.sender_timestamp - msg.received_at);
   }
+  const newest = diffs.slice(0, CLOCK_MIN_AGREEING);
+  if (
+    newest.length === CLOCK_MIN_AGREEING &&
+    newest.every((diff) => diff < FAST_CLOCK_MIN_SECONDS)
+  ) {
+    return null;
+  }
+  const ahead = diffs.filter((diff) => diff >= FAST_CLOCK_MIN_SECONDS);
   if (ahead.length < CLOCK_MIN_AGREEING) return null;
   ahead.sort((a, b) => a - b);
   return ahead[Math.floor(ahead.length / 2)];

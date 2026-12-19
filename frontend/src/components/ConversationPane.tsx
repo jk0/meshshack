@@ -140,19 +140,63 @@ function formatClockOffset(seconds: number): string {
   return `${Math.round(seconds / 3600)} hours`;
 }
 
+const ROOM_CLOCK_DISMISS_PREFIX = 'remoteterm-room-clock-dismissed:';
+/** A hidden warning comes back when the measured offset moves by at least this much. */
+const ROOM_CLOCK_DISMISS_TOLERANCE_SECONDS = 30;
+
+function readDismissedRoomClock(roomKey: string): number | null {
+  try {
+    const raw = sessionStorage.getItem(ROOM_CLOCK_DISMISS_PREFIX + roomKey);
+    if (raw == null) return null;
+    const saved = Number(raw);
+    return Number.isFinite(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function dismissRoomClock(roomKey: string, fastBySeconds: number): void {
+  try {
+    sessionStorage.setItem(ROOM_CLOCK_DISMISS_PREFIX + roomKey, String(fastBySeconds));
+  } catch {
+    // sessionStorage may be unavailable.
+  }
+}
+
+function roomClockIsDismissed(roomKey: string, fastBySeconds: number): boolean {
+  const saved = readDismissedRoomClock(roomKey);
+  return saved != null && Math.abs(saved - fastBySeconds) < ROOM_CLOCK_DISMISS_TOLERANCE_SECONDS;
+}
+
 /** The room server's clock runs fast, which puts replies above the posts they answer. */
-function RoomClockBanner({ fastBySeconds }: { fastBySeconds: number }) {
+function RoomClockBanner({
+  fastBySeconds,
+  onDismiss,
+}: {
+  fastBySeconds: number;
+  onDismiss: () => void;
+}) {
   return (
     <div
       role="status"
-      className="mx-4 mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
+      className="mx-4 mt-2 flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
     >
-      <span className="font-medium">
-        This room&apos;s clock is about {formatClockOffset(fastBySeconds)} fast.
-      </span>{' '}
-      RemoteTerm keeps posts in order, but other apps may show replies above the posts they answer.
-      A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room server, then
-      send <code className="rounded bg-muted px-1">clock sync</code> from an admin login.
+      <p>
+        <span className="font-medium">
+          This room&apos;s clock is about {formatClockOffset(fastBySeconds)} fast.
+        </span>{' '}
+        RemoteTerm keeps posts in order, but other apps may show replies above the posts they
+        answer. A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room
+        server, then send <code className="rounded bg-muted px-1">clock sync</code> from an admin
+        login. This drops once a couple of new posts from the room arrive on the corrected clock.
+      </p>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="shrink-0 font-medium text-muted-foreground hover:text-foreground"
+      >
+        Hide
+      </button>
     </div>
   );
 }
@@ -255,6 +299,17 @@ export function ConversationPane({
     () => (activeContactIsRoom ? roomClockFastBySeconds(messages) : null),
     [activeContactIsRoom, messages]
   );
+  const roomKey = activeContactIsRoom ? (activeContact?.public_key ?? null) : null;
+  const [clockDismissTick, setClockDismissTick] = useState(0);
+  const roomClockDismissed = useMemo(() => {
+    if (roomKey == null || roomClockFastBy == null) return false;
+    return roomClockIsDismissed(roomKey, roomClockFastBy);
+  }, [roomKey, roomClockFastBy, clockDismissTick]);
+  const dismissRoomClockBanner = useCallback(() => {
+    if (roomKey == null || roomClockFastBy == null) return;
+    dismissRoomClock(roomKey, roomClockFastBy);
+    setClockDismissTick((tick) => tick + 1);
+  }, [roomKey, roomClockFastBy]);
   // No reset on conversation change: the room panel is keyed per room and
   // reports its own state on mount. A reset effect here would run after the
   // child's report (parent effects fire last) and hide an already-synced room.
@@ -428,8 +483,8 @@ export function ConversationPane({
           />
         </Suspense>
       )}
-      {showRoomChat && roomClockFastBy !== null && (
-        <RoomClockBanner fastBySeconds={roomClockFastBy} />
+      {showRoomChat && roomClockFastBy !== null && !roomClockDismissed && (
+        <RoomClockBanner fastBySeconds={roomClockFastBy} onDismiss={dismissRoomClockBanner} />
       )}
       {showRoomChat && <div data-toast-anchor="conversation" aria-hidden="true" />}
       {showRoomChat && (
