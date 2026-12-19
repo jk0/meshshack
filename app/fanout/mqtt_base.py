@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 
 _BACKOFF_MIN = 5
 
+# Connection errors that clear up on their own within this many seconds don't
+# toast. Health and last_error still update right away, so Settings stays
+# accurate; a real outage still toasts once the grace period has passed.
+_ERROR_TOAST_GRACE_SECONDS = 60.0
+
 
 def _format_error_detail(exc: Exception) -> str:
     """Return a short operator-facing error string."""
@@ -80,6 +85,11 @@ class BaseMqttPublisher(ABC):
         # successful connect then skips the "connected" success toast so these
         # expected reconnects don't spam notifications. See issue #305.
         self._suppress_next_connect_toast: bool = False
+        # monotonic() of the first failure in the current run of failures.
+        self._failing_since: float | None = None
+        # Set by start(): the first failure after the user (re)configures the
+        # integration toasts at once, since they're waiting to see if it works.
+        self._toast_next_error_immediately: bool = False
 
     def set_integration_name(self, name: str) -> None:
         """Attach the configured fanout-module name for operator-facing logs."""
@@ -102,6 +112,8 @@ class BaseMqttPublisher(ABC):
         """Start the background connection loop."""
         self._settings = settings
         self._last_error = None
+        self._failing_since = None
+        self._toast_next_error_immediately = True
         self._settings_version += 1
         self._version_event.set()
         if self._task is None or self._task.done():
@@ -121,6 +133,8 @@ class BaseMqttPublisher(ABC):
         self._last_error = None
         self._error_notified = False
         self._suppress_next_connect_toast = False
+        self._failing_since = None
+        self._toast_next_error_immediately = False
 
     async def publish(self, topic: str, payload: dict[str, Any], *, retain: bool = False) -> None:
         """Publish a JSON payload. Drops silently if not connected."""
@@ -139,6 +153,9 @@ class BaseMqttPublisher(ABC):
             )
             self.connected = False
             self._last_error = _format_error_detail(e)
+            # The broker dropped us and the loop is about to reconnect on its
+            # own; don't announce the recovery as news.
+            self._suppress_next_connect_toast = True
             # Wake the connection loop so it exits the wait and reconnects
             self._settings_version += 1
             self._version_event.set()
@@ -229,14 +246,21 @@ class BaseMqttPublisher(ABC):
                     self._client = client
                     self.connected = True
                     self._last_error = None
+                    error_was_toasted = self._error_notified
                     self._error_notified = False
+                    self._failing_since = None
+                    self._toast_next_error_immediately = False
                     backoff = _BACKOFF_MIN
 
-                    if self._suppress_next_connect_toast:
+                    suppress = self._suppress_next_connect_toast
+                    self._suppress_next_connect_toast = False
+                    if suppress and not error_was_toasted:
                         # Planned/self-healing reconnect — health still updates,
                         # but skip the redundant "connected" toast.
-                        self._suppress_next_connect_toast = False
+                        pass
                     else:
+                        # Always pair an error toast with a recovery toast, so the
+                        # last thing on screen isn't a stale "disconnected".
                         title, detail = self._on_connected(settings)
                         broadcast_success(title, detail)
                     await self._on_connected_async(settings)
@@ -303,11 +327,21 @@ class BaseMqttPublisher(ABC):
                     )
                     return
 
-                if not self._error_notified:
+                now = time.monotonic()
+                first_failure = self._failing_since is None
+                if self._failing_since is None:
+                    self._failing_since = now
+                failing_for = now - self._failing_since
+                toast = not self._error_notified and (
+                    self._toast_next_error_immediately or failing_for >= _ERROR_TOAST_GRACE_SECONDS
+                )
+                if toast:
                     title, detail = self._on_error()
                     broadcast_error(title, detail)
-                    _broadcast_health()
                     self._error_notified = True
+                if first_failure or toast:
+                    _broadcast_health()
+                self._toast_next_error_immediately = False
                 logger.warning(
                     "%s connection error. This is usually transient network noise; "
                     "if it self-resolves, it is generally not a concern: %s "
