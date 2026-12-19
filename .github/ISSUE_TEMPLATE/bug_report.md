@@ -44,8 +44,9 @@ assignees: ''
 <summary><b>How to attach debug information</b> (please read — it speeds up diagnosis a lot)</summary>
 
 **Easiest — debug support snapshot (recommended for everyone):**
-In the app, go to **Settings → About → "Open debug support snapshot"** (or navigate to
-`/api/debug`). Copy the block and paste it here.
+In the app, go to **Settings → About → "Open debug support snapshot"**. Copy the block
+and paste it here. (Navigating to `/api/debug` directly gives the same block without the
+live radio probe.)
 
 > 🔒 The snapshot includes recent logs and basic environment/radio status. It never
 > exposes your private key. Logs *may* contain channel names or keys. If you'd rather

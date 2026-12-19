@@ -1,3 +1,4 @@
+import { api } from '../../api';
 import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
 
@@ -12,6 +13,29 @@ export function SettingsAboutSection({
 }) {
   const version = health?.app_info?.version ?? 'unknown';
   const commit = health?.app_info?.commit_hash;
+
+  // The snapshot with a live radio probe is a POST (#26), so it can't be a plain
+  // link. Open the tab first (inside the click, so it isn't blocked as a popup),
+  // then show the JSON in it.
+  const openDebugSnapshot = () => {
+    const tab = window.open('', '_blank');
+    api
+      .getDebugSnapshot()
+      .then((snapshot) => {
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        if (tab) {
+          tab.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      })
+      .catch((err: unknown) => {
+        tab?.close();
+        console.error('Debug snapshot failed:', err);
+      });
+  };
 
   return (
     <div className={className}>
@@ -130,14 +154,13 @@ export function SettingsAboutSection({
         <Separator />
 
         <div className="text-center">
-          <a
-            href="./api/debug"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={openDebugSnapshot}
             className="text-xs text-muted-foreground hover:text-primary hover:underline"
           >
             Open debug support snapshot
-          </a>
+          </button>
         </div>
       </div>
     </div>

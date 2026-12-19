@@ -235,7 +235,8 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `GET /health`
 
 ### Debug
-- `GET /debug` — support snapshot with recent logs, live radio probe, slot/contact audits, and version/git info
+- `GET /debug` — support snapshot with recent logs and version/git info; read-only, never touches the radio
+- `POST /debug` — the same snapshot plus the live radio probe and slot/contact audits (the Settings → About button uses this)
 
 ### Radio
 - `GET /radio/config` — includes `path_hash_mode`, `path_hash_mode_supported`, advert-location on/off, and `multi_acks_enabled`
@@ -404,7 +405,7 @@ Repository writes should prefer typed models such as `ContactUpsert` over ad hoc
 - `auto_resend_channel`
 - `telemetry_interval_hours`
 - `send_gap_seconds`
-- `reach_analyzer`, `reach_corescope_url` (opt-in Check Reach: `GET /api/packets/{id}/reach` sends only the packet hash to MeshCore Analyzer and/or a CoreScope instance; `app/services/reach.py`)
+- `reach_analyzer`, `reach_corescope_url` (opt-in Check Reach: `POST /api/packets/{id}/reach` sends only the packet hash to MeshCore Analyzer and/or a CoreScope instance; `app/services/reach.py`)
 
 Note: MQTT, community MQTT, and bot configs were migrated to the `fanout_configs` table (migrations 36-38).
 

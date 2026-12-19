@@ -327,7 +327,7 @@ class TestDebugEndpoint:
                 python_version="3.12.0",
             ),
         ):
-            response = await client.get("/api/debug")
+            response = await client.post("/api/debug")
 
         assert response.status_code == 200
         payload = response.json()
@@ -1595,3 +1595,47 @@ class TestHealthEndpointOldestUndecrypted:
             data = response.json()
             assert data["oldest_undecrypted_timestamp"] is None
             assert data["database_size_mb"] == 0.0
+
+
+class TestSideEffectRoutesAreNotGets:
+    """#26: radio and outbound work must not be reachable with a simple GET."""
+
+    @pytest.mark.asyncio
+    async def test_debug_get_never_probes_the_radio(self, test_db, client):
+        with patch(
+            "app.routers.debug._probe_radio",
+            new=AsyncMock(side_effect=AssertionError("GET must not probe the radio")),
+        ):
+            response = await client.get("/api/debug")
+
+        assert response.status_code == 200
+        probe = response.json()["radio_probe"]
+        assert probe["performed"] is False
+        assert "POST /api/debug" in probe["errors"][0]
+
+    @pytest.mark.asyncio
+    async def test_debug_post_runs_the_radio_probe(self, test_db, client):
+        from app.routers.debug import DebugRadioProbe
+
+        probe = AsyncMock(return_value=DebugRadioProbe(performed=False, errors=["probed"]))
+        with patch("app.routers.debug._probe_radio", new=probe):
+            response = await client.post("/api/debug")
+
+        assert response.status_code == 200
+        probe.assert_awaited_once()
+        assert response.json()["radio_probe"]["errors"] == ["probed"]
+
+    @pytest.mark.asyncio
+    async def test_packet_reach_rejects_get(self, test_db, client):
+        reach = AsyncMock()
+        with patch("app.routers.packets.check_reach", new=reach):
+            response = await client.get("/api/packets/1/reach")
+
+        assert response.status_code in (404, 405)
+        reach.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_packet_reach_post_still_requires_the_setting(self, test_db, client):
+        response = await client.post("/api/packets/1/reach")
+
+        assert response.status_code == 409

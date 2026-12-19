@@ -262,9 +262,13 @@ async def get_raw_packet(packet_id: int) -> RawPacketDetail:
     )
 
 
-@router.get("/{packet_id}/reach", response_model=PacketReach)
-async def get_packet_reach(packet_id: int) -> PacketReach:
-    """Ask the enabled public packet collectors who else heard this packet."""
+@router.post("/{packet_id}/reach", response_model=PacketReach)
+async def check_packet_reach(packet_id: int) -> PacketReach:
+    """Ask the enabled public packet collectors who else heard this packet.
+
+    POST, not GET: this sends the packet's hash to an outside service, so a
+    cross-site page must not be able to trigger it with a simple request.
+    """
     settings = await AppSettingsRepository.get()
     if not settings.reach_analyzer and not settings.reach_corescope_url:
         raise HTTPException(status_code=409, detail="Check Reach is turned off in Settings")

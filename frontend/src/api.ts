@@ -225,7 +225,10 @@ export const api = {
     }),
   deleteChannel: (key: string) =>
     fetchJson<{ status: string }>(`/channels/${key}`, { method: 'DELETE' }),
-  getPacketReach: (packetId: number) => fetchJson<PacketReach>(`/packets/${packetId}/reach`),
+  getPacketReach: (packetId: number) =>
+    fetchJson<PacketReach>(`/packets/${packetId}/reach`, { method: 'POST' }),
+  // POST runs the live radio probe; GET /api/debug returns only stored state.
+  getDebugSnapshot: () => fetchJson<unknown>('/debug', { method: 'POST' }),
   getChannelDetail: (key: string) => fetchJson<ChannelDetail>(`/channels/${key}/detail`),
   markChannelRead: (key: string) =>
     fetchJson<{ status: string; key: string }>(`/channels/${key}/mark-read`, {

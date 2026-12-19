@@ -395,9 +395,26 @@ async def _probe_radio() -> DebugRadioProbe:
         return DebugRadioProbe(performed=False, errors=errors)
 
 
+_RADIO_PROBE_SKIPPED = "Live radio probe skipped; POST /api/debug to include it"
+
+
 @router.get("/debug", response_model=DebugSnapshotResponse)
 async def debug_support_snapshot() -> DebugSnapshotResponse:
+    """Return a support/debug snapshot from stored state and recent logs.
+
+    Read-only: it never touches the radio, so a cross-site page that triggers
+    this GET can't tie up the radio. POST /api/debug adds the live radio probe.
+    """
+    return await _build_debug_snapshot(probe_radio=False)
+
+
+@router.post("/debug", response_model=DebugSnapshotResponse)
+async def debug_support_snapshot_with_radio_probe() -> DebugSnapshotResponse:
     """Return a support/debug snapshot with recent logs and live radio state."""
+    return await _build_debug_snapshot(probe_radio=True)
+
+
+async def _build_debug_snapshot(*, probe_radio: bool) -> DebugSnapshotResponse:
     connection_info = radio_runtime.connection_info
     connection_desired = radio_runtime.connection_desired
     setup_in_progress = radio_runtime.is_setup_in_progress
@@ -408,7 +425,11 @@ async def debug_support_snapshot() -> DebugSnapshotResponse:
     health_data = await build_health_data(radio_connected, connection_info)
     app_settings = await AppSettingsRepository.get()
     message_totals = await StatisticsRepository.get_database_message_totals()
-    radio_probe = await _probe_radio()
+    radio_probe = (
+        await _probe_radio()
+        if probe_radio
+        else DebugRadioProbe(performed=False, errors=[_RADIO_PROBE_SKIPPED])
+    )
     channels_with_incoming_messages = (
         await MessageRepository.count_channels_with_incoming_messages()
     )
