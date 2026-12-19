@@ -297,8 +297,80 @@ class TestConnectionLoop:
         assert connect_count >= 2
         # First connect toasts; the planned reconnect does not.
         assert mock_success.call_count == 1
-        # Flag is consumed, not left armed for a future genuine (re)connect.
-        assert pub._suppress_next_connect_toast is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("grace", "error_toasts", "success_toasts"),
+        [
+            (60, 0, 1),  # brief drop: only the initial connect toasts
+            (0, 1, 2),  # outlasted the grace period: error, then a paired recovery
+        ],
+    )
+    async def test_publish_failure_toasts_only_lasting_outages(
+        self, grace, error_toasts, success_toasts
+    ):
+        import asyncio
+
+        pub = MqttPublisher()
+        attempts = 0
+        connected = [asyncio.Event(), asyncio.Event()]
+
+        def factory(**kwargs):
+            # Connect, lose the connection on publish, fail once, reconnect.
+            nonlocal attempts
+            attempts += 1
+            mock = _mock_aiomqtt_client()
+            if attempts == 2:
+                mock.__aenter__ = AsyncMock(side_effect=OSError("dns"))
+            else:
+                mock.publish = AsyncMock(side_effect=OSError("not connected"))
+            return mock
+
+        async def on_connected(self, settings):
+            connected[0 if attempts == 1 else 1].set()
+
+        with (
+            patch("app.fanout.mqtt_base.aiomqtt.Client", side_effect=factory),
+            patch("app.fanout.mqtt_base._broadcast_health") as mock_health,
+            patch("app.fanout.mqtt_base._BACKOFF_MIN", 0),
+            patch("app.fanout.mqtt_base._ERROR_TOAST_GRACE_SECONDS", grace),
+            patch.object(MqttPublisher, "_on_connected_async", on_connected),
+            patch("app.websocket.broadcast_success") as mock_success,
+            patch("app.websocket.broadcast_error") as mock_error,
+        ):
+            await pub.start(_make_settings())
+            await asyncio.wait_for(connected[0].wait(), timeout=5)
+            await pub.publish("topic", {})
+            await asyncio.wait_for(connected[1].wait(), timeout=5)
+            await pub.stop()
+
+        assert mock_error.call_count == error_toasts
+        assert mock_success.call_count == success_toasts
+        # Status updates are never delayed: connect, disconnect, failure.
+        assert mock_health.call_count >= 3
+
+    @pytest.mark.asyncio
+    async def test_failed_first_connect_toasts_immediately(self):
+        """Bad settings must be reported at once, not after the grace period."""
+        import asyncio
+
+        pub = MqttPublisher()
+        toasted = asyncio.Event()
+        mock = _mock_aiomqtt_client()
+        mock.__aenter__ = AsyncMock(side_effect=OSError("bad credentials"))
+
+        with (
+            patch("app.fanout.mqtt_base.aiomqtt.Client", return_value=mock),
+            patch("app.fanout.mqtt_base._broadcast_health"),
+            patch(
+                "app.websocket.broadcast_error", side_effect=lambda *_: toasted.set()
+            ) as mock_error,
+        ):
+            await pub.start(_make_settings())
+            await asyncio.wait_for(toasted.wait(), timeout=2)
+            await pub.stop()
+
+        mock_error.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_reconnects_after_connection_failure(self):
@@ -532,116 +604,3 @@ class TestConnectionLoop:
 
         # Should have been called once on connection failure
         assert len(health_calls) == 1
-
-
-class TestToastNoise:
-    """#23: self-healing drops shouldn't toast; real outages and recoveries should."""
-
-    @staticmethod
-    async def _run(pub, attempts, *, user_started, clock_step):
-        """Drive the loop through ``attempts`` (True = connect ok, False = fail).
-
-        Each backoff sleep advances a fake clock by ``clock_step`` seconds.
-        Returns (error_toasts, success_toasts).
-        """
-        import asyncio
-
-        clock = {"now": 1000.0}
-        queue = list(attempts)
-        done = asyncio.Event()
-
-        def factory(**kwargs):
-            mock = _mock_aiomqtt_client()
-            ok = queue.pop(0) if queue else None
-            if ok is False:
-                mock.__aenter__ = AsyncMock(side_effect=OSError("[Errno -3] name resolution"))
-            elif ok is True:
-                original = mock.__aenter__
-
-                async def enter(*a, **kw):
-                    result = await original(*a, **kw)
-                    if not queue:
-                        done.set()
-                    else:
-                        # Drop again right away to reach the next scripted attempt.
-                        pub._settings_version += 1
-                        pub._version_event.set()
-                    return result
-
-                mock.__aenter__ = AsyncMock(side_effect=enter)
-            return mock
-
-        async def fake_sleep(duration):
-            clock["now"] += clock_step
-            if not queue:
-                done.set()
-                await asyncio.Event().wait()
-
-        with (
-            patch("app.fanout.mqtt_base.aiomqtt.Client", side_effect=factory),
-            patch("app.fanout.mqtt_base._broadcast_health"),
-            patch("app.fanout.mqtt_base.time.monotonic", side_effect=lambda: clock["now"]),
-            patch("app.fanout.mqtt_base.asyncio.sleep", side_effect=fake_sleep),
-            patch("app.websocket.broadcast_error") as err,
-            patch("app.websocket.broadcast_success") as ok,
-            patch("app.websocket.broadcast_health"),
-        ):
-            await pub.start(_make_settings())
-            if not user_started:
-                pub._toast_next_error_immediately = False
-            await asyncio.wait_for(done.wait(), timeout=5)
-            await pub.stop()
-        return err.call_count, ok.call_count
-
-    @pytest.mark.asyncio
-    async def test_short_outage_after_a_reconnect_does_not_toast(self):
-        pub = MqttPublisher()
-        pub._suppress_next_connect_toast = True  # e.g. a JWT renewal reconnect
-
-        errors, successes = await self._run(
-            pub, [False, False, True], user_started=False, clock_step=5
-        )
-
-        assert errors == 0
-        assert successes == 0
-        assert pub._last_error is None
-
-    @pytest.mark.asyncio
-    async def test_outage_past_the_grace_period_toasts_once(self):
-        pub = MqttPublisher()
-
-        errors, _ = await self._run(
-            pub, [False, False, False, False], user_started=False, clock_step=30
-        )
-
-        assert errors == 1
-
-    @pytest.mark.asyncio
-    async def test_first_failure_after_user_saves_settings_toasts_at_once(self):
-        pub = MqttPublisher()
-
-        errors, _ = await self._run(pub, [False], user_started=True, clock_step=1)
-
-        assert errors == 1
-
-    @pytest.mark.asyncio
-    async def test_recovery_after_a_toasted_error_always_toasts(self):
-        pub = MqttPublisher()
-        pub._suppress_next_connect_toast = True  # would normally hide "connected"
-
-        errors, successes = await self._run(pub, [False, True], user_started=True, clock_step=1)
-
-        assert errors == 1
-        assert successes == 1
-
-    @pytest.mark.asyncio
-    async def test_publish_failure_marks_the_reconnect_as_self_healing(self):
-        pub = MqttPublisher()
-        pub.connected = True
-        pub._client = MagicMock()
-        pub._client.publish = AsyncMock(side_effect=Exception("[code:4] not connected"))
-
-        await pub.publish("meshcore/test", {"a": 1})
-
-        assert pub._suppress_next_connect_toast is True
-        assert pub.connected is False

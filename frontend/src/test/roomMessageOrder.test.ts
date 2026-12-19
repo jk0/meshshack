@@ -5,6 +5,7 @@ import {
   compareRoomMessages,
   roomClockFastBySeconds,
   roomMessageTime,
+  sortRoomMessages,
 } from '../utils/roomMessageOrder';
 
 const T = (hms: string) => {
@@ -95,5 +96,30 @@ describe('roomClockFastBySeconds', () => {
   it('needs more than one fast post, and ignores our own', () => {
     expect(roomClockFastBySeconds([post(1, 1080, 1000)])).toBeNull();
     expect(roomClockFastBySeconds([post(1, 1080, 1000), post(2, 2090, 2000, true)])).toBeNull();
+  });
+});
+
+const roomMsg = (id: number, sender_timestamp: number | null, received_at: number) =>
+  ({ id, sender_timestamp, received_at }) as Message;
+const ids = (messages: Message[]) => sortRoomMessages(messages).map((m) => m.id);
+
+describe('sortRoomMessages', () => {
+  it('keeps replies below the posts they answer when the room clock is fast', () => {
+    // Post A, our reply, post B, our reply; the room runs about 80s ahead.
+    expect(
+      ids([roomMsg(4, 211, 211), roomMsg(3, 192, 115), roomMsg(2, 54, 54), roomMsg(1, 93, 14)])
+    ).toEqual([1, 2, 3, 4]);
+  });
+
+  it('puts a replay burst in its original order', () => {
+    expect(ids([roomMsg(1, 300, 1000), roomMsg(2, 100, 1001), roomMsg(3, 200, 1002)])).toEqual([
+      2, 3, 1,
+    ]);
+  });
+
+  it('falls back to received_at, then id', () => {
+    expect(ids([roomMsg(3, null, 50), roomMsg(2, null, 50), roomMsg(1, 60, 60)])).toEqual([
+      2, 3, 1,
+    ]);
   });
 });

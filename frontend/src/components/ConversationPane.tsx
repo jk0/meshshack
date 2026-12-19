@@ -59,6 +59,7 @@ interface ConversationPaneProps {
   /** Read boundary to summarize unreads from, or null when no summary applies. */
   unreadSummaryAfter?: number | null;
   reachEnabled?: boolean;
+  roomKeepaliveMinutes?: number;
   onNavigateToUnread?: (messageId: number) => void;
   targetMessageId: number | null;
   hasNewerMessages: boolean;
@@ -175,6 +176,7 @@ export function ConversationPane({
   unreadMarkerMessageId,
   unreadSummaryAfter = null,
   reachEnabled = false,
+  roomKeepaliveMinutes = 0,
   onNavigateToUnread,
   targetMessageId,
   hasNewerMessages,
@@ -420,6 +422,7 @@ export function ConversationPane({
             key={`room-${activeContact.public_key}`}
             contact={activeContact}
             lastPostAt={lastRoomPostAt}
+            keepaliveMinutes={roomKeepaliveMinutes}
             toolbarTarget={roomToolbarEl}
             onAuthenticatedChange={setRoomAuthenticated}
           />

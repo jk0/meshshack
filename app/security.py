@@ -50,11 +50,10 @@ class BasicAuthMiddleware:
 
     def __init__(self, app, *, username: str, password: str, realm: str = _AUTH_REALM) -> None:
         self.app = app
-        self.username = username
-        self.password = password
+        # compare_digest raises TypeError on non-ASCII str, so compare UTF-8 bytes.
+        self.username = username.encode("utf-8")
+        self.password = password.encode("utf-8")
         self.realm = realm
-        self._username_bytes = username.encode("utf-8")
-        self._password_bytes = password.encode("utf-8")
         self._challenge_value = f'Basic realm="{realm}", charset="UTF-8"'.encode("latin-1")
 
     def _is_authorized(self, scope: dict[str, Any]) -> bool:
@@ -78,11 +77,9 @@ class BasicAuthMiddleware:
         if not sep:
             return False
 
-        # compare_digest() raises TypeError on non-ASCII str input, which used to
-        # turn a mistyped accented password into a 500. Compare UTF-8 bytes, and
-        # evaluate both comparisons so timing doesn't reveal a correct username.
-        username_ok = secrets.compare_digest(username.encode("utf-8"), self._username_bytes)
-        password_ok = secrets.compare_digest(password.encode("utf-8"), self._password_bytes)
+        # Evaluate both so timing doesn't reveal whether the username matched.
+        username_ok = secrets.compare_digest(username.encode("utf-8"), self.username)
+        password_ok = secrets.compare_digest(password.encode("utf-8"), self.password)
         return username_ok and password_ok
 
     async def _send_unauthorized(self, send, event_prefix: str) -> None:

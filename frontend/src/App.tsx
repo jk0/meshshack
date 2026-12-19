@@ -29,6 +29,7 @@ import { SecurityWarningModal } from './components/SecurityWarningModal';
 import type { SettingsSection } from './components/settings/settingsConstants';
 import type { MessageInputHandle } from './components/MessageInput';
 import { usePush } from './contexts/PushSubscriptionContext';
+import { sortRoomMessages } from './utils/roomMessageOrder';
 import { messageContainsMention } from './utils/messageParser';
 import { getStateKey } from './utils/conversationState';
 import type {
@@ -42,7 +43,6 @@ import type {
 import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from './types';
 import { shouldAutoFocusInput } from './utils/autoFocusInput';
 import { getContactDisplayName } from './utils/pubkey';
-import { compareRoomMessages } from './utils/roomMessageOrder';
 
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -367,16 +367,13 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, [activeConversation?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Room servers replay stored history as a burst of DMs, all arriving with similar received_at
-  // but spanning a wide range of sender_timestamps. Sort by the room's timestamp (capped at our
-  // receive time, in case the room's clock runs fast) so the display reflects send order.
   const activeContactIsRoom =
     activeConversation?.type === 'contact' &&
     contacts.find((c) => c.public_key === activeConversation.id)?.type === CONTACT_TYPE_ROOM;
-  const sortedMessages = useMemo(() => {
-    if (!activeContactIsRoom || messages.length === 0) return messages;
-    return [...messages].sort(compareRoomMessages);
-  }, [activeContactIsRoom, messages]);
+  const sortedMessages = useMemo(
+    () => (activeContactIsRoom ? sortRoomMessages(messages) : messages),
+    [activeContactIsRoom, messages]
+  );
 
   const {
     unreadCounts,
@@ -768,6 +765,8 @@ export function App() {
               : null
           }
           reachEnabled={Boolean(appSettings?.reach_analyzer || appSettings?.reach_corescope_url)}
+          // Settings covers the open room without unmounting it.
+          roomKeepaliveMinutes={showSettings ? 0 : (appSettings?.room_keepalive_minutes ?? 0)}
           onNavigateToUnread={handleNavigateToUnread}
           targetMessageId={targetMessageId}
           hasNewerMessages={hasNewerMessages}

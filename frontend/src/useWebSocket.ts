@@ -89,12 +89,9 @@ export function useWebSocket(options: UseWebSocketOptions) {
     };
 
     ws.onclose = () => {
-      // Browsers deliver onclose on a later turn. If a newer socket has replaced
-      // this one meanwhile (e.g. a StrictMode remount), this close is stale:
-      // leave the live socket alone and don't schedule another.
-      if (wsRef.current !== ws) {
-        return;
-      }
+      // A replaced socket can report its close late (e.g. StrictMode remount);
+      // it must not disturb the live one.
+      if (wsRef.current !== ws) return;
 
       // Connection lost — will auto-reconnect after delay
       wsRef.current = null;

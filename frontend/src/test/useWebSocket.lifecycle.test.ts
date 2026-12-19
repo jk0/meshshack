@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,16 +23,9 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
-  static asyncClose = false;
-
   close(): void {
     this.readyState = MockWebSocket.CLOSED;
-    if (MockWebSocket.asyncClose) {
-      // Real browsers deliver onclose on a later turn, not inside close().
-      setTimeout(() => this.onclose?.(), 0);
-    } else {
-      this.onclose?.();
-    }
+    this.onclose?.();
   }
 
   send(): void {}
@@ -43,7 +37,6 @@ describe('useWebSocket lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     MockWebSocket.instances = [];
-    MockWebSocket.asyncClose = false;
     globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
   });
 
@@ -69,56 +62,29 @@ describe('useWebSocket lifecycle', () => {
     expect(MockWebSocket.instances).toHaveLength(1);
   });
 
-  describe('when onclose arrives on a later turn', () => {
-    const openSockets = () =>
-      MockWebSocket.instances.filter((ws) => ws.readyState !== MockWebSocket.CLOSED);
+  it('ignores a late close from a socket replaced by a remount', () => {
+    // Browsers deliver onclose on a later turn, after StrictMode has remounted.
+    const close = vi.spyOn(MockWebSocket.prototype, 'close').mockImplementation(function (
+      this: MockWebSocket
+    ) {
+      this.readyState = MockWebSocket.CLOSED;
+      setTimeout(() => this.onclose?.(), 0);
+    });
+    const send = vi.spyOn(MockWebSocket.prototype, 'send');
 
-    beforeEach(() => {
-      MockWebSocket.asyncClose = true;
+    const { unmount } = renderHook(() => useWebSocket({}), { wrapper: StrictMode });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
     });
 
-    it('keeps exactly one open socket after a StrictMode remount', () => {
-      renderHook(() => useWebSocket({}), { reactStrictMode: true });
+    // One replaced socket, one live one that is still tracked: pinged, then closed.
+    expect(MockWebSocket.instances).toHaveLength(2);
+    const live = MockWebSocket.instances[1];
+    expect(send.mock.contexts).toEqual([live]);
+    unmount();
+    expect(live.readyState).toBe(MockWebSocket.CLOSED);
 
-      act(() => {
-        vi.advanceTimersByTime(10_000);
-      });
-
-      expect(openSockets()).toHaveLength(1);
-    });
-
-    it('ignores a stale socket close instead of opening another socket', () => {
-      const onMessage = vi.fn();
-      const { unmount } = renderHook(() => useWebSocket({ onMessage }), {
-        reactStrictMode: true,
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(10_000);
-      });
-
-      const live = openSockets();
-      expect(live).toHaveLength(1);
-
-      act(() => {
-        unmount();
-        vi.advanceTimersByTime(10_000);
-      });
-
-      expect(openSockets()).toHaveLength(0);
-    });
-
-    it('still reconnects when the live socket drops', () => {
-      renderHook(() => useWebSocket({}));
-      const first = MockWebSocket.instances[0];
-
-      act(() => {
-        first.close();
-        vi.advanceTimersByTime(3100);
-      });
-
-      expect(MockWebSocket.instances).toHaveLength(2);
-      expect(openSockets()).toHaveLength(1);
-    });
+    close.mockRestore();
+    send.mockRestore();
   });
 });

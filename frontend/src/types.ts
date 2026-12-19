@@ -412,6 +412,7 @@ export interface AppSettings {
   reach_analyzer: boolean;
   reach_corescope_url: string;
   send_gap_seconds: number;
+  room_keepalive_minutes: number;
 }
 
 export interface AppSettingsUpdate {
@@ -436,6 +437,7 @@ export interface AppSettingsUpdate {
   reach_analyzer?: boolean;
   reach_corescope_url?: string;
   send_gap_seconds?: number;
+  room_keepalive_minutes?: number;
 }
 
 export interface PacketReach {

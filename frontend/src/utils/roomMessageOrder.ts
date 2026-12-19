@@ -20,6 +20,11 @@ export function compareRoomMessages(a: Message, b: Message): number {
   return diff !== 0 ? diff : a.id - b.id;
 }
 
+/** Room messages in display order (see `roomMessageTime`). */
+export function sortRoomMessages(messages: Message[]): Message[] {
+  return [...messages].sort(compareRoomMessages);
+}
+
 /** A room post stamped this far after we received it means the room's clock is fast. */
 const FAST_CLOCK_MIN_SECONDS = 30;
 /** How many recent posts to look at, and how many must agree. */

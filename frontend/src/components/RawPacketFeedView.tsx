@@ -30,6 +30,8 @@ import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
 import { getContactDisplayName } from '../utils/pubkey';
 import { cn } from '@/lib/utils';
 
+const STATS_HIDDEN_KEY = 'remoteterm-packet-feed-stats-hidden';
+
 const RankedBarChart = lazy(() =>
   import('./RawPacketFeedCharts').then((m) => ({ default: m.RankedBarChart }))
 );
@@ -543,27 +545,19 @@ function getEmptyMessage(history: PacketHistory['state'], loadedCount: number): 
     : 'No stored packets in this range.';
 }
 
-// Remembers that the user hid the stats column, so it stays hidden next time.
-export const PACKET_FEED_STATS_HIDDEN_KEY = 'remoteterm-packet-feed-stats-hidden';
-
 export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps) {
   const livePackets = useRawPackets();
   const liveStatsSession = useRawPacketStatsSession();
   const history = usePacketHistory();
   const historyState = history.state;
   const packets = historyState ? historyState.packets : livePackets;
-  // Stats open by default on wide screens, unless the user hid them before.
-  const [statsOpen, setStatsOpenState] = useState(() =>
-    getBoolPreference(PACKET_FEED_STATS_HIDDEN_KEY)
-      ? false
-      : typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(min-width: 768px)').matches
-        : false
+  const [statsOpen, setStatsOpen] = useState(
+    () =>
+      !getBoolPreference(STATS_HIDDEN_KEY) &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches
   );
-  const setStatsOpen = useCallback((open: boolean) => {
-    setStatsOpenState(open);
-    setBoolPreference(PACKET_FEED_STATS_HIDDEN_KEY, !open);
-  }, []);
   const [selectedWindow, setSelectedWindow] = useState<RawPacketStatsWindow>('10m');
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [selectedPacket, setSelectedPacket] = useInspectedPacket(historyState !== null);
@@ -718,6 +712,7 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
               onClick={() => {
                 closeInspector();
                 setStatsOpen(!statsVisible);
+                setBoolPreference(STATS_HIDDEN_KEY, statsVisible);
               }}
               aria-expanded={statsVisible}
             >
