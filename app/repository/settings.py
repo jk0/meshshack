@@ -565,3 +565,95 @@ class StatisticsRepository:
             "region_scope_24h": region_scope,
             "packets_per_hour_72h": packets_per_hour_72h,
         }
+
+    @staticmethod
+    async def get_heard_direct(since: int) -> list[dict[str, Any]]:
+        """Nodes this radio heard advertise with no repeater in between, since `since`.
+
+        One row per node, most recently heard first, from the zero-hop advert
+        paths (contact_advert_paths with path_len 0).
+        """
+        async with db.readonly() as conn:
+            async with conn.execute(
+                """
+                SELECT p.public_key, c.name, c.type, c.lat, c.lon,
+                       MAX(p.last_seen) AS last_heard, SUM(p.heard_count) AS heard_count,
+                       MIN(p.first_seen) AS first_heard
+                FROM contact_advert_paths p
+                LEFT JOIN contacts c ON c.public_key = p.public_key
+                WHERE p.path_len = 0 AND p.last_seen >= ?
+                GROUP BY p.public_key
+                ORDER BY last_heard DESC
+                """,
+                (since,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [
+            {
+                "public_key": row[0],
+                "name": row[1],
+                "type": row[2] or 0,
+                "lat": row[3],
+                "lon": row[4],
+                "last_heard": row[5],
+                "heard_count": row[6] or 0,
+                "first_heard": row[7],
+            }
+            for row in rows
+        ]
+
+    @staticmethod
+    async def get_channel_activity(
+        channel_key: str, since: int, tz_offset_minutes: int, top: int = 10
+    ) -> dict[str, Any]:
+        """Messages per local hour of day, and the most active senders, in one channel.
+
+        tz_offset_minutes is minutes east of UTC (the browser's, negated
+        getTimezoneOffset), so hours are the viewer's local hours.
+        """
+        key = channel_key.upper()
+        offset = tz_offset_minutes * 60
+        async with db.readonly() as conn:
+            async with conn.execute(
+                """
+                SELECT ((received_at + ?) % 86400) / 3600 AS hour, COUNT(*)
+                FROM messages
+                WHERE type = 'CHAN' AND conversation_key = ? AND received_at >= ?
+                GROUP BY hour
+                """,
+                (offset, key, since),
+            ) as cursor:
+                by_hour = {int(row[0]): row[1] for row in await cursor.fetchall()}
+            async with conn.execute(
+                """
+                SELECT CASE WHEN outgoing = 1 THEN NULL ELSE sender_name END AS sender,
+                       outgoing, COUNT(*) AS n, MAX(received_at)
+                FROM messages
+                WHERE type = 'CHAN' AND conversation_key = ? AND received_at >= ?
+                  AND (outgoing = 1 OR (sender_name IS NOT NULL AND sender_name != ''))
+                GROUP BY sender, outgoing
+                ORDER BY n DESC
+                LIMIT ?
+                """,
+                (key, since, top),
+            ) as cursor:
+                senders = [
+                    {
+                        "name": row[0],
+                        "is_you": bool(row[1]),
+                        "count": row[2],
+                        "last_at": row[3],
+                    }
+                    for row in await cursor.fetchall()
+                ]
+            async with conn.execute(
+                "SELECT COUNT(*) FROM messages "
+                "WHERE type = 'CHAN' AND conversation_key = ? AND received_at >= ?",
+                (key, since),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return {
+            "total": row[0] if row else 0,
+            "by_hour": [by_hour.get(hour, 0) for hour in range(24)],
+            "top_senders": senders,
+        }

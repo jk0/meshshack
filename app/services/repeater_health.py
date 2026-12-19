@@ -99,6 +99,75 @@ def _classify(
     return "ok"
 
 
+def _hop_grouper(
+    repeaters: list[tuple[str, str | None]],
+    heard_direct: set[str],
+    resolved: dict[str, tuple[str, str | None]],
+):
+    """Map a last-hop hash to its group: `key:<public key>` when it resolves to
+    one repeater (preferring the one heard direct), else `hop:<hash>`."""
+
+    def group_of(hop: str) -> str:
+        if hop not in resolved:
+            matches = [(key, name) for key, name in repeaters if key.startswith(hop)]
+            if len(matches) > 1:
+                nearby = [m for m in matches if m[0] in heard_direct]
+                if len(nearby) == 1:
+                    matches = nearby
+            if len(matches) == 1:
+                resolved[hop] = matches[0]
+        return f"key:{resolved[hop][0]}" if hop in resolved else f"hop:{hop}"
+
+    return group_of
+
+
+@dataclass
+class RelayDay:
+    """One 24-hour window, oldest first: messages via this repeater, of all relayed."""
+
+    start: int
+    count: int
+    total: int
+
+
+async def compute_repeater_relay_history(
+    *, public_key: str | None, prefix: str, days: int, now: int | None = None
+) -> list[RelayDay]:
+    """Daily relay share for one repeater over the last `days` 24-hour windows.
+
+    The repeater is named the way the health table names it: by public key when
+    its hops resolve to one, else by its hop hash. Windows end at `now`.
+    """
+    now = int(time.time()) if now is None else now
+    start = now - days * 86400
+    rows = await MessageRepository.get_incoming_channel_paths(start, now)
+    repeaters = [
+        (key.lower(), name)
+        for key, name in await ContactRepository.get_public_keys_and_names_by_type(
+            CONTACT_TYPE_REPEATER
+        )
+    ]
+    heard_direct = {
+        key.lower() for key in await ContactAdvertPathRepository.get_keys_heard_direct_since(start)
+    }
+    group_of = _hop_grouper(repeaters, heard_direct, {})
+    target = f"key:{public_key.lower()}" if public_key else f"hop:{prefix.lower()}"
+
+    windows = [RelayDay(start=start + i * 86400, count=0, total=0) for i in range(days)]
+    for received_at, paths_json in rows:
+        hops = _last_hops(paths_json)
+        if not hops:
+            continue
+        index = min((received_at - start) // 86400, days - 1)
+        if index < 0:
+            continue
+        window = windows[index]
+        window.total += 1
+        if any(group_of(hop) == target for hop in hops):
+            window.count += 1
+    return windows
+
+
 async def compute_repeater_health(now: int | None = None) -> list[RepeaterRelayHealth]:
     """Per-repeater relay share, most-used repeaters first."""
     now = int(time.time()) if now is None else now
@@ -126,16 +195,7 @@ async def compute_repeater_health(now: int | None = None) -> list[RepeaterRelayH
         for key in await ContactAdvertPathRepository.get_keys_heard_direct_since(baseline_start)
     }
 
-    def group_of(hop: str) -> str:
-        if hop not in resolved:
-            matches = [(key, name) for key, name in repeaters if key.startswith(hop)]
-            if len(matches) > 1:
-                nearby = [m for m in matches if m[0] in heard_direct]
-                if len(nearby) == 1:
-                    matches = nearby
-            if len(matches) == 1:
-                resolved[hop] = matches[0]
-        return f"key:{resolved[hop][0]}" if hop in resolved else f"hop:{hop}"
+    group_of = _hop_grouper(repeaters, heard_direct, resolved)
 
     counts: dict[str, list[int]] = {}  # group -> [recent, baseline]
     longest_hop: dict[str, str] = {}

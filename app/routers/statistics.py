@@ -1,20 +1,31 @@
+import math
+import time
+
 from fastapi import APIRouter, Query
 
 from app.models import (
+    ChannelActivityResponse,
+    ChannelSender,
     CoverageResponse,
+    HeardDirectEntry,
+    HeardDirectResponse,
     NodeCoverageEntry,
+    RelayHistoryDay,
     RepeaterHealthResponse,
     RepeaterRelayHealthEntry,
+    RepeaterRelayHistoryResponse,
     StatisticsResponse,
 )
 from app.repository import StatisticsRepository
 from app.services.coverage import DEFAULT_DAYS as DEFAULT_COVERAGE_DAYS
 from app.services.coverage import compute_coverage
+from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import get_noise_floor_history
 from app.services.repeater_health import (
     BASELINE_SECONDS,
     RECENT_SECONDS,
     compute_repeater_health,
+    compute_repeater_relay_history,
 )
 
 router = APIRouter(prefix="/statistics", tags=["statistics"])
@@ -51,6 +62,85 @@ async def get_repeater_health() -> RepeaterHealthResponse:
             )
             for e in entries
         ],
+    )
+
+
+@router.get("/repeater-health/history", response_model=RepeaterRelayHistoryResponse)
+async def get_repeater_relay_history(
+    prefix: str = Query(min_length=2, max_length=64, pattern="^[0-9a-fA-F]+$"),
+    public_key: str | None = Query(default=None, min_length=64, max_length=64),
+    days: int = Query(default=14, ge=1, le=60),
+) -> RepeaterRelayHistoryResponse:
+    """One repeater's daily share of channel traffic, for a trend graph."""
+    windows = await compute_repeater_relay_history(public_key=public_key, prefix=prefix, days=days)
+    return RepeaterRelayHistoryResponse(
+        days=[RelayHistoryDay(start=w.start, count=w.count, total=w.total) for w in windows]
+    )
+
+
+def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def _has_location(lat: float | None, lon: float | None) -> bool:
+    return lat is not None and lon is not None and not (lat == 0 and lon == 0)
+
+
+@router.get("/heard-direct", response_model=HeardDirectResponse)
+async def get_heard_direct(days: int = Query(default=7, ge=1, le=90)) -> HeardDirectResponse:
+    """Nodes this radio heard advertise directly (no repeater between), most recent first."""
+    rows = await StatisticsRepository.get_heard_direct(int(time.time()) - days * 86400)
+    snr_by_key = {
+        node.public_key: node.direct_snr
+        for node in await compute_coverage(days)
+        if node.direct_snr is not None
+    }
+    info = (radio_manager.meshcore.self_info or {}) if radio_manager.meshcore else {}
+    my_lat, my_lon = info.get("adv_lat"), info.get("adv_lon")
+    nodes = []
+    for row in rows:
+        distance = None
+        if (
+            my_lat is not None
+            and my_lon is not None
+            and _has_location(my_lat, my_lon)
+            and _has_location(row["lat"], row["lon"])
+        ):
+            distance = round(_distance_km(my_lat, my_lon, row["lat"], row["lon"]), 1)
+        nodes.append(
+            HeardDirectEntry(
+                public_key=row["public_key"],
+                name=row["name"],
+                type=row["type"],
+                last_heard=row["last_heard"],
+                first_heard=row["first_heard"],
+                heard_count=row["heard_count"],
+                distance_km=distance,
+                direct_snr=snr_by_key.get(row["public_key"].lower()),
+            )
+        )
+    return HeardDirectResponse(days=days, nodes=nodes)
+
+
+@router.get("/channel/{channel_key}", response_model=ChannelActivityResponse)
+async def get_channel_activity(
+    channel_key: str,
+    days: int = Query(default=30, ge=1, le=365),
+    tz_offset_minutes: int = Query(default=0, ge=-14 * 60, le=14 * 60),
+) -> ChannelActivityResponse:
+    """When a channel is busy (by the viewer's local hour) and who posts most."""
+    data = await StatisticsRepository.get_channel_activity(
+        channel_key, int(time.time()) - days * 86400, tz_offset_minutes
+    )
+    return ChannelActivityResponse(
+        days=days,
+        total=data["total"],
+        by_hour=data["by_hour"],
+        top_senders=[ChannelSender(**s) for s in data["top_senders"]],
     )
 
 

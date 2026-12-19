@@ -5,6 +5,7 @@ import { api } from '../api';
 import { formatTime } from '../utils/messageParser';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { useEntranceSettled } from '../hooks/useEntranceSettled';
+import { ChannelActivity } from './ChannelActivity';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { DetailPaneSkeleton } from './LoadingSkeletons';
 import { toast } from './ui/sonner';
@@ -188,6 +189,8 @@ export function ChannelInfoPane({
                 <HopWidthChart stats={detail.path_hash_width_24h} ready={chartReady} />
               </div>
             )}
+
+            {channelKey && <ChannelActivity channelKey={channelKey} />}
 
             {/* Top Senders 24h */}
             {detail && detail.top_senders_24h.length > 0 && (

@@ -8,6 +8,9 @@ import type { Channel, ChannelDetail } from '../types';
 vi.mock('../api', () => ({
   api: {
     getChannelDetail: vi.fn(),
+    getChannelActivity: vi
+      .fn()
+      .mockResolvedValue({ days: 30, total: 0, by_hour: [], top_senders: [] }),
   },
 }));
 

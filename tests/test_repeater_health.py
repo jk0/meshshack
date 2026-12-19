@@ -11,6 +11,7 @@ from app.services.repeater_health import (
     RECENT_SECONDS,
     RepeaterHealthMonitor,
     compute_repeater_health,
+    compute_repeater_relay_history,
 )
 
 NOW = 1_800_000_000
@@ -130,3 +131,23 @@ async def test_shared_short_hash_goes_to_the_repeater_heard_direct(test_db):
     assert rows["Near"].recent_count == 2
     assert "Far" not in rows
     assert all(h.name for h in rows.values())
+
+
+@pytest.mark.asyncio
+async def test_relay_history_shows_the_day_a_repeater_went_deaf(test_db):
+    await ContactRepository.upsert(
+        ContactUpsert(public_key=DEAF + "cc" * 31, name="Hilltop", type=2)
+    )
+    n = 0
+    for day in range(3):
+        for i in range(10):
+            n += 1
+            hops = [GOOD] if day == 2 else [GOOD, DEAF]
+            await _message(test_db, NOW - (2 - day) * 86400 - 3600 - i * 60, hops, n)
+
+    windows = await compute_repeater_relay_history(
+        public_key=DEAF + "cc" * 31, prefix=DEAF, days=3, now=NOW
+    )
+
+    assert [(w.count, w.total) for w in windows] == [(10, 10), (10, 10), (0, 10)]
+    assert windows[0].start == NOW - 3 * 86400

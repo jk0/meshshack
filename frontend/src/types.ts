@@ -813,3 +813,32 @@ export interface StatisticsResponse {
   packets_per_hour_72h: PacketsPerHourBucket[];
   noise_floor_24h: NoiseFloorHistoryStats;
 }
+
+export interface RelayHistoryDay {
+  start: number;
+  count: number;
+  total: number;
+}
+
+export interface HeardDirectEntry {
+  public_key: string;
+  name: string | null;
+  type: number;
+  last_heard: number;
+  first_heard: number | null;
+  heard_count: number;
+  distance_km: number | null;
+  direct_snr: number | null;
+}
+
+export interface HeardDirectResponse {
+  days: number;
+  nodes: HeardDirectEntry[];
+}
+
+export interface ChannelActivityResponse {
+  days: number;
+  total: number;
+  by_hour: number[];
+  top_senders: { name: string | null; is_you: boolean; count: number; last_at: number }[];
+}

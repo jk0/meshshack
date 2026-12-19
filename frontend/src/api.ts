@@ -42,6 +42,9 @@ import type {
   RepeaterRadioSettingsResponse,
   RepeaterRegionsResponse,
   RepeaterHealthResponse,
+  RelayHistoryDay,
+  HeardDirectResponse,
+  ChannelActivityResponse,
   RepeaterStatusResponse,
   RoomKeepAliveResponse,
   TelemetryHistoryEntry,
@@ -523,6 +526,17 @@ export const api = {
   getCoverage: (days = 7) => fetchJson<CoverageResponse>(`/statistics/coverage?days=${days}`),
   getChangelog: () => fetchJson<{ entries: ChangelogEntry[] }>('/changelog'),
   getRepeaterHealth: () => fetchJson<RepeaterHealthResponse>('/statistics/repeater-health'),
+  getRepeaterRelayHistory: (prefix: string, publicKey: string | null, days = 14) => {
+    const params = new URLSearchParams({ prefix, days: String(days) });
+    if (publicKey) params.set('public_key', publicKey);
+    return fetchJson<{ days: RelayHistoryDay[] }>(`/statistics/repeater-health/history?${params}`);
+  },
+  getHeardDirect: (days = 7) =>
+    fetchJson<HeardDirectResponse>(`/statistics/heard-direct?days=${days}`),
+  getChannelActivity: (channelKey: string, days = 30) =>
+    fetchJson<ChannelActivityResponse>(
+      `/statistics/channel/${encodeURIComponent(channelKey)}?days=${days}&tz_offset_minutes=${-new Date().getTimezoneOffset()}`
+    ),
 
   // Granular repeater endpoints
   repeaterLogin: (publicKey: string, password: string) =>

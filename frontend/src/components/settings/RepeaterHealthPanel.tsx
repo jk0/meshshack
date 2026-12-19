@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import { api } from '../../api';
 import type { RepeaterHealthResponse, RepeaterRelayHealthEntry } from '../../types';
 import { formatShortAgo } from '../../utils/messageParser';
 import { cn } from '@/lib/utils';
+import { RelayHistoryChart } from './RelayHistoryChart';
 
 function share(count: number, total: number): string {
   return total > 0 ? `${Math.round((100 * count) / total)}%` : '–';
@@ -25,6 +26,7 @@ function StatusLabel({ entry }: { entry: RepeaterRelayHealthEntry }) {
 export function RepeaterHealthPanel() {
   const [data, setData] = useState<RepeaterHealthResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +56,8 @@ export function RepeaterHealthPanel() {
       <p className="mb-2 text-xs text-muted-foreground">
         Share of channel messages heard through each repeater in the last {data.recent_hours} hours,
         against the {data.baseline_days} days before. A repeater that suddenly carries much less
-        than usual may be deaf or offline. You also get an alert when that happens.
+        than usual may be deaf or offline. You also get an alert when that happens. Select a
+        repeater to see its last two weeks.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -69,26 +72,48 @@ export function RepeaterHealthPanel() {
           </thead>
           <tbody>
             {data.repeaters.map((entry) => (
-              <tr key={entry.prefix} className={cn(entry.status === 'quiet' && 'bg-warning/10')}>
-                <td
-                  className="max-w-[10rem] truncate py-1"
-                  title={entry.public_key ?? entry.prefix}
-                >
-                  {entry.name ?? <span className="font-mono text-xs">{entry.prefix}</span>}
-                </td>
-                <td className="py-1 text-right tabular-nums">
-                  {share(entry.baseline_count, entry.baseline_total)}
-                </td>
-                <td className="py-1 text-right tabular-nums">
-                  {share(entry.recent_count, entry.recent_total)}
-                </td>
-                <td className="hidden py-1 text-right tabular-nums text-muted-foreground sm:table-cell">
-                  {entry.last_relayed_at ? formatShortAgo(entry.last_relayed_at) : '–'}
-                </td>
-                <td className="py-1 pl-3 text-right text-xs">
-                  <StatusLabel entry={entry} />
-                </td>
-              </tr>
+              <Fragment key={entry.prefix}>
+                <tr className={cn(entry.status === 'quiet' && 'bg-warning/10')}>
+                  <td
+                    className="max-w-[10rem] truncate py-1"
+                    title={entry.public_key ?? entry.prefix}
+                  >
+                    <button
+                      type="button"
+                      className="max-w-full truncate text-left hover:underline"
+                      aria-expanded={expanded === entry.prefix}
+                      onClick={() =>
+                        setExpanded((current) => (current === entry.prefix ? null : entry.prefix))
+                      }
+                    >
+                      {entry.name ?? <span className="font-mono text-xs">{entry.prefix}</span>}
+                    </button>
+                  </td>
+                  <td className="py-1 text-right tabular-nums">
+                    {share(entry.baseline_count, entry.baseline_total)}
+                  </td>
+                  <td className="py-1 text-right tabular-nums">
+                    {share(entry.recent_count, entry.recent_total)}
+                  </td>
+                  <td className="hidden py-1 text-right tabular-nums text-muted-foreground sm:table-cell">
+                    {entry.last_relayed_at ? formatShortAgo(entry.last_relayed_at) : '–'}
+                  </td>
+                  <td className="py-1 pl-3 text-right text-xs">
+                    <StatusLabel entry={entry} />
+                  </td>
+                </tr>
+                {expanded === entry.prefix && (
+                  <tr>
+                    <td colSpan={5} className="pb-3 pt-1">
+                      <RelayHistoryChart
+                        prefix={entry.prefix}
+                        publicKey={entry.public_key}
+                        name={entry.name ?? entry.prefix}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

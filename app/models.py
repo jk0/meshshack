@@ -1300,6 +1300,50 @@ class RepeaterHealthResponse(BaseModel):
     repeaters: list[RepeaterRelayHealthEntry]
 
 
+class RelayHistoryDay(BaseModel):
+    start: int = Field(description="Start of this 24-hour window (Unix seconds)")
+    count: int = Field(description="Channel messages that reached this radio via the repeater")
+    total: int = Field(description="Channel messages that reached this radio via any repeater")
+
+
+class RepeaterRelayHistoryResponse(BaseModel):
+    days: list[RelayHistoryDay] = Field(description="Oldest first")
+
+
+class HeardDirectEntry(BaseModel):
+    public_key: str
+    name: str | None = None
+    type: int = 0
+    last_heard: int
+    first_heard: int | None = None
+    heard_count: int
+    distance_km: float | None = Field(
+        default=None, description="From this radio's location, when both are known"
+    )
+    direct_snr: float | None = Field(
+        default=None, description="Best SNR (dB) of its messages heard with no repeater between"
+    )
+
+
+class HeardDirectResponse(BaseModel):
+    days: int
+    nodes: list[HeardDirectEntry]
+
+
+class ChannelSender(BaseModel):
+    name: str | None = Field(description="Sender name; null for your own messages")
+    is_you: bool
+    count: int
+    last_at: int
+
+
+class ChannelActivityResponse(BaseModel):
+    days: int
+    total: int
+    by_hour: list[int] = Field(description="24 message counts, by the viewer's local hour")
+    top_senders: list[ChannelSender]
+
+
 class StatisticsResponse(BaseModel):
     busiest_channels_24h: list[BusyChannel]
     contact_count: int
