@@ -355,6 +355,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `contact_resolved` — prefix contact reconciled to a full contact row (payload: `{ previous_public_key, contact }`)
 - `message` — new message (channel or DM, from packet processor or send endpoints)
 - `message_acked` — ACK/echo update for existing message (ack count + paths)
+- `message_deleted` — a sent message was deleted (`message_id`, `type`, `conversation_key`)
 - `raw_packet` — every incoming RF packet (for real-time packet feed UI)
 - `contact_deleted` — contact removed from database (payload: `{ public_key }`)
 - `channel` — single channel upsert/update (payload: full `Channel`)

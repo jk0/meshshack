@@ -331,6 +331,7 @@ export function App() {
     jumpToBottom,
     observeMessage,
     receiveMessageAck,
+    removeMessage,
     reconcileOnReconnect,
     renameConversationMessages,
     removeConversationMessages,
@@ -446,6 +447,7 @@ export function App() {
     renameConversationMessages,
     removeConversationMessages,
     receiveMessageAck,
+    removeMessage,
     notifyIncomingMessage,
   });
   // Block/unblock edits the open conversation in place (no reload) so the
@@ -463,6 +465,21 @@ export function App() {
       setVisibilityVersion((current) => current + 1);
     },
     [applyBlockListChange, refreshUnreads]
+  );
+
+  const handleDeleteMessage = useCallback(
+    async (messageId: number) => {
+      try {
+        await api.deleteMessage(messageId);
+        removeMessage(messageId);
+        toast.success('Message deleted');
+      } catch (err) {
+        toast.error('Failed to delete message', {
+          description: err instanceof Error ? err.message : 'Unknown error',
+        });
+      }
+    },
+    [removeMessage]
   );
 
   const handleBlockKey = useCallback(
@@ -732,6 +749,7 @@ export function App() {
           onChannelReferenceClick={handleChannelReferenceClick}
           onLoadOlder={fetchOlderMessages}
           onResendChannelMessage={handleResendChannelMessage}
+          onDeleteMessage={handleDeleteMessage}
           onTargetReached={handleTargetReached}
           mentionsViewProps={{
             myName: config?.name ?? null,

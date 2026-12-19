@@ -39,6 +39,11 @@ import { Smile } from 'lucide-react';
 import { Virtualizer, type VirtualizerHandle } from 'virtua';
 import { cn } from '@/lib/utils';
 import { LoadingIndicator } from './LoadingIndicator';
+import {
+  MessageContextMenu,
+  type MessageMenuState,
+  type MessageMenuTarget,
+} from './MessageContextMenu';
 import { MessageListSkeleton } from './LoadingSkeletons';
 
 interface MessageListProps {
@@ -71,6 +76,8 @@ interface MessageListProps {
   onSendReaction?: (payload: string) => Promise<void>;
   /** Show Check Reach in the path view (a reach source is configured). */
   reachEnabled?: boolean;
+  /** Delete one of your own sent messages. Enables Delete in the message menu. */
+  onDeleteMessage?: (messageId: number) => Promise<void>;
 }
 
 // Renders a MeshCore Open GIF payload, falling back to the raw text on load error.
@@ -626,7 +633,15 @@ interface MessageRowProps {
   onSendReaction?: (payload: string) => Promise<void>;
   onDismissUnreadMarker?: () => void;
   setUnreadMarkerElement: (node: HTMLButtonElement | HTMLDivElement | null) => void;
+  onOpenMenu?: (target: MessageMenuTarget, x: number, y: number) => void;
+  onResendChannelMessage?: (messageId: number, newTimestamp?: boolean) => void;
+  onDeleteMessage?: (messageId: number) => Promise<void>;
 }
+
+/** Hold this long on a touchscreen to open the message menu. */
+const LONG_PRESS_MS = 500;
+/** A touch that moves farther than this is a scroll, not a long press. */
+const LONG_PRESS_SLOP_PX = 10;
 
 /**
  * One message. Memoized: the virtualizer re-renders on every scroll frame and asks
@@ -654,7 +669,21 @@ const MessageRow = memo(function MessageRow({
   onSendReaction,
   onDismissUnreadMarker,
   setUnreadMarkerElement,
+  onOpenMenu,
+  onResendChannelMessage,
+  onDeleteMessage,
 }: MessageRowProps) {
+  const longPressRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    x: number;
+    y: number;
+  } | null>(null);
+  useEffect(
+    () => () => {
+      if (longPressRef.current) clearTimeout(longPressRef.current.timer);
+    },
+    []
+  );
   // Only parse "sender: text" prefix for channel messages — DMs never carry
   // an in-text sender prefix, so parsing them would incorrectly strip
   // user text that happens to contain a colon (e.g. "TEST1: TEST2").
@@ -722,6 +751,91 @@ const MessageRow = memo(function MessageRow({
       messageId: msg.id,
       packetId: msg.packet_id,
     });
+
+  const fromChannel = msg.type === 'CHAN' || (msg.type === 'PRIV' && isRoomServer);
+  const hasPaths = !!msg.paths && msg.paths.length > 0;
+  const buildMenuTarget = (): MessageMenuTarget => ({
+    messageId: msg.id,
+    text: content,
+    outgoing: msg.outgoing,
+    confirmed: msg.acked > 0,
+    senderLabel: displaySender,
+    onMention: canClickSender ? () => onSenderClick(displaySender) : undefined,
+    onSenderInfo:
+      !msg.outgoing && avatarKey && avatarVariant !== 'corrupt' && onOpenContactInfo
+        ? () => onOpenContactInfo(avatarKey, fromChannel)
+        : undefined,
+    onViewPaths: hasPaths
+      ? msg.outgoing
+        ? () =>
+            onSelectPath({
+              paths: msg.paths!,
+              senderInfo: selfSenderInfo,
+              messageId: msg.id,
+              packetId: msg.packet_id,
+              isOutgoingChan: msg.type === 'CHAN' && canResendChannel,
+            })
+        : openIncomingPath
+      : undefined,
+    onResend:
+      msg.outgoing && msg.type === 'CHAN' && canResendChannel && onResendChannelMessage
+        ? () => onResendChannelMessage(msg.id, true)
+        : undefined,
+    onDelete: msg.outgoing && onDeleteMessage ? () => onDeleteMessage(msg.id) : undefined,
+  });
+
+  const menuEnabled = !!onOpenMenu && !msg.pending;
+  const cancelLongPress = () => {
+    if (longPressRef.current) {
+      clearTimeout(longPressRef.current.timer);
+      longPressRef.current = null;
+    }
+  };
+  const menuHandlers = menuEnabled
+    ? {
+        onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+          // Leave the browser's own menu for copying a text selection.
+          const selection = window.getSelection();
+          if (
+            selection &&
+            !selection.isCollapsed &&
+            event.currentTarget.contains(selection.anchorNode)
+          ) {
+            return;
+          }
+          event.preventDefault();
+          cancelLongPress();
+          onOpenMenu(buildMenuTarget(), event.clientX, event.clientY);
+        },
+        // iOS Safari never fires contextmenu for touch, so time the press here.
+        onTouchStart: (event: React.TouchEvent<HTMLDivElement>) => {
+          if (event.touches.length !== 1) return cancelLongPress();
+          const { clientX, clientY } = event.touches[0];
+          cancelLongPress();
+          longPressRef.current = {
+            x: clientX,
+            y: clientY,
+            timer: setTimeout(() => {
+              longPressRef.current = null;
+              onOpenMenu(buildMenuTarget(), clientX, clientY);
+            }, LONG_PRESS_MS),
+          };
+        },
+        onTouchMove: (event: React.TouchEvent<HTMLDivElement>) => {
+          const start = longPressRef.current;
+          if (!start) return;
+          const touch = event.touches[0];
+          if (
+            Math.abs(touch.clientX - start.x) > LONG_PRESS_SLOP_PX ||
+            Math.abs(touch.clientY - start.y) > LONG_PRESS_SLOP_PX
+          ) {
+            cancelLongPress();
+          }
+        },
+        onTouchEnd: cancelLongPress,
+        onTouchCancel: cancelLongPress,
+      }
+    : {};
 
   return (
     // `flex flex-col` matters: it makes child margins (group spacing, the unread
@@ -798,8 +912,10 @@ const MessageRow = memo(function MessageRow({
           </div>
         )}
         <div
+          {...menuHandlers}
           className={cn(
             'py-1.5 px-3 rounded-lg min-w-0',
+            menuEnabled && '[-webkit-touch-callout:none]',
             msg.outgoing ? 'bg-msg-outgoing' : 'bg-msg-incoming',
             msg.pending && 'opacity-60',
             isHighlighted && 'message-highlight'
@@ -963,7 +1079,13 @@ export const MessageList = memo(function MessageList({
   preSorted = false,
   onSendReaction,
   reachEnabled = false,
+  onDeleteMessage,
 }: MessageListProps) {
+  const [menuState, setMenuState] = useState<MessageMenuState | null>(null);
+  const openMenu = useCallback((target: MessageMenuTarget, x: number, y: number) => {
+    setMenuState({ target, x, y });
+  }, []);
+  const closeMenu = useCallback(() => setMenuState(null), []);
   const { renderRichPayloads } = useRichPayloads();
   const listRef = useRef<HTMLDivElement>(null);
   const virtualizerRef = useRef<VirtualizerHandle>(null);
@@ -1427,6 +1549,9 @@ export const MessageList = memo(function MessageList({
               onSendReaction={onSendReaction}
               onDismissUnreadMarker={onDismissUnreadMarker}
               setUnreadMarkerElement={setUnreadMarkerElement}
+              onOpenMenu={openMenu}
+              onResendChannelMessage={onResendChannelMessage}
+              onDeleteMessage={onDeleteMessage}
             />
           )}
         </Virtualizer>
@@ -1505,6 +1630,12 @@ export const MessageList = memo(function MessageList({
           </svg>
         </button>
       )}
+
+      <MessageContextMenu
+        state={menuState}
+        onClose={closeMenu}
+        onCopied={() => toast.success('Copied')}
+      />
 
       {/* Path modal */}
       {selectedPath && (

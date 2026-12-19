@@ -116,6 +116,18 @@ export class ConversationMessageCache {
     this.cache.delete(id);
   }
 
+  /** Drop one message (deleted on the server) from whichever conversation holds it. */
+  removeMessage(messageId: number): void {
+    for (const [id, entry] of this.cache) {
+      if (!entry.messages.some((message) => message.id === messageId)) continue;
+      // Keep its content key: a late echo of the deleted message must not
+      // bring it back.
+      entry.messages = entry.messages.filter((message) => message.id !== messageId);
+      this.cache.set(id, entry);
+      return;
+    }
+  }
+
   rename(oldId: string, newId: string): void {
     if (oldId === newId) return;
     const oldEntry = this.cache.get(oldId);
@@ -275,6 +287,8 @@ interface UseConversationMessagesResult {
   reconcileOnReconnect: () => void;
   renameConversationMessages: (oldId: string, newId: string) => void;
   removeConversationMessages: (conversationId: string) => void;
+  /** Remove one message that was deleted (here or in another tab). */
+  removeMessage: (messageId: number) => void;
   applyBlockListChange: (
     blockedKeys: string[],
     blockedNames: string[],
@@ -928,6 +942,18 @@ export function useConversationMessages(
     conversationMessageCache.remove(conversationId);
   }, []);
 
+  // The message's content key stays in seenMessageContent on purpose, so a late
+  // echo of a deleted message is not shown again.
+  const removeMessage = useCallback(
+    (messageId: number) => {
+      setMessages((prev) =>
+        prev.some((m) => m.id === messageId) ? prev.filter((m) => m.id !== messageId) : prev
+      );
+      conversationMessageCache.removeMessage(messageId);
+    },
+    [setMessages]
+  );
+
   /**
    * Apply a block-list change without reloading the open conversation, so the
    * reader keeps their place. Blocked rows are filtered out in place. After an
@@ -1001,6 +1027,7 @@ export function useConversationMessages(
     reloadCurrentConversation,
     observeMessage,
     receiveMessageAck,
+    removeMessage,
     reconcileOnReconnect,
     renameConversationMessages,
     removeConversationMessages,

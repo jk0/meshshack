@@ -558,8 +558,10 @@ async def _apply_direct_message_ack_tracking(
 
 
 async def _is_message_acked(*, message_id: int) -> bool:
-    acked_count, _paths = await MessageRepository.get_ack_and_paths(message_id)
-    return acked_count > 0
+    """True once the DM is acked, or once its row is gone (the user deleted it),
+    so background retries stop either way."""
+    msg = await MessageRepository.get_by_id(message_id)
+    return msg is None or msg.acked > 0
 
 
 async def _retry_direct_message_until_acked(

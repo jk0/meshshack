@@ -166,6 +166,18 @@ describe('useWebSocket dispatch', () => {
     expect(onMessageAcked).toHaveBeenCalledWith(7, 2, undefined, 99);
   });
 
+  it('routes message_deleted to onMessageDeleted', () => {
+    const onMessageDeleted = vi.fn();
+    renderHook(() => useWebSocket({ onMessageDeleted }));
+
+    fireMessage({
+      type: 'message_deleted',
+      data: { message_id: 12, type: 'CHAN', conversation_key: 'AB' },
+    });
+
+    expect(onMessageDeleted).toHaveBeenCalledWith(12);
+  });
+
   it('routes error event to onError', () => {
     const onError = vi.fn();
     renderHook(() => useWebSocket({ onError }));

@@ -7,6 +7,12 @@ export interface MessageAckedPayload {
   packet_id?: number | null;
 }
 
+export interface MessageDeletedPayload {
+  message_id: number;
+  type: string;
+  conversation_key: string;
+}
+
 export interface ContactDeletedPayload {
   public_key: string;
 }
@@ -35,6 +41,7 @@ export type KnownWsEvent =
   | { type: 'channel_deleted'; data: ChannelDeletedPayload }
   | { type: 'raw_packet'; data: RawPacket }
   | { type: 'message_acked'; data: MessageAckedPayload }
+  | { type: 'message_deleted'; data: MessageDeletedPayload }
   | { type: 'error'; data: ToastPayload }
   | { type: 'success'; data: ToastPayload }
   | { type: 'pong'; data?: null };
@@ -68,6 +75,7 @@ export function parseWsEvent(raw: string): ParsedWsEvent {
     case 'channel_deleted':
     case 'raw_packet':
     case 'message_acked':
+    case 'message_deleted':
     case 'error':
     case 'success':
       return {

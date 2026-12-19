@@ -223,6 +223,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ channel_names: channelNames, try_historical: tryHistorical }),
     }),
+  deleteMessage: (messageId: number) =>
+    fetchJson<{ status: string; message_id: number }>(`/messages/${messageId}`, {
+      method: 'DELETE',
+    }),
   deleteChannel: (key: string) =>
     fetchJson<{ status: string }>(`/channels/${key}`, { method: 'DELETE' }),
   getPacketReach: (packetId: number) =>

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -375,6 +375,116 @@ describe('MessageList channel sender rendering', () => {
     );
 
     expect(screen.getByRole('button', { name: 'View info for Alice' })).toBeInTheDocument();
+  });
+
+  describe('message menu', () => {
+    const bubbleOf = (text: string) => screen.getByText(text).closest('[class*="rounded-lg"]')!;
+
+    it('offers incoming-message actions on right-click', async () => {
+      const onSenderClick = vi.fn();
+      const onOpenContactInfo = vi.fn();
+      await renderList(
+        <MessageList
+          messages={[createMessage({ sender_name: 'Alice', sender_key: 'ab'.repeat(32) })]}
+          contacts={[]}
+          loading={false}
+          onSenderClick={onSenderClick}
+          onOpenContactInfo={onOpenContactInfo}
+          onDeleteMessage={vi.fn()}
+        />
+      );
+
+      fireEvent.contextMenu(bubbleOf('hello world'), { clientX: 20, clientY: 30 });
+      const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+      expect(items).toEqual(['Copy text', 'Mention Alice', 'Sender info']);
+
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Mention Alice' }));
+      expect(onSenderClick).toHaveBeenCalledWith('Alice');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('deletes your own message after confirming', async () => {
+      const onDeleteMessage = vi.fn().mockResolvedValue(undefined);
+      await renderList(
+        <MessageList
+          messages={[createMessage({ id: 42, text: 'Me: oops', outgoing: true })]}
+          contacts={[]}
+          loading={false}
+          onResendChannelMessage={vi.fn()}
+          onDeleteMessage={onDeleteMessage}
+        />
+      );
+
+      fireEvent.contextMenu(bubbleOf('oops'), { clientX: 20, clientY: 30 });
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'Copy text',
+        'Send again',
+        'Delete…',
+      ]);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }));
+
+      expect(screen.getByText(/no confirmation only means none was heard/i)).toBeInTheDocument();
+      expect(onDeleteMessage).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(onDeleteMessage).toHaveBeenCalledWith(42);
+    });
+
+    it('never offers Delete for messages from others', async () => {
+      await renderList(
+        <MessageList
+          messages={[createMessage()]}
+          contacts={[]}
+          loading={false}
+          onDeleteMessage={vi.fn()}
+        />
+      );
+      fireEvent.contextMenu(bubbleOf('hello world'));
+      expect(screen.queryByRole('menuitem', { name: /delete/i })).not.toBeInTheDocument();
+    });
+
+    it('opens on a long press and not on a touch that scrolls', async () => {
+      vi.useFakeTimers();
+      try {
+        await act(async () => {
+          render(
+            <MessageList
+              messages={[createMessage({ id: 7, text: 'Me: hi', outgoing: true })]}
+              contacts={[]}
+              loading={false}
+              onDeleteMessage={vi.fn()}
+            />
+          );
+        });
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+        const bubble = bubbleOf('hi');
+
+        fireEvent.touchStart(bubble, { touches: [{ clientX: 10, clientY: 10 }] });
+        fireEvent.touchMove(bubble, { touches: [{ clientX: 10, clientY: 60 }] });
+        act(() => vi.advanceTimersByTime(600));
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+        fireEvent.touchStart(bubble, { touches: [{ clientX: 10, clientY: 10 }] });
+        act(() => vi.advanceTimersByTime(600));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves pending (still sending) messages alone', async () => {
+      await renderList(
+        <MessageList
+          messages={[createMessage({ id: -1, text: 'Me: queued', outgoing: true, pending: true })]}
+          contacts={[]}
+          loading={false}
+          onDeleteMessage={vi.fn()}
+        />
+      );
+      fireEvent.contextMenu(bubbleOf('queued'));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
   });
 
   it('renders valid channel references as clickable links and ignores invalid ones', async () => {

@@ -383,6 +383,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/messages/around/{id}` | Get messages around a specific message (for jump-to-message) |
 | POST | `/api/messages/direct` | Send direct message (422 over 156 UTF-8 bytes) |
 | POST | `/api/messages/channel` | Send channel message (422 over 156 bytes minus `len(radio name) + 2`) |
+| DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it; stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
 | POST | `/api/messages/channel/{message_id}/resend` | Resend channel message (default: byte-perfect within 30s; `?new_timestamp=true`: fresh timestamp, no time limit, creates new message row) |
 | GET | `/api/packets/undecrypted/count` | Count of undecrypted packets |
 | GET | `/api/packets` | List stored raw packets in a time range (keyset pagination, newest first) |

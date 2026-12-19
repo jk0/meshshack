@@ -647,6 +647,23 @@ class MessageRepository:
         adjust_undecrypted_count(unlinked)
 
     @staticmethod
+    async def delete_with_raw_packets(message_id: int) -> bool:
+        """Delete a message and the raw packets stored for it.
+
+        delete_by_id() unlinks the packets instead, which returns them to the
+        undecrypted pool, and historical decryption would then recreate the
+        message. A message the user deleted must stay deleted.
+
+        Returns False if there was no such message.
+        """
+        async with db.tx() as conn:
+            async with conn.execute("DELETE FROM raw_packets WHERE message_id = ?", (message_id,)):
+                pass
+            async with conn.execute("DELETE FROM messages WHERE id = ?", (message_id,)) as cursor:
+                deleted = cursor.rowcount
+        return deleted > 0
+
+    @staticmethod
     async def stream_chan_messages_with_raw(
         batch_size: int = 500,
     ) -> "AsyncIterator[tuple[int, bytes]]":

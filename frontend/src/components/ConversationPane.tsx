@@ -86,6 +86,7 @@ interface ConversationPaneProps {
   onChannelReferenceClick?: (channelName: string) => void;
   onLoadOlder: () => Promise<void>;
   onResendChannelMessage: (messageId: number, newTimestamp?: boolean) => Promise<void>;
+  onDeleteMessage?: (messageId: number) => Promise<void>;
   onTargetReached: () => void;
   mentionsViewProps: Omit<MentionsViewProps, 'contacts' | 'channels'>;
   onLoadNewer: () => Promise<void>;
@@ -170,6 +171,7 @@ export function ConversationPane({
   onChannelReferenceClick,
   onLoadOlder,
   onResendChannelMessage,
+  onDeleteMessage,
   onTargetReached,
   mentionsViewProps,
   onLoadNewer,
@@ -418,6 +420,7 @@ export function ConversationPane({
           onLoadNewer={onLoadNewer}
           onJumpToBottom={onJumpToBottom}
           onSendReaction={onSendMessage}
+          onDeleteMessage={onDeleteMessage}
         />
       )}
       {showRoomChat && !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) ? (

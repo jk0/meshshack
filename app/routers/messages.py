@@ -209,6 +209,32 @@ async def send_channel_message(request: SendChannelMessageRequest) -> Message:
     return message
 
 
+@router.delete("/{message_id}")
+async def delete_message(message_id: int) -> dict:
+    """Delete one of your own sent messages from RemoteTerm.
+
+    This only removes it here: a message already transmitted cannot be recalled
+    from the mesh. Any background DM retries for it stop. Messages received from
+    others cannot be deleted (409); use blocking to hide a sender instead.
+    """
+    msg = await MessageRepository.get_by_id(message_id)
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if not msg.outgoing:
+        raise HTTPException(status_code=409, detail="Only your own sent messages can be deleted")
+
+    if not await MessageRepository.delete_with_raw_packets(message_id):
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    logger.info("Deleted outgoing %s message %d", msg.type, message_id)
+    broadcast_event(
+        "message_deleted",
+        {"message_id": message_id, "type": msg.type, "conversation_key": msg.conversation_key},
+        realtime=False,
+    )
+    return {"status": "ok", "message_id": message_id}
+
+
 RESEND_WINDOW_SECONDS = 30
 
 
