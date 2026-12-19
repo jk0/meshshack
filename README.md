@@ -12,7 +12,8 @@
 > - **Versions** are the upstream version plus a fork counter: `3.30.0+jk0.1` is upstream 3.30.0 with this fork's first set of changes. Git tags are `v3.30.0-jk0.1`.
 > - **Docker images** are on Docker Hub as [`joshkearney/remoteterm-meshcore`](https://hub.docker.com/r/joshkearney/remoteterm-meshcore). `latest` follows this fork's `main`.
 > - **Problems** that also happen on upstream belong in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues). Problems with this fork's changes belong [here](https://github.com/jk0/remoteterm-meshcore/issues).
-> - The prebuilt frontend download and the Arch Linux package still come from upstream releases, so they do not include this fork's changes. Build the frontend yourself, or use the Docker image.
+> - **Releases** are on [this fork's releases page](https://github.com/jk0/remoteterm-meshcore/releases), with the prebuilt frontend that `fetch_prebuilt_frontend.py` downloads.
+> - The Arch Linux package still builds upstream releases, so it does not include this fork's changes.
 
 > [!NOTE]
 > statico/remoteterm-meshcore is itself a fork of [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore). The original author is on a [development pause](https://github.com/jkingsman/Remote-Terminal-for-MeshCore/issues/343), so this fork continues the work. The goal is to merge it back into upstream later.
@@ -154,7 +155,7 @@ This method is better than Docker for serial radios. Docker has had intermittent
 > [!IMPORTANT]
 > Do not skip `uv sync`. It creates a `.venv` folder in the checkout and installs all Python dependencies there. RemoteTerm does not use the Python of your distribution or its `apt` and `dnf` packages. You do not need to install `python3-*` system packages, and the PEP 668 "externally-managed-environment" restriction on Debian and Ubuntu does not apply. If `uv run` fails with `ModuleNotFoundError: No module named 'meshcore'`, read [README_ADVANCED.md](README_ADVANCED.md#modulenotfounderror-no-module-named-meshcore).
 
-**Use a prebuilt frontend.** This downloads the frontend of the latest upstream release, which does not have this fork's frontend changes. On small hardware, you can download a prebuilt frontend instead of step 3. From the checkout, run `python3 scripts/setup/fetch_prebuilt_frontend.py`. The script unpacks the frontend into `frontend/prebuilt`. Then start the server as usual. A checkout that you build yourself uses `frontend/dist`.
+**Use a prebuilt frontend.** On small hardware, you can download a prebuilt frontend instead of step 3. From the checkout, run `python3 scripts/setup/fetch_prebuilt_frontend.py`. The script unpacks the frontend into `frontend/prebuilt`. Then start the server as usual. A checkout that you build yourself uses `frontend/dist`.
 
 **Run as a service on Linux.** To start RemoteTerm at boot and restart it after a crash, install it as a `systemd` service:
 

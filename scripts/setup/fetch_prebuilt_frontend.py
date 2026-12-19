@@ -16,7 +16,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-REPO = "statico/remoteterm-meshcore"
+# This fork publishes its own releases; upstream's frontend does not match
+# this fork's backend.
+REPO = "jk0/remoteterm-meshcore"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 PREBUILT_PREFIX = "Remote-Terminal-for-MeshCore/frontend/prebuilt/"
 

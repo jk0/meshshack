@@ -17,7 +17,9 @@ release_trim() {
 
 release_validate_version() {
     local version="$1"
-    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || release_die "Version must be in format X.Y.Z"
+    # X.Y.Z, or X.Y.Z+jk0.N for a release of the jk0 fork.
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+jk0\.[0-9]+)?$ ]] ||
+        release_die "Version must be in format X.Y.Z or X.Y.Z+jk0.N"
 }
 
 release_resolve_full_hash() {
