@@ -21,6 +21,16 @@ class WebSocketManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
         self._lock = asyncio.Lock()
+        # One send at a time per socket. Broadcasts, the initial health event and
+        # ping replies run in different tasks; not every WebSocket implementation
+        # tolerates concurrent writes on one socket (#25).
+        self._send_locks: dict[WebSocket, asyncio.Lock] = {}
+
+    async def send_text(self, websocket: WebSocket, message: str) -> None:
+        """Write to one socket, serialized with every other write to it."""
+        lock = self._send_locks.setdefault(websocket, asyncio.Lock())
+        async with lock:
+            await websocket.send_text(message)
 
     async def connect(self, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -32,6 +42,7 @@ class WebSocketManager:
         async with self._lock:
             if websocket in self.active_connections:
                 self.active_connections.remove(websocket)
+            self._send_locks.pop(websocket, None)
         logger.info("WebSocket client disconnected (%d remaining)", len(self.active_connections))
 
     async def broadcast(self, event_type: str, data: Any) -> None:
@@ -58,7 +69,9 @@ class WebSocketManager:
         async def send_to_client(connection: WebSocket) -> None:
             try:
                 # Timeout prevents blocking on slow/unresponsive clients
-                await asyncio.wait_for(connection.send_text(message), timeout=SEND_TIMEOUT_SECONDS)
+                await asyncio.wait_for(
+                    self.send_text(connection, message), timeout=SEND_TIMEOUT_SECONDS
+                )
             except TimeoutError:
                 logger.debug("Timeout sending to WebSocket client, marking disconnected")
                 disconnected.append(connection)
@@ -75,6 +88,7 @@ class WebSocketManager:
                 for conn in disconnected:
                     if conn in self.active_connections:
                         self.active_connections.remove(conn)
+                    self._send_locks.pop(conn, None)
             logger.debug("Removed %d disconnected WebSocket clients", len(disconnected))
             # Close the dropped sockets. Otherwise a client that was merely slow
             # keeps an open connection (its pings still get pongs) but never
@@ -85,7 +99,7 @@ class WebSocketManager:
         """Send an event to a specific client."""
         message = dump_ws_event(event_type, data)
         try:
-            await websocket.send_text(message)
+            await self.send_text(websocket, message)
         except Exception as e:
             logger.debug("Failed to send to client: %s", e)
 

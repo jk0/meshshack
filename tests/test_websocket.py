@@ -315,3 +315,54 @@ class TestSpawnBackground:
         await task
         await asyncio.sleep(0)  # let the done-callback run
         assert task not in ws_module._background_tasks
+
+
+class TestSendsAreSerializedPerSocket:
+    """#25: broadcasts and ping replies must not write one socket at the same time."""
+
+    @pytest.mark.asyncio
+    async def test_concurrent_broadcasts_and_pongs_never_overlap(self):
+        import asyncio
+
+        from app.websocket import WebSocketManager
+
+        manager = WebSocketManager()
+        in_flight = 0
+        max_in_flight = 0
+
+        class SlowSocket:
+            async def accept(self):
+                pass
+
+            async def send_text(self, message):
+                nonlocal in_flight, max_in_flight
+                in_flight += 1
+                max_in_flight = max(max_in_flight, in_flight)
+                await asyncio.sleep(0.01)
+                in_flight -= 1
+
+        ws = SlowSocket()
+        await manager.connect(ws)
+
+        await asyncio.gather(
+            manager.broadcast("health", {"n": 1}),
+            manager.broadcast("health", {"n": 2}),
+            manager.send_text(ws, '{"type":"pong"}'),
+            manager.send_personal(ws, "health", {"n": 3}),
+        )
+
+        assert max_in_flight == 1
+
+    @pytest.mark.asyncio
+    async def test_disconnect_forgets_the_socket_lock(self):
+        from app.websocket import WebSocketManager
+
+        manager = WebSocketManager()
+        ws = AsyncMock()
+        await manager.connect(ws)
+        await manager.send_text(ws, "x")
+        assert ws in manager._send_locks
+
+        await manager.disconnect(ws)
+
+        assert ws not in manager._send_locks
