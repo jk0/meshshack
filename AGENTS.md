@@ -5,7 +5,7 @@
 This is jk0's fork (`origin` = jk0/remoteterm-meshcore) of statico/remoteterm-meshcore (`upstream`). Fork `main` is upstream plus the fork's own commits; upstream releases are merged in.
 
 - Version: upstream version plus `+jk0.N` in `pyproject.toml`, `uv.lock`, `frontend/package.json`, `frontend/package-lock.json` and `CHANGELOG.md` (e.g. `3.30.0+jk0.1`). N counts fork releases on top of one upstream version and resets when a new upstream release is merged. `pkg/aur/PKGBUILD` keeps upstream's version: the Arch package builds upstream releases.
-- Tags: `vX.Y.Z-jk0.N`. Docker images go to Docker Hub as `joshkearney/remoteterm-meshcore` via `.github/workflows/docker.yml`: `main` publishes `latest`, a fork tag publishes `X.Y.Z-jk0.N`.
+- Tags: `vX.Y.Z-jk0.N`. Docker images go to GitHub Container Registry as `ghcr.io/jk0/remoteterm-meshcore` via `.github/workflows/docker.yml`: `main` publishes `latest`, a fork tag publishes `X.Y.Z-jk0.N`.
 - Pushing a fork tag also runs `.github/workflows/fork-release.yml`, which publishes the GitHub release with the prebuilt-frontend zip that `scripts/setup/fetch_prebuilt_frontend.py` downloads from this fork.
 - `scripts/build/publish.sh`, `push_docker_multiarch.sh`, `release.yml`, `publish-aur.yml` and `pkg/aur/` are upstream's release tooling. They are kept, not deleted, so upstream merges stay conflict-free. Their workflows trigger only on plain `X.Y.Z` tags, which this fork never pushes.
 - Commits, issues and docs are attributed to the fork owner only. Do not add AI attribution or co-author trailers.

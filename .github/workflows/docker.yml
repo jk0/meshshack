@@ -1,12 +1,11 @@
 name: Docker
 
-# Builds and pushes the multi-arch container image to Docker Hub
-# (joshkearney/remoteterm-meshcore). Pushes to main publish :latest; fork
+# Builds and pushes the multi-arch container image to GitHub Container Registry
+# (ghcr.io/jk0/remoteterm-meshcore). Pushes to main publish :latest; fork
 # release tags (vX.Y.Z-jk0.N) publish :X.Y.Z-jk0.N. Every published image also
 # gets a :sha-<short> tag. Pull requests build only.
 #
-# Needs repository secret DOCKERHUB_TOKEN: a Docker Hub access token for
-# joshkearney with Read & Write scope.
+# Uses the workflow's own GITHUB_TOKEN; no secrets to manage.
 
 on:
   push:
@@ -24,8 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: docker.io/joshkearney/remoteterm-meshcore
-  DOCKERHUB_USERNAME: joshkearney
+  IMAGE: ghcr.io/jk0/remoteterm-meshcore
 
 jobs:
   build:
@@ -33,6 +31,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: write
 
     steps:
       - name: Check out repository
@@ -44,12 +43,13 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          username: ${{ env.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Compute tags and labels
         id: meta

@@ -3,14 +3,14 @@
 [![All Quality](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml)
 [![Docker](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml)
 [![CodeQL](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml)
-[![Docker Hub](https://img.shields.io/docker/v/joshkearney/remoteterm-meshcore?sort=date&logo=docker&label=docker%20hub)](https://hub.docker.com/r/joshkearney/remoteterm-meshcore)
+[![Container image](https://img.shields.io/badge/ghcr.io-jk0%2Fremoteterm--meshcore-blue?logo=docker)](https://github.com/jk0/remoteterm-meshcore/pkgs/container/remoteterm-meshcore)
 [![License](https://img.shields.io/github/license/jk0/remoteterm-meshcore)](LICENSE.md)
 
 > [!NOTE]
 > **This is jk0's fork** of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). It follows upstream releases and adds fixes that are not in upstream yet: a same-origin guard against cross-site requests, the fixes for upstream issues #18–#30, and a few more. The [changelog](CHANGELOG.md) lists them.
 >
 > - **Versions** are the upstream version plus a fork counter: `3.30.0+jk0.1` is upstream 3.30.0 with this fork's first set of changes. Git tags are `v3.30.0-jk0.1`.
-> - **Docker images** are on Docker Hub as [`joshkearney/remoteterm-meshcore`](https://hub.docker.com/r/joshkearney/remoteterm-meshcore). `latest` follows this fork's `main`.
+> - **Docker images** are on GitHub Container Registry as [`ghcr.io/jk0/remoteterm-meshcore`](https://github.com/jk0/remoteterm-meshcore/pkgs/container/remoteterm-meshcore). `latest` follows this fork's `main`.
 > - **Problems** that also happen on upstream belong in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues). Problems with this fork's changes belong [here](https://github.com/jk0/remoteterm-meshcore/issues).
 > - **Releases** are on [this fork's releases page](https://github.com/jk0/remoteterm-meshcore/releases), with the prebuilt frontend that `fetch_prebuilt_frontend.py` downloads.
 > - The Arch Linux package still builds upstream releases, so it does not include this fork's changes.
@@ -218,10 +218,10 @@ Notes:
 - The database is in `./data/`, which is a bind mount. The container and a native install can use the same database.
 - The container runs as root by default, because this works with the most serial setups. On Linux, this can make `./data` owned by root if you change between Docker and native runs. If you do not need root for serial access, enable the `user: "${UID:-1000}:${GID:-1000}"` line in `docker-compose.yml`.
 
-**Build the image yourself.** The example file and the setup script use the published image from Docker Hub. To build from your checkout instead, replace this line:
+**Build the image yourself.** The example file and the setup script use the published image from GitHub Container Registry. To build from your checkout instead, replace this line:
 
 ```yaml
-image: joshkearney/remoteterm-meshcore:latest
+image: ghcr.io/jk0/remoteterm-meshcore:latest
 ```
 
 with this line:
