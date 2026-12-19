@@ -178,6 +178,17 @@ describe('useWebSocket dispatch', () => {
     expect(onMessageDeleted).toHaveBeenCalledWith(12);
   });
 
+  it('routes read_state to onReadState', () => {
+    const onReadState = vi.fn();
+    renderHook(() => useWebSocket({ onReadState }));
+
+    fireMessage({ type: 'read_state', data: { state_key: 'channel-AB', last_read_at: 9 } });
+    fireMessage({ type: 'read_state', data: { state_key: null, last_read_at: 10 } });
+
+    expect(onReadState).toHaveBeenNthCalledWith(1, 'channel-AB', 9);
+    expect(onReadState).toHaveBeenNthCalledWith(2, null, 10);
+  });
+
   it('routes error event to onError', () => {
     const onError = vi.fn();
     renderHook(() => useWebSocket({ onError }));

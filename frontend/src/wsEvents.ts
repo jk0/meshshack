@@ -13,6 +13,12 @@ export interface MessageDeletedPayload {
   conversation_key: string;
 }
 
+export interface ReadStatePayload {
+  /** "channel-<key>" or "contact-<key>"; null means everything was marked read. */
+  state_key: string | null;
+  last_read_at: number;
+}
+
 export interface ContactDeletedPayload {
   public_key: string;
 }
@@ -42,6 +48,7 @@ export type KnownWsEvent =
   | { type: 'raw_packet'; data: RawPacket }
   | { type: 'message_acked'; data: MessageAckedPayload }
   | { type: 'message_deleted'; data: MessageDeletedPayload }
+  | { type: 'read_state'; data: ReadStatePayload }
   | { type: 'error'; data: ToastPayload }
   | { type: 'success'; data: ToastPayload }
   | { type: 'pong'; data?: null };
@@ -76,6 +83,7 @@ export function parseWsEvent(raw: string): ParsedWsEvent {
     case 'raw_packet':
     case 'message_acked':
     case 'message_deleted':
+    case 'read_state':
     case 'error':
     case 'success':
       return {

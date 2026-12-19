@@ -28,6 +28,8 @@ export interface UseWebSocketOptions {
     packetId?: number | null
   ) => void;
   onMessageDeleted?: (messageId: number) => void;
+  /** Another tab or device marked a conversation (null: everything) read. */
+  onReadState?: (stateKey: string | null, lastReadAt: number) => void;
   onError?: (error: ErrorEvent) => void;
   onSuccess?: (success: SuccessEvent) => void;
   onReconnect?: () => void;
@@ -164,6 +166,9 @@ export function useWebSocket(options: UseWebSocketOptions) {
             );
             break;
           }
+          case 'read_state':
+            handlers.onReadState?.(msg.data.state_key, msg.data.last_read_at);
+            break;
           case 'message_deleted':
             handlers.onMessageDeleted?.(msg.data.message_id);
             break;

@@ -1,4 +1,5 @@
 import logging
+import time
 from hashlib import sha256
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
@@ -27,7 +28,7 @@ from app.repository import (
     RawPacketRepository,
 )
 from app.services.ollama_summary import MAX_MESSAGES_FOR_SUMMARY, summarize_channel_messages
-from app.websocket import broadcast_event, broadcast_success
+from app.websocket import broadcast_event, broadcast_read_state, broadcast_success
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/channels", tags=["channels"])
@@ -350,10 +351,12 @@ async def mark_channel_read(key: str) -> dict:
     if not channel:
         raise HTTPException(status_code=404, detail="Channel not found")
 
-    updated = await ChannelRepository.update_last_read_at(key)
+    now = int(time.time())
+    updated = await ChannelRepository.update_last_read_at(key, now)
     if not updated:
         raise HTTPException(status_code=500, detail="Failed to update read state")
 
+    broadcast_read_state(f"channel-{channel.key}", now)
     return {"status": "ok", "key": channel.key}
 
 

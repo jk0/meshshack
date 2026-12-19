@@ -376,6 +376,7 @@ export function App() {
     removeConversationState,
     markAllRead,
     refreshUnreads,
+    applyRemoteRead,
   } = useUnreadCounts(channels, contacts, activeConversation, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
   useUnreadTitle(unreadCounts, contacts, channels);
@@ -448,6 +449,7 @@ export function App() {
     removeConversationMessages,
     receiveMessageAck,
     removeMessage,
+    applyRemoteRead,
     notifyIncomingMessage,
   });
   // Block/unblock edits the open conversation in place (no reload) so the

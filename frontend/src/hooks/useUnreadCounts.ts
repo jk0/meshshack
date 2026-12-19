@@ -12,6 +12,8 @@ import { takePrefetchOrFetch } from '../prefetch';
 
 /** How long to gather messages arriving in the open conversation before one mark-read. */
 const ACTIVE_READ_DELAY_MS = 1000;
+/** Minimum gap between unread refreshes triggered by the tab becoming visible. */
+const VISIBLE_REFRESH_MIN_MS = 60_000;
 
 type UnreadTrackedConversation = Conversation & { type: 'channel' | 'contact' };
 
@@ -39,6 +41,8 @@ interface UseUnreadCountsResult {
   removeConversationState: (stateKey: string) => void;
   markAllRead: () => void;
   refreshUnreads: () => Promise<void>;
+  /** Apply a read made in another tab or device (stateKey null: everything). */
+  applyRemoteRead: (stateKey: string | null, lastReadAt: number) => void;
 }
 
 export function useUnreadCounts(
@@ -346,6 +350,50 @@ export function useUnreadCounts(
     });
   }, []);
 
+  // A read made elsewhere. Applied locally rather than by refetching: a refetch
+  // re-marks this tab's open conversation, which the server broadcasts again,
+  // and two tabs would keep triggering each other.
+  //
+  // The open conversation is left alone: its badge is already clear, and its
+  // unread divider was placed from the read state at the time it was opened.
+  // This tab's own mark-read comes back through here too, and must not move it.
+  const applyRemoteRead = useCallback((stateKey: string | null, lastReadAt: number) => {
+    const ac = activeConvRef.current;
+    const activeKey = isUnreadTrackedConversation(ac) ? getStateKey(ac.type, ac.id) : null;
+    if (stateKey !== null && stateKey === activeKey) return;
+    const affected = (key: string) => key !== activeKey && (stateKey === null || key === stateKey);
+    const clear = <T>(prev: Record<string, T>): Record<string, T> => {
+      if (!Object.keys(prev).some(affected)) return prev;
+      const next = { ...prev };
+      for (const key of Object.keys(next)) if (affected(key)) delete next[key];
+      return next;
+    };
+    setUnreadCounts(clear);
+    setMentions(clear);
+    setFirstUnreadIds(clear);
+    setUnreadLastReadAts((prev) => {
+      if (stateKey !== null) return { ...prev, [stateKey]: lastReadAt };
+      const next = { ...prev };
+      for (const key of Object.keys(next)) if (affected(key)) next[key] = lastReadAt;
+      return next;
+    });
+  }, []);
+
+  // Coming back to a tab that was hidden (a phone wakes, a laptop opens) may
+  // have missed socket events. Refresh then, at most once a minute.
+  const lastVisibleRefreshRef = useRef(0);
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastVisibleRefreshRef.current < VISIBLE_REFRESH_MIN_MS) return;
+      lastVisibleRefreshRef.current = now;
+      void fetchUnreads();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [fetchUnreads]);
+
   // Mark all conversations as read
   // Calls single bulk API endpoint to persist read state
   const markAllRead = useCallback(() => {
@@ -372,5 +420,6 @@ export function useUnreadCounts(
     removeConversationState,
     markAllRead,
     refreshUnreads: fetchUnreads,
+    applyRemoteRead,
   };
 }

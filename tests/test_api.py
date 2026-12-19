@@ -1,3 +1,4 @@
+
 """Tests for API endpoints.
 
 These tests verify the REST API behavior for critical operations.
@@ -5,6 +6,7 @@ Uses httpx.AsyncClient or direct function calls with real in-memory SQLite.
 """
 
 import hashlib
+import json
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -938,6 +940,39 @@ class TestReadStateEndpoints:
         assert channel is not None
         assert channel.last_read_at is not None
         assert channel.last_read_at >= before_time
+
+    @pytest.mark.asyncio
+    async def test_mark_read_endpoints_broadcast_read_state(self, test_db, client):
+        """Other tabs and devices learn about reads without reloading."""
+        pub_key = "ab" * 32
+        await _insert_contact(pub_key, "TestContact")
+        chan_key = "0123456789ABCDEF0123456789ABCDEF"
+        await ChannelRepository.upsert(key=chan_key, name="#testchannel")
+
+        with (
+            patch("app.routers.channels.broadcast_read_state") as chan_bc,
+            patch("app.routers.contacts.broadcast_read_state") as contact_bc,
+            patch("app.routers.read_state.broadcast_read_state") as all_bc,
+        ):
+            assert (await client.post(f"/api/channels/{chan_key}/mark-read")).status_code == 200
+            assert (await client.post(f"/api/contacts/{pub_key}/mark-read")).status_code == 200
+            all_ts = (await client.post("/api/read-state/mark-all-read")).json()["timestamp"]
+
+        channel = await ChannelRepository.get_by_key(chan_key)
+        contact = await ContactRepository.get_by_key(pub_key)
+        assert channel is not None and contact is not None
+        chan_bc.assert_called_once_with(f"channel-{chan_key}", chan_bc.call_args.args[1])
+        contact_bc.assert_called_once_with(f"contact-{pub_key}", contact_bc.call_args.args[1])
+        all_bc.assert_called_once_with(None, all_ts)
+
+    @pytest.mark.asyncio
+    async def test_read_state_event_serializes(self):
+        from app.events import dump_ws_event
+
+        assert json.loads(dump_ws_event("read_state", {"state_key": None, "last_read_at": 5})) == {
+            "type": "read_state",
+            "data": {"state_key": None, "last_read_at": 5},
+        }
 
     @pytest.mark.asyncio
     async def test_mark_nonexistent_contact_returns_false(self, test_db):

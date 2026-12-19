@@ -23,6 +23,7 @@ WsEventType = Literal[
     "raw_packet",
     "message_acked",
     "message_deleted",
+    "read_state",
     "error",
     "success",
 ]
@@ -54,6 +55,11 @@ class MessageDeletedPayload(TypedDict):
     conversation_key: str
 
 
+class ReadStatePayload(TypedDict):
+    state_key: str | None
+    last_read_at: int
+
+
 class ToastPayload(TypedDict):
     message: str
     details: NotRequired[str]
@@ -70,6 +76,7 @@ _PAYLOAD_ADAPTERS: dict[WsEventType, TypeAdapter[Any]] = {
     "raw_packet": TypeAdapter(RawPacketBroadcast),
     "message_acked": TypeAdapter(MessageAckedPayload),
     "message_deleted": TypeAdapter(MessageDeletedPayload),
+    "read_state": TypeAdapter(ReadStatePayload),
     "error": TypeAdapter(ToastPayload),
     "success": TypeAdapter(ToastPayload),
 }

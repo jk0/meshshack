@@ -40,7 +40,7 @@ from app.services.contact_reconciliation import (
     record_contact_name_and_reconcile,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
-from app.websocket import spawn_background
+from app.websocket import broadcast_read_state, spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -355,10 +355,12 @@ async def mark_contact_read(public_key: str) -> dict:
     """Mark a contact conversation as read (update last_read_at timestamp)."""
     contact = await _resolve_contact_or_404(public_key)
 
-    updated = await ContactRepository.update_last_read_at(contact.public_key)
+    now = int(time.time())
+    updated = await ContactRepository.update_last_read_at(contact.public_key, now)
     if not updated:
         raise HTTPException(status_code=500, detail="Failed to update read state")
 
+    broadcast_read_state(f"contact-{contact.public_key}", now)
     return {"status": "ok", "public_key": contact.public_key}
 
 

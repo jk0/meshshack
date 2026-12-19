@@ -13,6 +13,7 @@ from app.repository import (
     MessageRepository,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.websocket import broadcast_read_state
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/read-state", tags=["read-state"])
@@ -53,4 +54,5 @@ async def mark_all_read() -> dict:
     await ChannelRepository.mark_all_read(now)
 
     logger.info("Marked all contacts and channels as read at %d", now)
+    broadcast_read_state(None, now)
     return {"status": "ok", "timestamp": now}

@@ -165,6 +165,64 @@ describe('useUnreadCounts', () => {
     expect(mocks.markChannelRead).toHaveBeenCalledWith(CHANNEL_KEY);
   });
 
+  describe('reads made in another tab or device', () => {
+    const chanKey = getStateKey('channel', CHANNEL_KEY);
+    const contactKey = getStateKey('contact', CONTACT_KEY);
+
+    async function withUnreads(activeConversation: Conversation | null = null) {
+      const mocks = await getMockedApi();
+      mocks.getUnreads.mockResolvedValue({
+        counts: { [chanKey]: 3, [contactKey]: 2 },
+        mentions: { [chanKey]: true },
+        last_message_times: {},
+        first_unread_ids: { [chanKey]: 5, [contactKey]: 9 },
+        last_read_ats: { [chanKey]: 100, [contactKey]: 100 },
+      });
+      const hook = renderWith({
+        channels: [makeChannel(CHANNEL_KEY, 'Test')],
+        contacts: [makeContact(CONTACT_KEY)],
+        activeConversation,
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      return { mocks, ...hook };
+    }
+
+    it('clears that conversation without refetching', async () => {
+      const { mocks, result } = await withUnreads();
+      mocks.getUnreads.mockClear();
+
+      act(() => result.current.applyRemoteRead(chanKey, 500));
+
+      expect(result.current.unreadCounts[chanKey]).toBeUndefined();
+      expect(result.current.mentions[chanKey]).toBeUndefined();
+      expect(result.current.firstUnreadIds[chanKey]).toBeUndefined();
+      expect(result.current.unreadLastReadAts[chanKey]).toBe(500);
+      expect(result.current.unreadCounts[contactKey]).toBe(2);
+      expect(mocks.getUnreads).not.toHaveBeenCalled();
+      expect(mocks.markChannelRead).not.toHaveBeenCalled();
+    });
+
+    it('clears everything for mark-all-read', async () => {
+      const { result } = await withUnreads();
+      act(() => result.current.applyRemoteRead(null, 500));
+      expect(result.current.unreadCounts).toEqual({});
+      expect(result.current.unreadLastReadAts[contactKey]).toBe(500);
+    });
+
+    it("leaves the open conversation's unread divider where it was", async () => {
+      const { result } = await withUnreads({ type: 'contact', id: CONTACT_KEY, name: 'c' });
+
+      act(() => result.current.applyRemoteRead(contactKey, 500));
+      act(() => result.current.applyRemoteRead(null, 600));
+
+      expect(result.current.firstUnreadIds[contactKey]).toBe(9);
+      expect(result.current.unreadLastReadAts[contactKey]).toBe(100);
+      expect(result.current.unreadCounts[chanKey]).toBeUndefined();
+    });
+  });
+
   describe('messages that arrive while a conversation is open', () => {
     const channelConv: Conversation = { type: 'channel', id: CHANNEL_KEY, name: 'Test' };
     const chanMsg = (id: number) =>

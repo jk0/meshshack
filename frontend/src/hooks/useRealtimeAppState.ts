@@ -56,6 +56,8 @@ interface UseRealtimeAppStateArgs {
     paths?: MessagePath[],
     packetId?: number | null
   ) => void;
+  /** Apply a read made in another tab or device. */
+  applyRemoteRead?: (stateKey: string | null, lastReadAt: number) => void;
   /** Remove a message deleted on the server. Optional so older callers keep working. */
   removeMessage?: (messageId: number) => void;
   notifyIncomingMessage?: (msg: Message) => void;
@@ -112,6 +114,7 @@ export function useRealtimeAppState({
   removeConversationMessages,
   receiveMessageAck,
   removeMessage,
+  applyRemoteRead,
   notifyIncomingMessage,
   maxRawPackets = MAX_RAW_PACKETS,
 }: UseRealtimeAppStateArgs): UseWebSocketOptions {
@@ -281,6 +284,9 @@ export function useRealtimeAppState({
       onMessageDeleted: (messageId: number) => {
         removeMessage?.(messageId);
       },
+      onReadState: (stateKey: string | null, lastReadAt: number) => {
+        applyRemoteRead?.(stateKey, lastReadAt);
+      },
     }),
     [
       activeConversationRef,
@@ -299,6 +305,7 @@ export function useRealtimeAppState({
       recordMessageEvent,
       receiveMessageAck,
       removeMessage,
+      applyRemoteRead,
       observeMessage,
       refreshUnreads,
       reconcileOnReconnect,
