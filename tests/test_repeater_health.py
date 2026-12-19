@@ -110,3 +110,23 @@ async def test_one_repeater_under_several_hash_widths_is_one_row(test_db):
     assert len(rows) == 1
     assert rows[0].recent_count == 2
     assert rows[0].prefix == DEAF + "cc"
+
+
+@pytest.mark.asyncio
+async def test_shared_short_hash_goes_to_the_repeater_heard_direct(test_db):
+    from app.repository import ContactAdvertPathRepository
+
+    near = "10" + "92" * 31
+    far = "10" + "34" * 31
+    for key, name in ((near, "Near"), (far, "Far")):
+        await ContactRepository.upsert(ContactUpsert(public_key=key, name=name, type=2))
+    await ContactAdvertPathRepository.record_observation(near, "", NOW - 3600, hop_count=0)
+    await ContactAdvertPathRepository.record_observation(far, "aabbcc", NOW - 3600, hop_count=3)
+    await _message(test_db, NOW - 100, ["10"], 1)  # 1-byte hash: Near or Far
+    await _message(test_db, NOW - 200, ["1092"], 2)  # 2-byte hash: Near
+
+    rows = {h.name: h for h in await compute_repeater_health(NOW)}
+
+    assert rows["Near"].recent_count == 2
+    assert "Far" not in rows
+    assert all(h.name for h in rows.values())

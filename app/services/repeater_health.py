@@ -22,7 +22,7 @@ from typing import Literal
 
 from app.models import CONTACT_TYPE_REPEATER
 from app.path_utils import split_path_hex
-from app.repository import ContactRepository, MessageRepository
+from app.repository import ContactAdvertPathRepository, ContactRepository, MessageRepository
 
 logger = logging.getLogger(__name__)
 
@@ -117,9 +117,21 @@ async def compute_repeater_health(now: int | None = None) -> list[RepeaterRelayH
     # keep a hop that matches several repeaters (or none) on its own.
     resolved: dict[str, tuple[str, str | None]] = {}  # hop -> (public_key, name)
 
+    # The last hop handed the message straight to this radio, so it must be a
+    # repeater heard direct. That settles most short (1-byte) hashes that
+    # several known repeaters share.
+    heard_direct = {
+        key.lower()
+        for key in await ContactAdvertPathRepository.get_keys_heard_direct_since(baseline_start)
+    }
+
     def group_of(hop: str) -> str:
         if hop not in resolved:
             matches = [(key, name) for key, name in repeaters if key.startswith(hop)]
+            if len(matches) > 1:
+                nearby = [m for m in matches if m[0] in heard_direct]
+                if len(nearby) == 1:
+                    matches = nearby
             if len(matches) == 1:
                 resolved[hop] = matches[0]
         return f"key:{resolved[hop][0]}" if hop in resolved else f"hop:{hop}"

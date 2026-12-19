@@ -719,6 +719,18 @@ class ContactAdvertPathRepository:
     """Repository for recent unique advertisement paths per contact."""
 
     @staticmethod
+    async def get_keys_heard_direct_since(since: int) -> list[str]:
+        """Public keys whose adverts reached this radio with no repeater between, since `since`."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT DISTINCT public_key FROM contact_advert_paths "
+                "WHERE path_len = 0 AND last_seen >= ?",
+                (since,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [row[0] for row in rows]
+
+    @staticmethod
     async def get_min_hops_since(since: int) -> list[tuple[str, int, int, int]]:
         """Per contact heard since `since`: (public_key, fewest hops, adverts heard, last heard)."""
         async with db.readonly() as conn:
