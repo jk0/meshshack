@@ -103,6 +103,12 @@ class AppSettingsUpdate(BaseModel):
         default=None,
         description="Display names whose messages are hidden from the UI",
     )
+    favorite_quiet_hours: int | None = Field(
+        default=None,
+        ge=0,
+        le=24 * 30,
+        description="Alert when a favorite has not been heard for this many hours (0 = off)",
+    )
     watch_words: list[str] | None = Field(
         default=None,
         description=(
@@ -320,6 +326,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["blocked_keys"] = [k.lower() for k in update.blocked_keys]
     if update.blocked_names is not None:
         kwargs["blocked_names"] = update.blocked_names
+    if update.favorite_quiet_hours is not None:
+        kwargs["favorite_quiet_hours"] = update.favorite_quiet_hours
     if update.watch_words is not None:
         kwargs["watch_words"] = clean_watch_words(update.watch_words)
 

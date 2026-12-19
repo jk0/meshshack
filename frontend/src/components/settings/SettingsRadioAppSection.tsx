@@ -10,6 +10,7 @@ import { formatTime } from '../../utils/messageParser';
 import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
+import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
 import { WatchWordsEditor } from './WatchWordsEditor';
 import type {
   AppSettings,
@@ -166,6 +167,13 @@ export function SettingsRadioAppSection({
       <WatchWordsEditor
         words={appSettings.watch_words ?? []}
         onSave={(watch_words) => onSaveAppSettings({ watch_words })}
+      />
+
+      <Separator />
+
+      <FavoriteAlertsSetting
+        hours={appSettings.favorite_quiet_hours ?? 24}
+        onSave={(favorite_quiet_hours) => onSaveAppSettings({ favorite_quiet_hours })}
       />
 
       <Separator />

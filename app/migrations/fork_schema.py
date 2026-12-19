@@ -14,6 +14,7 @@ import aiosqlite
 # (table, column, column DDL)
 _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "watch_words", "TEXT NOT NULL DEFAULT '[]'"),
+    ("app_settings", "favorite_quiet_hours", "INTEGER NOT NULL DEFAULT 24"),
 )
 
 

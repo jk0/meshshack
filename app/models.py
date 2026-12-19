@@ -1073,6 +1073,10 @@ class AppSettings(BaseModel):
         default_factory=list,
         description="Display names whose messages are hidden from the UI",
     )
+    favorite_quiet_hours: int = Field(
+        default=24,
+        description="Alert when a favorite contact has not been heard for this many hours (0 = off)",
+    )
     watch_words: list[str] = Field(
         default_factory=list,
         description=(
