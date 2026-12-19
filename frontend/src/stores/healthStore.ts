@@ -39,3 +39,8 @@ export function useHealth(): HealthStatus | null {
 export function useRadioConnected(): boolean {
   return useSyncExternalStore(subscribe, () => health?.radio_connected ?? false);
 }
+
+/** Only re-renders when the app version changes (after an update). */
+export function useAppVersion(): string | null {
+  return useSyncExternalStore(subscribe, () => health?.app_info?.version ?? null);
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { api } from '../api';
 import type { ChangelogEntry } from '../types';
-import { useHealth } from '../stores/healthStore';
+import { useAppVersion } from '../stores/healthStore';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 
 const LAST_SEEN_VERSION_KEY = 'remoteterm-last-seen-version';
@@ -76,8 +76,8 @@ interface WhatsNewState {
  * recent changelog when opened from Settings > About.
  */
 export function useWhatsNew({ announceUpdates = true }: { announceUpdates?: boolean } = {}) {
-  const health = useHealth();
-  const version = announceUpdates ? (health?.app_info?.version ?? null) : null;
+  const appVersion = useAppVersion();
+  const version = announceUpdates ? appVersion : null;
   const [state, setState] = useState<WhatsNewState | null>(null);
 
   useEffect(() => {
