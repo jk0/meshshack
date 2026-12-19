@@ -22,9 +22,16 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
+  static asyncClose = false;
+
   close(): void {
     this.readyState = MockWebSocket.CLOSED;
-    this.onclose?.();
+    if (MockWebSocket.asyncClose) {
+      // Real browsers deliver onclose on a later turn, not inside close().
+      setTimeout(() => this.onclose?.(), 0);
+    } else {
+      this.onclose?.();
+    }
   }
 
   send(): void {}
@@ -36,6 +43,7 @@ describe('useWebSocket lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     MockWebSocket.instances = [];
+    MockWebSocket.asyncClose = false;
     globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
   });
 
@@ -59,5 +67,58 @@ describe('useWebSocket lifecycle', () => {
 
     // Unmount-triggered socket close should not start a new connection.
     expect(MockWebSocket.instances).toHaveLength(1);
+  });
+
+  describe('when onclose arrives on a later turn', () => {
+    const openSockets = () =>
+      MockWebSocket.instances.filter((ws) => ws.readyState !== MockWebSocket.CLOSED);
+
+    beforeEach(() => {
+      MockWebSocket.asyncClose = true;
+    });
+
+    it('keeps exactly one open socket after a StrictMode remount', () => {
+      renderHook(() => useWebSocket({}), { reactStrictMode: true });
+
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+
+      expect(openSockets()).toHaveLength(1);
+    });
+
+    it('ignores a stale socket close instead of opening another socket', () => {
+      const onMessage = vi.fn();
+      const { unmount } = renderHook(() => useWebSocket({ onMessage }), {
+        reactStrictMode: true,
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+
+      const live = openSockets();
+      expect(live).toHaveLength(1);
+
+      act(() => {
+        unmount();
+        vi.advanceTimersByTime(10_000);
+      });
+
+      expect(openSockets()).toHaveLength(0);
+    });
+
+    it('still reconnects when the live socket drops', () => {
+      renderHook(() => useWebSocket({}));
+      const first = MockWebSocket.instances[0];
+
+      act(() => {
+        first.close();
+        vi.advanceTimersByTime(3100);
+      });
+
+      expect(MockWebSocket.instances).toHaveLength(2);
+      expect(openSockets()).toHaveLength(1);
+    });
   });
 });

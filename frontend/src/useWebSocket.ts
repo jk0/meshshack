@@ -58,6 +58,17 @@ export function useWebSocket(options: UseWebSocketOptions) {
     const base = new URL('./api/ws', window.location.href);
     const wsUrl = `${protocol}//${base.host}${base.pathname}`;
 
+    // Close any socket this one replaces, so at most one stays open. Detach its
+    // handlers first: its late onclose must not touch the new socket.
+    const previous = wsRef.current;
+    if (previous) {
+      previous.onopen = null;
+      previous.onclose = null;
+      previous.onerror = null;
+      previous.onmessage = null;
+      previous.close();
+    }
+
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -73,6 +84,13 @@ export function useWebSocket(options: UseWebSocketOptions) {
     };
 
     ws.onclose = () => {
+      // Browsers deliver onclose on a later turn. If a newer socket has replaced
+      // this one meanwhile (e.g. a StrictMode remount), this close is stale:
+      // leave the live socket alone and don't schedule another.
+      if (wsRef.current !== ws) {
+        return;
+      }
+
       // Connection lost — will auto-reconnect after delay
       wsRef.current = null;
 
