@@ -1260,6 +1260,21 @@ class RepeaterRelayHealthEntry(BaseModel):
     )
 
 
+class NodeCoverageEntry(BaseModel):
+    public_key: str
+    min_hops: int | None = Field(description="Fewest hops its traffic took to reach this radio")
+    adverts_heard: int = Field(description="Adverts heard from it in the window")
+    last_heard: int | None = None
+    direct_snr: float | None = Field(
+        default=None, description="Best SNR (dB) of its messages heard with no repeater between"
+    )
+
+
+class CoverageResponse(BaseModel):
+    days: int
+    nodes: list[NodeCoverageEntry]
+
+
 class RepeaterHealthResponse(BaseModel):
     recent_hours: int
     baseline_days: int

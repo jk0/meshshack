@@ -1,5 +1,6 @@
 import type {
   ChangelogEntry,
+  CoverageResponse,
   PacketReach,
   AppSettings,
   AppSettingsUpdate,
@@ -509,6 +510,7 @@ export const api = {
 
   // Statistics
   getStatistics: () => fetchJson<StatisticsResponse>('/statistics'),
+  getCoverage: (days = 7) => fetchJson<CoverageResponse>(`/statistics/coverage?days=${days}`),
   getChangelog: () => fetchJson<{ entries: ChangelogEntry[] }>('/changelog'),
   getRepeaterHealth: () => fetchJson<RepeaterHealthResponse>('/statistics/repeater-health'),
 

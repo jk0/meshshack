@@ -759,6 +759,19 @@ export interface RepeaterHealthResponse {
   repeaters: RepeaterRelayHealthEntry[];
 }
 
+export interface NodeCoverageEntry {
+  public_key: string;
+  min_hops: number | null;
+  adverts_heard: number;
+  last_heard: number | null;
+  direct_snr: number | null;
+}
+
+export interface CoverageResponse {
+  days: number;
+  nodes: NodeCoverageEntry[];
+}
+
 export interface ChangelogEntry {
   version: string;
   date: string | null;

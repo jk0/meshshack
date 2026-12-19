@@ -25,6 +25,15 @@ import {
 import { getRawPacketObservationKey } from '../utils/rawPacketIdentity';
 import { useRawPackets } from '../stores/rawPacketStore';
 import { cn } from '@/lib/utils';
+import { api } from '../api';
+import type { NodeCoverageEntry } from '../types';
+import {
+  COVERAGE_BUCKETS,
+  COVERAGE_UNKNOWN_COLOR,
+  coverageColor,
+  hopsLabel,
+  snrQuality,
+} from '../utils/coverage';
 
 interface MapViewProps {
   contacts: Contact[];
@@ -166,6 +175,20 @@ const MAP_RECENCY_COLORS = {
   old: '#64748b',
 } as const;
 const MAP_MARKER_STROKE = '#0f172a';
+
+// --- Marker coloring: by recency (default) or by coverage (fewest hops to us) ---
+type MapColorBy = 'recency' | 'coverage';
+const MAP_COLOR_BY_STORAGE_KEY = 'remoteterm-map-color-by';
+const COVERAGE_DAYS = 7;
+const COVERAGE_REFRESH_MS = 5 * 60_000;
+
+function getSavedColorBy(): MapColorBy {
+  try {
+    return localStorage.getItem(MAP_COLOR_BY_STORAGE_KEY) === 'coverage' ? 'coverage' : 'recency';
+  } catch {
+    return 'recency';
+  }
+}
 const MAP_REPEATER_RING = '#f8fafc';
 
 // --- "Heard since" filter ---
@@ -579,6 +602,36 @@ export function MapView({
     }
   }, []);
 
+  const [colorBy, setColorByState] = useState<MapColorBy>(getSavedColorBy);
+  const setColorBy = useCallback((next: MapColorBy) => {
+    setColorByState(next);
+    try {
+      localStorage.setItem(MAP_COLOR_BY_STORAGE_KEY, next);
+    } catch {
+      // localStorage may be disabled; the choice lasts for this view only.
+    }
+  }, []);
+  const [coverage, setCoverage] = useState<Map<string, NodeCoverageEntry> | null>(null);
+  useEffect(() => {
+    if (colorBy !== 'coverage') return;
+    let cancelled = false;
+    const load = () =>
+      api.getCoverage(COVERAGE_DAYS).then(
+        (result) => {
+          if (!cancelled) {
+            setCoverage(new Map(result.nodes.map((node) => [node.public_key.toLowerCase(), node])));
+          }
+        },
+        (err: unknown) => console.error('Failed to load coverage:', err)
+      );
+    void load();
+    const timer = setInterval(load, COVERAGE_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [colorBy]);
+
   const [showPackets, setShowPackets] = useState(false);
   const [discoveryMode, setDiscoveryMode] = useState(false);
   const [discoveredKeys, setDiscoveredKeys] = useState<Set<string>>(new Set());
@@ -911,6 +964,59 @@ export function MapView({
         <span>{infoLabel}</span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:justify-end">
           {!showPackets && (
+            <div className="flex items-center gap-1" role="group" aria-label="Color markers by">
+              <span className="text-[0.6875rem] text-muted-foreground">Color</span>
+              {(
+                [
+                  ['recency', 'Last heard'],
+                  ['coverage', 'Hops'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setColorBy(id)}
+                  aria-pressed={colorBy === id}
+                  className={cn(
+                    'rounded px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    colorBy === id
+                      ? 'bg-primary/10 text-primary font-medium'
+                      : 'bg-muted hover:bg-accent'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!showPackets && colorBy === 'coverage' && (
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-1"
+              role="group"
+              aria-label={`Fewest hops to this radio, last ${COVERAGE_DAYS} days`}
+              title={`Fewest hops any of the node's traffic took to reach this radio in the last ${COVERAGE_DAYS} days`}
+            >
+              {COVERAGE_BUCKETS.map((bucket) => (
+                <span key={bucket.label} className="flex items-center gap-1">
+                  <span
+                    className="w-3 h-3 rounded-full"
+                    style={{ backgroundColor: bucket.color }}
+                    aria-hidden="true"
+                  />{' '}
+                  {bucket.label}
+                </span>
+              ))}
+              <span className="flex items-center gap-1">
+                <span
+                  className="w-3 h-3 rounded-full"
+                  style={{ backgroundColor: COVERAGE_UNKNOWN_COLOR }}
+                  aria-hidden="true"
+                />{' '}
+                none
+              </span>
+            </div>
+          )}
+          {!showPackets && colorBy === 'recency' && (
             // Grouped and labelled like the "Since" filter below it. The colour
             // dots are aria-hidden, so without this the legend is unlabelled to
             // assistive tech — and its bucket names collide with the identically
@@ -1128,7 +1234,11 @@ export function MapView({
 
           {mappableContacts.map((contact) => {
             const isRepeater = contact.type === CONTACT_TYPE_REPEATER;
-            const color = getMarkerColor(contact.last_seen);
+            const nodeCoverage = coverage?.get(contact.public_key.toLowerCase());
+            const color =
+              colorBy === 'coverage' && !showPackets
+                ? coverageColor(nodeCoverage?.min_hops)
+                : getMarkerColor(contact.last_seen);
             const displayName = contact.name || contact.public_key.slice(0, 12);
             const lastHeardLabel =
               contact.last_seen != null
@@ -1175,6 +1285,13 @@ export function MapView({
                         )}
                       </div>
                       <div className="text-xs text-gray-500 mt-1">Last heard: {lastHeardLabel}</div>
+                      {colorBy === 'coverage' && coverage && (
+                        <div className="text-xs text-gray-500 mt-1">
+                          Last {COVERAGE_DAYS} days: {hopsLabel(nodeCoverage?.min_hops)}
+                          {nodeCoverage?.direct_snr != null &&
+                            `, SNR ${nodeCoverage.direct_snr.toFixed(1)} dB (${snrQuality(nodeCoverage.direct_snr)})`}
+                        </div>
+                      )}
                       <div className="text-xs text-gray-400 mt-1 font-mono">
                         {contact.lat!.toFixed(5)}, {contact.lon!.toFixed(5)}
                       </div>

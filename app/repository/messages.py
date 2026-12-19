@@ -637,6 +637,23 @@ class MessageRepository:
         return row["acked"], MessageRepository._parse_paths(row["paths"])
 
     @staticmethod
+    async def get_incoming_sender_paths(since: int) -> list[tuple[str, str]]:
+        """(sender public key, paths JSON) for incoming messages since `since` with a known sender."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                """
+                SELECT COALESCE(sender_key, CASE WHEN type = 'PRIV' THEN conversation_key END),
+                       paths
+                FROM messages
+                WHERE outgoing = 0 AND received_at >= ? AND paths IS NOT NULL
+                  AND (sender_key IS NOT NULL OR type = 'PRIV')
+                """,
+                (since,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [(row[0], row[1]) for row in rows if row[0]]
+
+    @staticmethod
     async def count_incoming_after(msg_type: str, conversation_key: str, after: int) -> int:
         """Incoming messages in one conversation received after `after`."""
         async with db.readonly() as conn:

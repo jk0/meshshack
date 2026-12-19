@@ -719,6 +719,22 @@ class ContactAdvertPathRepository:
     """Repository for recent unique advertisement paths per contact."""
 
     @staticmethod
+    async def get_min_hops_since(since: int) -> list[tuple[str, int, int, int]]:
+        """Per contact heard since `since`: (public_key, fewest hops, adverts heard, last heard)."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                """
+                SELECT public_key, MIN(path_len), SUM(heard_count), MAX(last_seen)
+                FROM contact_advert_paths
+                WHERE last_seen >= ?
+                GROUP BY public_key
+                """,
+                (since,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [(row[0], int(row[1]), int(row[2]), int(row[3])) for row in rows]
+
+    @staticmethod
     def _row_to_path(row) -> ContactAdvertPath:
         path = row["path_hex"] or ""
         path_len = row["path_len"]

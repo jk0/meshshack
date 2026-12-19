@@ -1,8 +1,9 @@
 import { forwardRef } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MapView } from '../components/MapView';
 import type { Contact } from '../types';
+import { COVERAGE_BUCKETS, COVERAGE_UNKNOWN_COLOR } from '../utils/coverage';
 
 vi.mock('react-leaflet', () => {
   const BaseLayer = ({
@@ -39,7 +40,60 @@ vi.mock('react-leaflet', () => {
   };
 });
 
+vi.mock('../api', () => ({
+  api: {
+    getCoverage: vi.fn().mockResolvedValue({
+      days: 7,
+      nodes: [
+        {
+          public_key: 'ee'.repeat(32),
+          min_hops: 0,
+          adverts_heard: 4,
+          last_heard: null,
+          direct_snr: 7.5,
+        },
+      ],
+    }),
+  },
+}));
+
 describe('MapView', () => {
+  it('colors markers by fewest hops when "Hops" is chosen, and remembers it', async () => {
+    localStorage.clear();
+    const now = Math.floor(Date.now() / 1000);
+    const node = (key: string, name: string): Contact => ({
+      public_key: key.repeat(32),
+      name,
+      type: 1,
+      flags: 0,
+      direct_path: null,
+      direct_path_len: -1,
+      direct_path_hash_mode: -1,
+      route_override_path: null,
+      route_override_len: null,
+      route_override_hash_mode: null,
+      last_advert: null,
+      lat: 41,
+      lon: -73,
+      last_seen: now,
+      on_radio: false,
+      favorite: false,
+      last_contacted: null,
+      last_read_at: null,
+      first_seen: null,
+    });
+    render(<MapView contacts={[node('ee', 'Near'), node('ff', 'Unheard')]} />);
+    const fill = (name: string) =>
+      screen.getByText(name).closest('[data-fill-color]')!.getAttribute('data-fill-color');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hops' }));
+
+    await waitFor(() => expect(fill('Near')).toBe(COVERAGE_BUCKETS[0].color));
+    expect(fill('Unheard')).toBe(COVERAGE_UNKNOWN_COLOR);
+    expect(screen.getByText('Last 7 days: heard direct, SNR 7.5 dB (strong)')).toBeInTheDocument();
+    expect(localStorage.getItem('remoteterm-map-color-by')).toBe('coverage');
+  });
+
   it('renders a never-heard fallback for a focused contact without last_seen', () => {
     const contact: Contact = {
       public_key: 'aa'.repeat(32),
@@ -378,5 +432,23 @@ describe('MapView', () => {
 
     expect(screen.getByText('Visible')).toBeInTheDocument();
     expect(screen.queryByText('BadActor')).toBeNull();
+  });
+});
+
+describe('coverageColor', () => {
+  it('buckets hop counts', async () => {
+    const { coverageColor } = await import('../utils/coverage');
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 12].map(coverageColor)).toEqual([
+      COVERAGE_BUCKETS[0].color,
+      COVERAGE_BUCKETS[1].color,
+      COVERAGE_BUCKETS[1].color,
+      COVERAGE_BUCKETS[2].color,
+      COVERAGE_BUCKETS[2].color,
+      COVERAGE_BUCKETS[3].color,
+      COVERAGE_BUCKETS[3].color,
+      COVERAGE_BUCKETS[4].color,
+      COVERAGE_BUCKETS[4].color,
+    ]);
+    expect(coverageColor(null)).toBe(COVERAGE_UNKNOWN_COLOR);
   });
 });
