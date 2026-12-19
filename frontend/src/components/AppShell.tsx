@@ -13,6 +13,9 @@ import type { Conversation } from '../types';
 import { Toaster } from './ui/sonner';
 import { cn } from '@/lib/utils';
 
+/** Taps inside the mobile drawer this soon after it opens are ignored. */
+export const SIDEBAR_TAP_GUARD_MS = 400;
+
 /** True from the first render where `flag` is set, for good. */
 function useMountedOnce(flag: boolean): boolean {
   const mounted = useRef(false);
@@ -95,6 +98,21 @@ export function AppShell({
   const crackerMounted = useMountedOnce(showCracker);
   const contactInfoMounted = useMountedOnce(contactInfoOpen);
   const channelInfoMounted = useMountedOnce(channelInfoOpen);
+
+  // The drawer opens under the finger that tapped the menu button. A second tap
+  // (a double-tap, or a repeat because the drawer was slow) would land on
+  // whatever drawer control is there, such as Add Channel/Contact. Ignore taps
+  // inside the drawer until it has been open briefly.
+  const sidebarOpenedAtRef = useRef(0);
+  useEffect(() => {
+    if (sidebarOpen) sidebarOpenedAtRef.current = Date.now();
+  }, [sidebarOpen]);
+  const swallowEarlyDrawerTap = (event: React.MouseEvent) => {
+    if (Date.now() - sidebarOpenedAtRef.current < SIDEBAR_TAP_GUARD_MS) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   // Position toasts below the conversation header when in chat, otherwise below the status bar
   const TOAST_TOP_PADDING = 10;
@@ -193,6 +211,7 @@ export function AppShell({
             side="left"
             className="w-[280px] p-0 flex flex-col"
             hideCloseButton
+            onClickCapture={swallowEarlyDrawerTap}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
             }}

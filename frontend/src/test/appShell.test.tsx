@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 
-import { AppShell } from '../components/AppShell';
+import { AppShell, SIDEBAR_TAP_GUARD_MS } from '../components/AppShell';
 import type { Conversation } from '../types';
 
 const search: Conversation = { type: 'search', id: 'search', name: 'Search' };
@@ -65,5 +65,30 @@ describe('AppShell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /local/i }));
     expect(onSettingsSectionChange).toHaveBeenCalledWith('local');
+  });
+
+  it('ignores a second tap that lands in the mobile drawer right after it opens (#366)', () => {
+    vi.useFakeTimers();
+    try {
+      const onAdd = vi.fn();
+      const sidebar = (
+        <button type="button" onClick={onAdd}>
+          Add Channel/Contact
+        </button>
+      );
+      const { rerender } = render(<AppShell {...props({ sidebar })} />);
+      rerender(<AppShell {...props({ sidebar, sidebarOpen: true })} />);
+
+      const inDrawer = () =>
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Channel/Contact' });
+      fireEvent.click(inDrawer());
+      expect(onAdd).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(SIDEBAR_TAP_GUARD_MS + 50);
+      fireEvent.click(inDrawer());
+      expect(onAdd).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
