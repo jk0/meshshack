@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { isAbortError, api } from '../api';
+import { isAbortError, isAuthExpiredResponse, reloadForReauth, api } from '../api';
 
 describe('isAbortError', () => {
   it('returns true for AbortError', () => {
@@ -405,5 +405,62 @@ describe('fetchJson (via api methods)', () => {
       const [url] = mockFetch.mock.calls[0];
       expect(url).toBe('./api/messages');
     });
+  });
+});
+
+describe('signed-out responses (#346)', () => {
+  const headers = (type: string) => new Headers({ 'content-type': type });
+
+  it('treats 401 and a redirect to an HTML login page as signed out', () => {
+    expect(
+      isAuthExpiredResponse({ status: 401, redirected: false, headers: headers('text/plain') })
+    ).toBe(true);
+    expect(
+      isAuthExpiredResponse({ status: 200, redirected: true, headers: headers('text/html') })
+    ).toBe(true);
+  });
+
+  it('does not treat API errors or the same-origin 403 as signed out', () => {
+    for (const status of [403, 404, 422, 500]) {
+      expect(
+        isAuthExpiredResponse({ status, redirected: false, headers: headers('application/json') })
+      ).toBe(false);
+    }
+  });
+
+  it('reloads at most once per 30 seconds', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const reload = vi.fn();
+
+    expect(reloadForReauth(storage, reload, 100_000)).toBe(true);
+    expect(reloadForReauth(storage, reload, 110_000)).toBe(false);
+    expect(reloadForReauth(storage, reload, 131_000)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads when an API call comes back 401', async () => {
+    const reload = vi.spyOn(window, 'location', 'get');
+    sessionStorage.clear();
+    const reloadFn = vi.fn();
+    reload.mockReturnValue({ ...window.location, reload: reloadFn } as Location);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response('Unauthorized', { status: 401, headers: { 'content-type': 'text/plain' } })
+        )
+    );
+    try {
+      await expect(api.getHealth()).rejects.toMatchObject({ status: 401 });
+      expect(reloadFn).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      reload.mockRestore();
+    }
   });
 });

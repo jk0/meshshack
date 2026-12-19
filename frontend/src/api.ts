@@ -63,6 +63,43 @@ export class ApiError extends Error {
   }
 }
 
+const AUTH_RELOAD_KEY = 'remoteterm-auth-reload-at';
+/** Reload for re-authentication at most this often, so a login that keeps
+ * failing does not turn into a reload loop. */
+const AUTH_RELOAD_MIN_MS = 30_000;
+
+/**
+ * The session in front of the API ended: HTTP Basic auth was cleared, or a
+ * login proxy (Authelia, Authentik, oauth2-proxy...) expired and answers 401
+ * or redirects API calls to its login page. Reload so the browser, or the
+ * proxy, can ask the user to sign in again. An installed app (PWA) otherwise
+ * stays broken until it is force-quit.
+ */
+export function reloadForReauth(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage,
+  reload: () => void = () => window.location.reload(),
+  now: number = Date.now()
+): boolean {
+  try {
+    const last = Number(storage.getItem(AUTH_RELOAD_KEY) ?? 0);
+    if (now - last < AUTH_RELOAD_MIN_MS) return false;
+    storage.setItem(AUTH_RELOAD_KEY, String(now));
+  } catch {
+    return false;
+  }
+  reload();
+  return true;
+}
+
+/** A response that is the auth layer's, not the API's. */
+export function isAuthExpiredResponse(
+  res: Pick<Response, 'status' | 'redirected' | 'headers'>
+): boolean {
+  if (res.status === 401) return true;
+  // A login proxy that redirects to its sign-in page answers JSON calls with HTML.
+  return res.redirected && (res.headers.get('content-type') ?? '').includes('text/html');
+}
+
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const hasBody = options?.body !== undefined;
   const res = await fetch(`${API_BASE}${url}`, {
@@ -72,6 +109,10 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
+  if (isAuthExpiredResponse(res)) {
+    reloadForReauth();
+    throw new ApiError('Signed out: reloading to sign in again', 401);
+  }
   if (!res.ok) {
     const errorText = await res.text();
     // FastAPI returns errors as {"detail": "message"}, extract the message
