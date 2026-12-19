@@ -739,6 +739,24 @@ export interface RegionScopeStats {
   scoped_senders_pct: number;
 }
 
+export interface RepeaterRelayHealthEntry {
+  prefix: string;
+  name: string | null;
+  public_key: string | null;
+  recent_count: number;
+  recent_total: number;
+  baseline_count: number;
+  baseline_total: number;
+  last_relayed_at: number | null;
+  status: 'ok' | 'quiet' | 'not_enough_data';
+}
+
+export interface RepeaterHealthResponse {
+  recent_hours: number;
+  baseline_days: number;
+  repeaters: RepeaterRelayHealthEntry[];
+}
+
 export interface StatisticsResponse {
   busiest_channels_24h: BusyChannel[];
   contact_count: number;

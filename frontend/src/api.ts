@@ -38,6 +38,7 @@ import type {
   RepeaterOwnerInfoResponse,
   RepeaterRadioSettingsResponse,
   RepeaterRegionsResponse,
+  RepeaterHealthResponse,
   RepeaterStatusResponse,
   RoomKeepAliveResponse,
   TelemetryHistoryEntry,
@@ -502,6 +503,7 @@ export const api = {
 
   // Statistics
   getStatistics: () => fetchJson<StatisticsResponse>('/statistics'),
+  getRepeaterHealth: () => fetchJson<RepeaterHealthResponse>('/statistics/repeater-health'),
 
   // Granular repeater endpoints
   repeaterLogin: (publicKey: string, password: string) =>

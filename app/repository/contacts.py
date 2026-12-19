@@ -269,6 +269,15 @@ class ContactRepository:
         return [ContactRepository._row_to_contact(row) for row in rows]
 
     @staticmethod
+    async def get_public_keys_and_names_by_type(contact_type: int) -> list[tuple[str, str | None]]:
+        """(public_key, name) for every contact of one type."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT public_key, name FROM contacts WHERE type = ?", (contact_type,)
+            ) as cursor:
+                return [(row["public_key"], row["name"]) for row in await cursor.fetchall()]
+
+    @staticmethod
     async def get_repeaters_by_recent(limit: int = 8) -> list[Contact]:
         """Get repeater contacts ordered by most recently seen.
 

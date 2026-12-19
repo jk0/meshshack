@@ -647,6 +647,20 @@ class MessageRepository:
         adjust_undecrypted_count(unlinked)
 
     @staticmethod
+    async def get_incoming_channel_paths(start: int, end: int) -> list[tuple[int, str]]:
+        """(received_at, paths JSON) of incoming channel messages with paths in a window."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                """
+                SELECT received_at, paths FROM messages
+                WHERE type = 'CHAN' AND outgoing = 0 AND paths IS NOT NULL
+                  AND received_at >= ? AND received_at <= ?
+                """,
+                (start, end),
+            ) as cursor:
+                return [(row["received_at"], row["paths"]) for row in await cursor.fetchall()]
+
+    @staticmethod
     async def delete_with_raw_packets(message_id: int) -> bool:
         """Delete a message and the raw packets stored for it.
 

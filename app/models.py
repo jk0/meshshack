@@ -1237,6 +1237,28 @@ class RegionScopeStats(BaseModel):
     scoped_senders_pct: float
 
 
+class RepeaterRelayHealthEntry(BaseModel):
+    """How much of the channel traffic this radio hears arrives through one repeater."""
+
+    prefix: str = Field(description="Last-hop hash as it appears in message paths")
+    name: str | None = Field(default=None, description="Repeater name, when the prefix is unique")
+    public_key: str | None = None
+    recent_count: int = Field(description="Messages relayed by it in the recent window")
+    recent_total: int = Field(description="Repeated messages heard in the recent window")
+    baseline_count: int = Field(description="Messages relayed by it in the week before")
+    baseline_total: int = Field(description="Repeated messages heard in the week before")
+    last_relayed_at: int | None = None
+    status: Literal["ok", "quiet", "not_enough_data"] = Field(
+        description='"quiet": its recent share fell well below its usual share'
+    )
+
+
+class RepeaterHealthResponse(BaseModel):
+    recent_hours: int
+    baseline_days: int
+    repeaters: list[RepeaterRelayHealthEntry]
+
+
 class StatisticsResponse(BaseModel):
     busiest_channels_24h: list[BusyChannel]
     contact_count: int
