@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Button } from './ui/button';
 import { QuickReplyMenu } from './QuickReplyMenu';
+import { ScheduleMessageButton, type ScheduleTarget } from './ScheduleMessage';
 import { toast } from './ui/sonner';
 import { cn } from '@/lib/utils';
 import {
@@ -51,6 +52,8 @@ interface MessageInputProps {
   draftKey?: string;
   /** Saved replies offered beside the box; picking one fills it in. */
   quickReplies?: string[];
+  /** Where a scheduled send of the typed text goes; no schedule button without it. */
+  scheduleTarget?: ScheduleTarget;
 }
 
 type LimitState = 'normal' | 'warning' | 'danger' | 'error';
@@ -61,7 +64,16 @@ export interface MessageInputHandle {
 }
 
 export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(function MessageInput(
-  { onSend, disabled, placeholder, conversationType, senderName, draftKey, quickReplies = [] },
+  {
+    onSend,
+    disabled,
+    placeholder,
+    conversationType,
+    senderName,
+    draftKey,
+    quickReplies = [],
+    scheduleTarget,
+  },
   ref
 ) {
   const [text, setText] = useState(() => loadDraft(draftKey));
@@ -260,6 +272,14 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             textareaRef.current?.focus();
           }}
         />
+        {scheduleTarget && (
+          <ScheduleMessageButton
+            target={scheduleTarget}
+            text={text}
+            disabled={limitState === 'error'}
+            onScheduled={() => setText('')}
+          />
+        )}
         <Button type="submit" disabled={disabled || !canSubmit} className="flex-shrink-0">
           Send
         </Button>

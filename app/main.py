@@ -74,6 +74,7 @@ from app.routers import (
     read_state,
     repeaters,
     rooms,
+    scheduled_messages,
     settings,
     statistics,
     ws,
@@ -84,6 +85,7 @@ from app.services.favorite_watch import favorite_watch_monitor
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.services.repeater_health import repeater_health_monitor
+from app.services.scheduled_messages import scheduled_message_sender
 from app.version_info import get_app_build_info
 
 setup_logging()
@@ -126,6 +128,7 @@ async def lifespan(app: FastAPI):
     repeater_health_monitor.start()
     favorite_watch_monitor.start()
     backup_monitor.start()
+    scheduled_message_sender.start()
 
     # Always start connection monitor (even if initial connection failed)
     await radio_manager.start_connection_monitor()
@@ -158,6 +161,7 @@ async def lifespan(app: FastAPI):
     await repeater_health_monitor.stop()
     await favorite_watch_monitor.stop()
     await backup_monitor.stop()
+    await scheduled_message_sender.stop()
     await stop_periodic_advert()
     await stop_periodic_sync()
     await stop_telemetry_collect()
@@ -228,6 +232,7 @@ app.include_router(settings.router, prefix="/api")
 app.include_router(statistics.router, prefix="/api")
 app.include_router(changelog.router, prefix="/api")
 app.include_router(backups.router, prefix="/api")
+app.include_router(scheduled_messages.router, prefix="/api")
 app.include_router(push.router, prefix="/api")
 app.include_router(ws.router, prefix="/api")
 

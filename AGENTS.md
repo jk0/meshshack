@@ -392,6 +392,9 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/statistics/channel/{key}` | One channel over `days` (default 30): messages per local hour (`tz_offset_minutes`, minutes east of UTC) and the top senders, your own messages as `is_you` |
 | GET | `/api/messages/export` | Download one conversation (`type`, `conversation_key`) as `format=markdown` or `csv`, oldest first, times in `tz` (IANA, default UTC); streamed a page at a time |
 | POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message (earlier messages in the same second stay read); returns `state_key`, `last_read_at`, `unread_count` and broadcasts `read_state` with `unread_from_id` so other tabs keep it unread |
+| GET | `/api/scheduled-messages` | Scheduled messages, soonest first |
+| POST | `/api/scheduled-messages` | Schedule `text` for a `channel` or `contact` at `send_at` (Unix seconds), `repeat` once/daily/weekly; length checked like a send |
+| DELETE | `/api/scheduled-messages/{id}` | Cancel one |
 | GET | `/api/backups` | Database backups in `backups/` beside the database, newest first (`name`, `size`, `created_at`) |
 | POST | `/api/backups` | Take a backup now (SQLite online backup, consistent while the app writes) |
 | GET | `/api/backups/{name}` | Download one backup; only `meshcore-YYYYMMDD-HHMMSS.db` names are served |

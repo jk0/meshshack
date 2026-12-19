@@ -4,6 +4,7 @@ import { ChatHeader } from './ChatHeader';
 import { ChannelUnreadSummaryBanner } from './ChannelUnreadSummaryBanner';
 import { roomClockFastBySeconds } from '../utils/roomMessageOrder';
 import { MessageInput, type MessageInputHandle } from './MessageInput';
+import { ScheduledMessagesStrip } from './ScheduleMessage';
 import { MessageList } from './MessageList';
 import { RawPacketFeedView } from './RawPacketFeedView';
 import { MentionsView, type MentionsViewProps } from './MentionsView';
@@ -547,6 +548,13 @@ export function ConversationPane({
           onMarkUnreadFrom={onMarkUnreadFrom}
         />
       )}
+      {showRoomChat &&
+        !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) &&
+        (activeConversation.type === 'channel' || activeConversation.type === 'contact') && (
+          <ScheduledMessagesStrip
+            target={{ type: activeConversation.type, key: activeConversation.id }}
+          />
+        )}
       {showRoomChat && !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) ? (
         <MessageInput
           ref={messageInputRef}
@@ -556,6 +564,11 @@ export function ConversationPane({
           senderName={config?.name}
           draftKey={`${activeConversation.type}-${activeConversation.id}`}
           quickReplies={quickReplies}
+          scheduleTarget={
+            activeConversation.type === 'channel' || activeConversation.type === 'contact'
+              ? { type: activeConversation.type, key: activeConversation.id }
+              : undefined
+          }
           placeholder={
             !health?.radio_connected
               ? 'Radio not connected'

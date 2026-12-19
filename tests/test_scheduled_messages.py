@@ -1,0 +1,132 @@
+"""Scheduled messages: sent when due, repeated, skipped when far too late."""
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from fastapi import HTTPException
+
+from app.repository import ChannelRepository, ScheduledMessageRepository
+from app.repository.scheduled_messages import ScheduledMessage
+from app.services import scheduled_messages as sched
+
+CHAN = "AB" * 16
+NOW = 1_800_000_000
+
+
+async def _schedule(next_at: int, repeat: str = "once"):
+    return await ScheduledMessageRepository.create(
+        conversation_type="channel",
+        conversation_key=CHAN,
+        text="Net check-in",
+        next_at=next_at,
+        repeat=repeat,  # type: ignore[arg-type]
+    )
+
+
+@pytest.mark.asyncio
+async def test_one_off_is_sent_then_removed(test_db):
+    await _schedule(NOW - 5)
+    with patch.object(sched, "_send", new=AsyncMock()) as send:
+        await sched.run_due(NOW)
+    send.assert_awaited_once()
+    assert await ScheduledMessageRepository.list_all() == []
+
+
+@pytest.mark.asyncio
+async def test_not_yet_due_is_left_alone(test_db):
+    await _schedule(NOW + 60)
+    with patch.object(sched, "_send", new=AsyncMock()) as send:
+        await sched.run_due(NOW)
+    send.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_daily_repeat_moves_to_the_next_day(test_db):
+    made = await _schedule(NOW - 5, repeat="daily")
+    with patch.object(sched, "_send", new=AsyncMock()):
+        await sched.run_due(NOW)
+    [after] = await ScheduledMessageRepository.list_all()
+    assert after.id == made.id
+    assert after.next_at == NOW - 5 + 86400
+    assert after.last_sent_at == NOW
+    assert after.last_error is None
+
+
+@pytest.mark.asyncio
+async def test_far_too_late_is_skipped_not_sent(test_db):
+    await ChannelRepository.upsert(key=CHAN, name="#local")
+    await _schedule(NOW - 3 * 3600, repeat="weekly")
+    with (
+        patch.object(sched, "_send", new=AsyncMock()) as send,
+        patch("app.websocket.broadcast_error") as error,
+    ):
+        await sched.run_due(NOW)
+    send.assert_not_awaited()
+    assert error.call_args.args[0] == "Scheduled message to #local was not sent"
+    [after] = await ScheduledMessageRepository.list_all()
+    assert after.next_at == NOW - 3 * 3600 + 7 * 86400
+    assert after.last_error and after.last_error.startswith("Missed")
+
+
+@pytest.mark.asyncio
+async def test_failed_send_is_retried_while_there_is_time(test_db):
+    await _schedule(NOW - 5)
+    failing = AsyncMock(side_effect=HTTPException(status_code=503, detail="Radio not connected"))
+    with patch.object(sched, "_send", new=failing), patch("app.websocket.broadcast_error") as error:
+        await sched.run_due(NOW)
+    error.assert_not_called()
+    assert len(await ScheduledMessageRepository.list_all()) == 1
+
+
+def test_next_occurrence_catches_up_past_missed_repeats():
+    item = ScheduledMessage(
+        id=1,
+        conversation_type="channel",
+        conversation_key=CHAN,
+        text="x",
+        next_at=NOW,
+        repeat="daily",
+        created_at=NOW,
+    )
+    assert sched.next_occurrence(item, NOW + 3 * 86400 + 10) == NOW + 4 * 86400
+    assert sched.next_occurrence(item.model_copy(update={"repeat": "once"}), NOW) is None
+
+
+@pytest.mark.asyncio
+async def test_create_checks_time_target_and_length(test_db):
+    import time
+
+    from app.routers.scheduled_messages import (
+        ScheduledMessageCreate,
+        create_scheduled_message,
+        delete_scheduled_message,
+    )
+
+    soon = int(time.time()) + 3600
+
+    def request(**overrides):
+        values = {
+            "conversation_type": "channel",
+            "conversation_key": CHAN.lower(),
+            "text": "  Net check-in  ",
+            "send_at": soon,
+            "repeat": "weekly",
+        }
+        values.update(overrides)
+        return ScheduledMessageCreate(**values)
+
+    with pytest.raises(HTTPException) as missing:
+        await create_scheduled_message(request())
+    assert missing.value.status_code == 404
+
+    await ChannelRepository.upsert(key=CHAN, name="#local")
+    with pytest.raises(HTTPException):
+        await create_scheduled_message(request(send_at=soon - 2 * 86400))
+    with pytest.raises(HTTPException):
+        await create_scheduled_message(request(text="x" * 500))
+
+    made = await create_scheduled_message(request())
+    assert (made.conversation_key, made.text, made.repeat) == (CHAN, "Net check-in", "weekly")
+    assert (await delete_scheduled_message(made.id))["status"] == "ok"
+    with pytest.raises(HTTPException):
+        await delete_scheduled_message(made.id)

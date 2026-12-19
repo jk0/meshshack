@@ -1,0 +1,131 @@
+"""Send scheduled messages when they fall due.
+
+A schedule is one message for one channel or contact, sent once or repeated
+daily or weekly. It goes out through the same path as a message typed in the
+app (length check, pacing, delivery tracking, live update).
+
+A message due while RemoteTerm was down, or that could not be sent (radio
+offline), is retried until it is MISSED_AFTER_SECONDS late, then skipped:
+sending a net check-in hours late would do more harm than good. A skipped
+or failed run is reported with a toast, and a repeating schedule moves on to
+its next time either way.
+
+Repeats step in fixed 24-hour (or 7-day) steps, so a repeat keeps its UTC
+time of day and moves by an hour, local time, across a daylight-saving change.
+"""
+
+import asyncio
+import logging
+import time
+
+from fastapi import HTTPException
+
+from app.repository import ChannelRepository, ContactRepository, ScheduledMessageRepository
+from app.repository.scheduled_messages import ScheduledMessage
+
+logger = logging.getLogger(__name__)
+
+CHECK_INTERVAL_SECONDS = 20
+STARTUP_DELAY_SECONDS = 30
+MISSED_AFTER_SECONDS = 15 * 60
+REPEAT_SECONDS = {"daily": 86400, "weekly": 7 * 86400}
+
+
+def next_occurrence(schedule: ScheduledMessage, now: int) -> int | None:
+    """The first repeat time after `now`, or None for a one-off."""
+    step = REPEAT_SECONDS.get(schedule.repeat)
+    if step is None:
+        return None
+    behind = max(0, now - schedule.next_at)
+    return schedule.next_at + (behind // step + 1) * step
+
+
+async def _target_name(schedule: ScheduledMessage) -> str:
+    if schedule.conversation_type == "channel":
+        channel = await ChannelRepository.get_by_key(schedule.conversation_key)
+        return channel.name if channel else schedule.conversation_key[:8]
+    contact = await ContactRepository.get_by_key(schedule.conversation_key)
+    return (contact.name if contact else None) or schedule.conversation_key[:12]
+
+
+async def _send(schedule: ScheduledMessage) -> None:
+    from app.models import SendChannelMessageRequest, SendDirectMessageRequest
+    from app.routers.messages import send_channel_message, send_direct_message
+
+    if schedule.conversation_type == "channel":
+        await send_channel_message(
+            SendChannelMessageRequest(channel_key=schedule.conversation_key, text=schedule.text)
+        )
+    else:
+        await send_direct_message(
+            SendDirectMessageRequest(destination=schedule.conversation_key, text=schedule.text)
+        )
+
+
+async def run_due(now: int | None = None) -> None:
+    from app.websocket import broadcast_error
+
+    now = int(time.time()) if now is None else now
+    for schedule in await ScheduledMessageRepository.get_due(now):
+        late = now - schedule.next_at
+        error: str | None = None
+        sent = False
+        if late > MISSED_AFTER_SECONDS:
+            error = "Missed: it was due while the message could not be sent"
+        else:
+            try:
+                await _send(schedule)
+                sent = True
+            except HTTPException as exc:
+                error = str(exc.detail)
+            except Exception as exc:  # keep the scheduler alive
+                logger.exception("Scheduled message %d failed", schedule.id)
+                error = str(exc) or type(exc).__name__
+            if error and late <= MISSED_AFTER_SECONDS - CHECK_INTERVAL_SECONDS:
+                # Still time to try again (the radio may reconnect).
+                logger.info("Scheduled message %d not sent yet: %s", schedule.id, error)
+                continue
+
+        if error:
+            name = await _target_name(schedule)
+            broadcast_error(f"Scheduled message to {name} was not sent", error)
+        upcoming = next_occurrence(schedule, now)
+        if upcoming is None:
+            await ScheduledMessageRepository.delete(schedule.id)
+        else:
+            await ScheduledMessageRepository.record_run(
+                schedule.id, next_at=upcoming, sent_at=now if sent else None, error=error
+            )
+
+
+class ScheduledMessageSender:
+    def __init__(self) -> None:
+        self._task: asyncio.Task | None = None
+
+    async def _loop(self) -> None:
+        await asyncio.sleep(STARTUP_DELAY_SECONDS)
+        while True:
+            try:
+                await run_due()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Scheduled message check failed")
+            await asyncio.sleep(CHECK_INTERVAL_SECONDS)
+
+    def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        if self._task is None:
+            return
+        self._task.cancel()
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            pass
+        self._task = None
+
+
+scheduled_message_sender = ScheduledMessageSender()

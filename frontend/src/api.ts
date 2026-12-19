@@ -159,7 +159,33 @@ export interface BackupEntry {
   created_at: number;
 }
 
+export interface ScheduledMessage {
+  id: number;
+  conversation_type: 'channel' | 'contact';
+  conversation_key: string;
+  text: string;
+  next_at: number;
+  repeat: 'once' | 'daily' | 'weekly';
+  created_at: number;
+  last_sent_at: number | null;
+  last_error: string | null;
+}
+
 export const api = {
+  getScheduledMessages: () => fetchJson<ScheduledMessage[]>('/scheduled-messages'),
+  createScheduledMessage: (body: {
+    conversation_type: 'channel' | 'contact';
+    conversation_key: string;
+    text: string;
+    send_at: number;
+    repeat: ScheduledMessage['repeat'];
+  }) =>
+    fetchJson<ScheduledMessage>('/scheduled-messages', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteScheduledMessage: (id: number) =>
+    fetchJson<{ status: string }>(`/scheduled-messages/${id}`, { method: 'DELETE' }),
   getBackups: () => fetchJson<BackupEntry[]>('/backups'),
   createBackup: () => fetchJson<BackupEntry>('/backups', { method: 'POST' }),
   // Health

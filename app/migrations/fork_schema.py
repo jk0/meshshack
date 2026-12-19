@@ -24,7 +24,28 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# Fork tables, created when missing.
+_FORK_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS scheduled_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        conversation_type TEXT NOT NULL CHECK (conversation_type IN ('channel', 'contact')),
+        conversation_key TEXT NOT NULL,
+        text TEXT NOT NULL,
+        next_at INTEGER NOT NULL,
+        repeat TEXT NOT NULL DEFAULT 'once' CHECK (repeat IN ('once', 'daily', 'weekly')),
+        created_at INTEGER NOT NULL,
+        last_sent_at INTEGER,
+        last_error TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_next_at ON scheduled_messages (next_at)",
+)
+
+
 async def ensure_fork_schema(conn: aiosqlite.Connection) -> None:
+    for ddl in _FORK_TABLES:
+        await conn.execute(ddl)
     tables_cursor = await conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
     tables = {row[0] for row in await tables_cursor.fetchall()}
     for table, column, ddl in _FORK_COLUMNS:
