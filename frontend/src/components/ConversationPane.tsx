@@ -466,6 +466,7 @@ export function ConversationPane({
           disabled={!health?.radio_connected}
           conversationType={activeConversation.type}
           senderName={config?.name}
+          draftKey={`${activeConversation.type}-${activeConversation.id}`}
           placeholder={
             !health?.radio_connected
               ? 'Radio not connected'

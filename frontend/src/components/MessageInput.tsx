@@ -18,6 +18,7 @@ import {
   getTextReplaceMapJson,
   applyTextReplacements,
 } from '../utils/textReplace';
+import { loadDraft, saveDraft } from '../utils/drafts';
 import { gifIdFromInput } from '../utils/meshcoreOpenPayloads';
 
 // MeshCore message size limits (empirically determined from LoRa packet constraints)
@@ -45,6 +46,8 @@ interface MessageInputProps {
   conversationType?: 'contact' | 'channel' | 'raw';
   /** Sender name (radio name) for channel message limit calculation */
   senderName?: string;
+  /** Saves unsent text under this key, per conversation, across reloads. */
+  draftKey?: string;
 }
 
 type LimitState = 'normal' | 'warning' | 'danger' | 'error';
@@ -55,10 +58,22 @@ export interface MessageInputHandle {
 }
 
 export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(function MessageInput(
-  { onSend, disabled, placeholder, conversationType, senderName },
+  { onSend, disabled, placeholder, conversationType, senderName, draftKey },
   ref
 ) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => loadDraft(draftKey));
+  // Switching conversation swaps in that conversation's draft. Adjusted during
+  // render so the save effect below never pairs one key with another's text.
+  const [textDraftKey, setTextDraftKey] = useState(draftKey);
+  if (textDraftKey !== draftKey) {
+    setTextDraftKey(draftKey);
+    setText(loadDraft(draftKey));
+  }
+  const draftKeyRef = useRef(draftKey);
+  draftKeyRef.current = draftKey;
+  useEffect(() => {
+    saveDraft(textDraftKey, text);
+  }, [textDraftKey, text]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   /** Resize textarea to fit content, clamped between 1 row and ~6 rows. */
@@ -143,6 +158,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
       // Clear right away and keep typing; the message shows as queued until
       // the radio takes it. On failure, put the text back for a retry.
       setText('');
+      const sentFrom = draftKeyRef.current;
       onSend(payload).catch((err: unknown) => {
         console.error('Failed to send message:', err);
         const description = err instanceof Error ? err.message : 'Check radio connection';
@@ -151,7 +167,12 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
         toast.error(isRadioNoResponse ? 'Radio did not confirm send' : 'Failed to send message', {
           description,
         });
-        setText((prev) => prev || payload);
+        if (draftKeyRef.current === sentFrom) {
+          setText((prev) => prev || payload);
+        } else if (!loadDraft(sentFrom)) {
+          // Moved on to another conversation: keep the text as that one's draft.
+          saveDraft(sentFrom, payload);
+        }
       });
     },
     [text, disabled, onSend]
