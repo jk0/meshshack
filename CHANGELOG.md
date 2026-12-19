@@ -1,3 +1,26 @@
+## [3.30.0+jk0.3] - 2026-12-19
+
+Fork release, based on upstream 3.30.0. Issue numbers refer to statico/remoteterm-meshcore.
+
+* Feature: repeater relay health. Settings > Statistics compares each repeater's share of channel traffic now with its usual share, and you get an alert when one suddenly carries much less, a sign it has gone deaf or offline
+* Feature: DMs show delivery progress ("trying 2 of 3"), then "Not delivered" with a Retry button
+* Feature: watch words. Messages containing words or phrases you choose count as mentions: badge, Mentions view and notifications (Settings > Radio & App)
+* Feature: each conversation keeps its own unsent draft, across switches and reloads
+* Feature: message menu adds Quote reply, Copy link (opens the conversation at that message) and Mark unread from here
+* Feature: export a conversation as Markdown or CSV from the download button in its header
+* Feature: the map can color nodes by hops instead of last heard, with SNR for nodes heard direct
+* Feature: favorite alerts. Get an alert when a favorite has not been heard for a set number of hours (default 24) or reaches you by a new route
+* Feature: a room view warns when the room server's clock runs fast, and says how to fix it
+* Feature: What's new. After an update, the app shows what changed; Settings > About opens it any time
+* Bugfix: the unread summary banner no longer lingers or repeats its request after switching channels (#31)
+* Bugfix: marking a conversation read in one tab or device clears it everywhere
+* Bugfix: on phones, the tap that opens the sidebar no longer also opens a conversation
+* Bugfix: saving radio settings keeps the companion's repeat mode
+* Bugfix: when the login session expires, the app reloads to sign in again instead of failing quietly
+* Bugfix: no more false "ASGI callable returned without completing handshake" errors in the log after a refused WebSocket
+* Change: Docker images are published to GitHub Container Registry, `ghcr.io/jk0/remoteterm-meshcore`, instead of Docker Hub
+* Change: this fork identifies itself to the community MQTT broker as RemoteTerm-jk0
+
 ## [3.30.0+jk0.2] - 2026-12-19
 
 Fork release, based on upstream 3.30.0.
