@@ -1,6 +1,9 @@
-## [Unreleased]
+## [3.30.0+jk0.2] - 2026-12-19
+
+Fork release, based on upstream 3.30.0.
 
 * Feature: right-click a message, or press and hold on a phone, for a menu: copy text, mention the sender, sender info, view paths or echoes, send again, and delete. Delete is for your own sent messages only; it removes the message from RemoteTerm (a sent message cannot be recalled from the mesh) and stops any DM retries
+* Change: fork releases are published on jk0/remoteterm-meshcore with the prebuilt frontend, and `fetch_prebuilt_frontend.py` downloads from there
 
 ## [3.30.0+jk0.1] - 2026-12-19
 
