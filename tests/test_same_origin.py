@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
@@ -331,3 +333,43 @@ class TestAllowedOriginCors:
         response = self._preflight(app, "https://ha.example")
 
         assert "access-control-allow-origin" not in response.headers
+
+
+class TestRefusedHandshakeLogNoise:
+    """uvicorn logs an error after every refused WebSocket handshake although
+    the refusal was sent correctly; only that record, for our refusals, is dropped."""
+
+    @staticmethod
+    def _record(message: str) -> logging.LogRecord:
+        return logging.LogRecord("uvicorn.error", logging.ERROR, __file__, 1, message, None, None)
+
+    def test_drops_the_record_after_a_refusal_made_here(self):
+        import contextvars
+
+        from app.security import _refused_handshake_filter, _ws_refusal_sent
+
+        def after_refusal():
+            _ws_refusal_sent.set(True)
+            return _refused_handshake_filter.filter(
+                self._record("ASGI callable returned without completing handshake.")
+            )
+
+        assert contextvars.copy_context().run(after_refusal) is False
+
+    def test_keeps_it_for_real_app_bugs_and_keeps_other_errors(self):
+        import contextvars
+
+        from app.security import _refused_handshake_filter, _ws_refusal_sent
+
+        assert (
+            _refused_handshake_filter.filter(
+                self._record("ASGI callable returned without completing handshake.")
+            )
+            is True
+        )
+
+        def other_error_after_refusal():
+            _ws_refusal_sent.set(True)
+            return _refused_handshake_filter.filter(self._record("Exception in ASGI application"))
+
+        assert contextvars.copy_context().run(other_error_after_refusal) is True

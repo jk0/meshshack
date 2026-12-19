@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import secrets
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,6 +22,27 @@ _AUTH_REALM = "RemoteTerm"
 _UNAUTHORIZED_BODY = json.dumps({"detail": "Unauthorized"}).encode("utf-8")
 _FORBIDDEN_BODY = json.dumps({"detail": "Cross-origin request blocked"}).encode("utf-8")
 _SAFE_HTTP_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# Set when this module refuses a WebSocket handshake with an HTTP response.
+# uvicorn then logs "ASGI callable returned without completing handshake."
+# at error level although the refusal was sent correctly; the filter below
+# drops that one record for refusals made here, and nothing else.
+_ws_refusal_sent: ContextVar[bool] = ContextVar("_ws_refusal_sent", default=False)
+_UVICORN_HANDSHAKE_MESSAGE = "ASGI callable returned without completing handshake."
+
+
+class _RefusedHandshakeLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (_ws_refusal_sent.get() and record.getMessage() == _UVICORN_HANDSHAKE_MESSAGE)
+
+
+_refused_handshake_filter = _RefusedHandshakeLogFilter()
+
+
+def _install_refused_handshake_filter() -> None:
+    uvicorn_logger = logging.getLogger("uvicorn.error")
+    if _refused_handshake_filter not in uvicorn_logger.filters:
+        uvicorn_logger.addFilter(_refused_handshake_filter)
 
 
 class BasicAuthMiddleware:
@@ -89,6 +111,8 @@ class BasicAuthMiddleware:
             await self.app(scope, receive, send)
             return
 
+        if scope_type == "websocket":
+            _ws_refusal_sent.set(True)
         await self._send_unauthorized(send, "http" if scope_type == "http" else "websocket.http")
 
 
@@ -102,6 +126,7 @@ def add_optional_basic_auth_middleware(app, settings) -> None:
         username=settings.basic_auth_username,
         password=settings.basic_auth_password,
     )
+    _install_refused_handshake_filter()
 
 
 @dataclass(frozen=True)
@@ -318,6 +343,8 @@ class SameOriginMiddleware:
             scope.get("path", ""),
             _first_header(scope, b"origin"),
         )
+        if scope_type == "websocket":
+            _ws_refusal_sent.set(True)
         await self._send_forbidden(send, "http" if scope_type == "http" else "websocket.http")
 
 
@@ -378,3 +405,4 @@ def add_same_origin_middleware(app, settings) -> None:
         allowed_origins=allowed_origins,
         trust_forwarded_host=settings.trust_forwarded_host,
     )
+    _install_refused_handshake_filter()
