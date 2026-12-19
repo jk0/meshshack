@@ -185,12 +185,15 @@ def _send_sync(urls_raw: str, body: str, *, preserve_identity: bool, markdown: b
     return bool(notifier.notify(title="", body=body, body_format=body_fmt))
 
 
-def _mentions_radio(text: str) -> bool:
-    """True if text has an @[name] mention of this radio (same match as the Mentions pane)."""
+async def _mentions_radio(text: str) -> bool:
+    """True if text @[mention]s this radio or has a watch word (same match as the Mentions pane)."""
+    from app.repository import AppSettingsRepository
+    from app.repository.messages import mention_terms_for
     from app.routers.messages import current_radio_name
 
-    name = current_radio_name()
-    return bool(name) and f"@[{name}]".lower() in text.lower()
+    terms = mention_terms_for(current_radio_name(), (await AppSettingsRepository.get()).watch_words)
+    lowered = text.lower()
+    return any(term.lower() in lowered for term in terms)
 
 
 class AppriseModule(FanoutModule):
@@ -216,7 +219,7 @@ class AppriseModule(FanoutModule):
             mentions_only
             and data.get("type") == "CHAN"
             and not data.get("outgoing")
-            and not _mentions_radio(data.get("text") or "")
+            and not await _mentions_radio(data.get("text") or "")
         ):
             return
 

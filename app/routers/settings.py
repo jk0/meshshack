@@ -35,6 +35,36 @@ MAX_TRACKED_TELEMETRY_REPEATERS = 8
 MAX_TRACKED_TELEMETRY_CONTACTS = 8
 
 
+MAX_WATCH_WORDS = 20
+MIN_WATCH_WORD_LENGTH = 2
+MAX_WATCH_WORD_LENGTH = 40
+
+
+def clean_watch_words(words: list[str]) -> list[str]:
+    """Trim, drop blanks and case-insensitive duplicates, and check the limits."""
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for word in words:
+        word = " ".join(word.split())
+        if not word or word.casefold() in seen:
+            continue
+        if not MIN_WATCH_WORD_LENGTH <= len(word) <= MAX_WATCH_WORD_LENGTH:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Watch words must be {MIN_WATCH_WORD_LENGTH}-"
+                    f"{MAX_WATCH_WORD_LENGTH} characters: {word[:50]!r}"
+                ),
+            )
+        seen.add(word.casefold())
+        cleaned.append(word)
+    if len(cleaned) > MAX_WATCH_WORDS:
+        raise HTTPException(
+            status_code=422, detail=f"At most {MAX_WATCH_WORDS} watch words are allowed"
+        )
+    return cleaned
+
+
 class AppSettingsUpdate(BaseModel):
     max_radio_contacts: int | None = Field(
         default=None,
@@ -72,6 +102,13 @@ class AppSettingsUpdate(BaseModel):
     blocked_names: list[str] | None = Field(
         default=None,
         description="Display names whose messages are hidden from the UI",
+    )
+    watch_words: list[str] | None = Field(
+        default=None,
+        description=(
+            f"Words or phrases treated as a mention (up to {MAX_WATCH_WORDS}, "
+            f"{MIN_WATCH_WORD_LENGTH}-{MAX_WATCH_WORD_LENGTH} characters each)"
+        ),
     )
     discovery_blocked_types: list[int] | None = Field(
         default=None,
@@ -283,6 +320,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["blocked_keys"] = [k.lower() for k in update.blocked_keys]
     if update.blocked_names is not None:
         kwargs["blocked_names"] = update.blocked_names
+    if update.watch_words is not None:
+        kwargs["watch_words"] = clean_watch_words(update.watch_words)
 
     # Discovery blocked types
     if update.discovery_blocked_types is not None:

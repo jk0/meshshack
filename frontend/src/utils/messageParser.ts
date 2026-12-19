@@ -77,10 +77,16 @@ export function formatShortAgo(timestamp: number, nowMs: number = Date.now()): s
   return SHORT_DATE_FORMAT.format(new Date(timestamp * 1000));
 }
 
-/** Check if a message text contains a mention of the given name in @[name] format. */
-export function messageContainsMention(text: string, name: string | null): boolean {
-  if (!name) return false;
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const mentionPattern = new RegExp(`@\\[${escaped}\\]`, 'i');
-  return mentionPattern.test(text);
+/**
+ * Check if a message mentions the user: @[name], or any watch word (case-insensitive
+ * substring, the same match the backend uses for unread mention flags).
+ */
+export function messageContainsMention(
+  text: string,
+  name: string | null,
+  watchWords: readonly string[] = []
+): boolean {
+  const lowered = text.toLowerCase();
+  if (name && lowered.includes(`@[${name.toLowerCase()}]`)) return true;
+  return watchWords.some((word) => word && lowered.includes(word.toLowerCase()));
 }

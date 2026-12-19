@@ -15,6 +15,20 @@ from app.models import (
 from app.repository.raw_packets import adjust_undecrypted_count
 
 
+def mention_terms_for(name: str | None, watch_words: list[str] | None) -> list[str]:
+    """What makes a message a mention: @[name], plus any watch words."""
+    terms = [f"@[{name}]"] if name else []
+    return terms + [word for word in watch_words or [] if word]
+
+
+def mention_match_sql(column: str, terms: list[str]) -> tuple[str, list[str]]:
+    """A case-insensitive "contains any of these" test for `column`."""
+    if not terms:
+        return "0", []
+    clause = " OR ".join(f"INSTR(LOWER({column}), LOWER(?)) > 0" for _ in terms)
+    return f"({clause})", list(terms)
+
+
 class MessageRepository:
     @dataclass
     class _SearchQuery:
@@ -414,6 +428,7 @@ class MessageRepository:
         blocked_keys: list[str] | None = None,
         blocked_names: list[str] | None = None,
         mention_name: str | None = None,
+        watch_words: list[str] | None = None,
     ) -> list[Message]:
         search_query = MessageRepository._parse_search_query(q) if q else None
         query = (
@@ -457,10 +472,12 @@ class MessageRepository:
                 params.extend(clause_params)
             query += f" AND ({' OR '.join(scope_clauses)})"
 
-        if mention_name:
-            # Same @[name] match as get_unread_counts' mention flag.
-            query += " AND messages.outgoing = 0 AND INSTR(LOWER(messages.text), LOWER(?)) > 0"
-            params.append(f"@[{mention_name}]")
+        mention_terms = mention_terms_for(mention_name, watch_words)
+        if mention_terms:
+            # Same match as get_unread_counts' mention flag.
+            mention_sql, mention_params = mention_match_sql("messages.text", mention_terms)
+            query += f" AND messages.outgoing = 0 AND {mention_sql}"
+            params.extend(mention_params)
 
         if search_query and search_query.free_text:
             escaped_q = MessageRepository._escape_like(search_query.free_text)
@@ -755,11 +772,13 @@ class MessageRepository:
         name: str | None = None,
         blocked_keys: list[str] | None = None,
         blocked_names: list[str] | None = None,
+        watch_words: list[str] | None = None,
     ) -> dict:
         """Get unread message counts, mention flags, and last message times for all conversations.
 
         Args:
             name: User's display name for @[name] mention detection. If None, mentions are skipped.
+            watch_words: Words that also count as a mention when a message contains them.
             blocked_keys: Public keys whose messages should be excluded from counts.
             blocked_names: Display names whose messages should be excluded from counts.
 
@@ -774,7 +793,9 @@ class MessageRepository:
         # id of the oldest unread message per conversation.
         first_unread_ids: dict[str, int | None] = {}
 
-        mention_token = f"@[{name}]" if name else None
+        mention_terms = mention_terms_for(name, watch_words)
+        mention_token = bool(mention_terms)
+        mention_sql, mention_params = mention_match_sql("m.text", mention_terms)
 
         blocked_clause, blocked_params = MessageRepository._build_blocked_incoming_clause(
             "m", blocked_keys, blocked_names
@@ -802,8 +823,6 @@ class MessageRepository:
                 ORDER BY f.received_at ASC, f.id ASC LIMIT 1
             )"""
 
-        mention_params = (mention_token or "", mention_token or "")
-
         # Single readonly acquisition for all queries — they form one logical
         # snapshot, and holding the lock for the batch is cheaper than acquiring
         # it once per query.
@@ -817,10 +836,7 @@ class MessageRepository:
                 f"""
                 SELECT c.key AS conversation_key,
                        COUNT(*) as unread_count,
-                       SUM(CASE
-                               WHEN ? <> '' AND INSTR(LOWER(m.text), LOWER(?)) > 0 THEN 1
-                               ELSE 0
-                           END) > 0 as has_mention,
+                       SUM(CASE WHEN {mention_sql} THEN 1 ELSE 0 END) > 0 as has_mention,
                        {first_unread_sql("CHAN", "c.key", "c.last_read_at")} AS first_unread_id
                 FROM channels c
                 CROSS JOIN messages m
@@ -847,10 +863,7 @@ class MessageRepository:
                 f"""
                 SELECT m.conversation_key,
                        COUNT(*) as unread_count,
-                       SUM(CASE
-                               WHEN ? <> '' AND INSTR(LOWER(m.text), LOWER(?)) > 0 THEN 1
-                               ELSE 0
-                           END) > 0 as has_mention,
+                       SUM(CASE WHEN {mention_sql} THEN 1 ELSE 0 END) > 0 as has_mention,
                        {first_unread_sql("PRIV", "m.conversation_key", "ct.last_read_at")}
                            AS first_unread_id
                 FROM messages m

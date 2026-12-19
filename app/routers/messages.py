@@ -70,16 +70,19 @@ async def list_messages(
     ),
     q: str | None = Query(default=None, description="Full-text search query"),
     mentions: bool = Query(
-        default=False, description="Only incoming messages that @[mention] this radio's name"
+        default=False,
+        description="Only incoming messages that @[mention] this radio's name or contain a watch word",
     ),
 ) -> list[Message]:
     """List messages from the database."""
+    settings = await AppSettingsRepository.get()
     mention_name: str | None = None
+    watch_words: list[str] | None = None
     if mentions:
         mention_name = current_radio_name()
-        if not mention_name:
+        watch_words = settings.watch_words
+        if not mention_name and not watch_words:
             return []
-    settings = await AppSettingsRepository.get()
     blocked_keys = settings.blocked_keys or None
     blocked_names = settings.blocked_names or None
     return await MessageRepository.get_all(
@@ -95,6 +98,7 @@ async def list_messages(
         blocked_keys=blocked_keys,
         blocked_names=blocked_names,
         mention_name=mention_name,
+        watch_words=watch_words,
     )
 
 

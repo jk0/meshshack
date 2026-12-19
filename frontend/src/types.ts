@@ -396,6 +396,7 @@ export interface AppSettings {
   known_regions: string[];
   blocked_keys: string[];
   blocked_names: string[];
+  watch_words?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
   tracked_telemetry_contacts: string[];
@@ -421,6 +422,7 @@ export interface AppSettingsUpdate {
   known_regions?: string[];
   blocked_keys?: string[];
   blocked_names?: string[];
+  watch_words?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;
   telemetry_routed_hourly?: boolean;

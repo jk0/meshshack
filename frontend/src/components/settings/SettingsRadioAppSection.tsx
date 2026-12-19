@@ -10,6 +10,7 @@ import { formatTime } from '../../utils/messageParser';
 import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
+import { WatchWordsEditor } from './WatchWordsEditor';
 import type {
   AppSettings,
   AppSettingsUpdate,
@@ -162,6 +163,13 @@ export function SettingsRadioAppSection({
 
   return (
     <div className={className}>
+      <WatchWordsEditor
+        words={appSettings.watch_words ?? []}
+        onSave={(watch_words) => onSaveAppSettings({ watch_words })}
+      />
+
+      <Separator />
+
       {/* ── Tracked Repeater Telemetry ── */}
       <div className="space-y-3">
         <h3 className="text-base font-semibold tracking-tight">Tracked Repeater Telemetry</h3>

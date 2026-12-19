@@ -492,3 +492,51 @@ class TestUnreadCountsBlockFiltering:
         assert result["first_unread_ids"][f"channel-{chan_key}"] == chan_ids[2]
         assert result["counts"][f"contact-{prefix_key}"] == 1
         assert result["first_unread_ids"][f"contact-{prefix_key}"] == dm_ids[1]
+
+
+class TestWatchWords:
+    """Watch words count as mentions, like @[radio name]."""
+
+    @pytest.mark.asyncio
+    async def test_unread_mention_flag_and_mentions_query(self, test_db):
+        from app.repository import ChannelRepository, MessageRepository
+
+        key = "AB" * 16
+        await ChannelRepository.upsert(key=key, name="#local")
+        for i, text in enumerate(["Al: net check tonight", "Bo: nothing here"]):
+            await MessageRepository.create(
+                msg_type="CHAN",
+                text=text,
+                conversation_key=key,
+                sender_timestamp=1000 + i,
+                received_at=1000 + i,
+            )
+
+        plain = await MessageRepository.get_unread_counts("Me")
+        watched = await MessageRepository.get_unread_counts("Me", watch_words=["NET CHECK"])
+        assert f"channel-{key}" not in plain["mentions"]
+        assert watched["mentions"][f"channel-{key}"] is True
+
+        hits = await MessageRepository.get_all(mention_name="Me", watch_words=["net check"])
+        assert [m.text for m in hits] == ["Al: net check tonight"]
+
+
+class TestWatchWordSettings:
+    @pytest.mark.asyncio
+    async def test_cleaned_and_limited(self, test_db):
+        from fastapi import HTTPException
+
+        from app.routers.settings import MAX_WATCH_WORDS, clean_watch_words
+
+        assert clean_watch_words(["  net  check ", "Net Check", "", "wx"]) == ["net check", "wx"]
+        with pytest.raises(HTTPException):
+            clean_watch_words(["x"])
+        with pytest.raises(HTTPException):
+            clean_watch_words([f"word{i}" for i in range(MAX_WATCH_WORDS + 1)])
+
+    @pytest.mark.asyncio
+    async def test_saved_and_read_back(self, test_db):
+        from app.repository import AppSettingsRepository
+
+        await AppSettingsRepository.update(watch_words=["net check"])
+        assert (await AppSettingsRepository.get()).watch_words == ["net check"]

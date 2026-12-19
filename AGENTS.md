@@ -8,6 +8,7 @@ This is jk0's fork (`origin` = jk0/remoteterm-meshcore) of statico/remoteterm-me
 - Tags: `vX.Y.Z-jk0.N`. Docker images go to GitHub Container Registry as `ghcr.io/jk0/remoteterm-meshcore` via `.github/workflows/docker.yml`: `main` publishes `latest`, a fork tag publishes `X.Y.Z-jk0.N`.
 - Pushing a fork tag also runs `.github/workflows/fork-release.yml`, which publishes the GitHub release with the prebuilt-frontend zip that `scripts/setup/fetch_prebuilt_frontend.py` downloads from this fork.
 - `scripts/build/publish.sh`, `push_docker_multiarch.sh`, `release.yml`, `publish-aur.yml` and `pkg/aur/` are upstream's release tooling. They are kept, not deleted, so upstream merges stay conflict-free. Their workflows trigger only on plain `X.Y.Z` tags, which this fork never pushes.
+- Schema changes: never add a numbered `app/migrations/_NNN_*.py`. Upstream owns those numbers, and a database that ran a fork migration under a number would skip upstream's later migration with the same number. Add fork columns to `app/migrations/fork_schema.py` instead: idempotent checks run on every startup, and `user_version` is left alone.
 - Commits, issues and docs are attributed to the fork owner only. Do not add AI attribution or co-author trailers.
 
 ## Important Rules

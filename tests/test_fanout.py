@@ -1069,7 +1069,7 @@ class TestAppriseModule:
             (None, "", {"type": "CHAN", "text": "Al: hi"}, True),
         ],
     )
-    async def test_mentions_only(self, mentions_only, name, msg, sent):
+    async def test_mentions_only(self, test_db, mentions_only, name, msg, sent):
         from unittest.mock import patch as _patch
 
         from app.fanout.apprise_mod import AppriseModule
@@ -1085,6 +1085,24 @@ class TestAppriseModule:
         assert mock_send.called is sent
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(("text", "sent"), [("Al: net check", True), ("Al: hi", False)])
+    async def test_mentions_only_counts_watch_words(self, test_db, text, sent):
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+        from app.repository import AppSettingsRepository
+
+        await AppSettingsRepository.update(watch_words=["Net Check"])
+        with (
+            _patch("app.routers.messages.current_radio_name", return_value="Me"),
+            _patch("app.fanout.apprise_mod._send_sync", return_value=True) as mock_send,
+        ):
+            await AppriseModule(
+                "test", {"urls": "json://localhost", "mentions_only": True}
+            ).on_message({"type": "CHAN", "conversation_key": "AA", "text": text})
+        assert mock_send.called is sent
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("default", "overrides", "text", "sent"),
         [
@@ -1095,7 +1113,9 @@ class TestAppriseModule:
             (True, {"BB": False}, "Al: hi", False),
         ],
     )
-    async def test_channel_mentions_only_overrides_default(self, default, overrides, text, sent):
+    async def test_channel_mentions_only_overrides_default(
+        self, test_db, default, overrides, text, sent
+    ):
         from unittest.mock import patch as _patch
 
         from app.fanout.apprise_mod import AppriseModule

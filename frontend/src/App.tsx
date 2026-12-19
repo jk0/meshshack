@@ -207,10 +207,15 @@ export function App() {
     blockedNamesRef.current = appSettings?.blocked_names ?? [];
   }, [appSettings?.blocked_keys, appSettings?.blocked_names]);
 
+  const watchWordsRef = useRef<string[]>([]);
+  useEffect(() => {
+    watchWordsRef.current = appSettings?.watch_words ?? [];
+  }, [appSettings?.watch_words]);
+
   // Check if a message mentions the user; a hit also refreshes the Mentions view.
   const [mentionNonce, setMentionNonce] = useState(0);
   const checkMention = useCallback((text: string): boolean => {
-    const hit = messageContainsMention(text, myNameRef.current);
+    const hit = messageContainsMention(text, myNameRef.current, watchWordsRef.current);
     if (hit) setMentionNonce((n) => n + 1);
     return hit;
   }, []);

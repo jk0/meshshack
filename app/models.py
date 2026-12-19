@@ -1073,6 +1073,13 @@ class AppSettings(BaseModel):
         default_factory=list,
         description="Display names whose messages are hidden from the UI",
     )
+    watch_words: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Words or phrases that count as a mention when an incoming message "
+            "contains them (case-insensitive), alongside @[radio name]"
+        ),
+    )
     discovery_blocked_types: list[int] = Field(
         default_factory=list,
         description=(

@@ -25,6 +25,7 @@ _JSON_COLUMNS = frozenset(
         "known_regions",
         "blocked_keys",
         "blocked_names",
+        "watch_words",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -43,6 +44,7 @@ class SettingsUpdate(TypedDict, total=False):
     known_regions: list[str] | None
     blocked_keys: list[str] | None
     blocked_names: list[str] | None
+    watch_words: list[str] | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -124,6 +126,7 @@ class AppSettingsRepository:
             known_regions=_json_column(row, "known_regions", []),
             blocked_keys=_json_column(row, "blocked_keys", []),
             blocked_names=_json_column(row, "blocked_names", []),
+            watch_words=_json_column(row, "watch_words", []),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),
             tracked_telemetry_repeaters=_json_column(row, "tracked_telemetry_repeaters", []),
             tracked_telemetry_contacts=_json_column(row, "tracked_telemetry_contacts", []),
