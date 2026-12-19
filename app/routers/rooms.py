@@ -1,4 +1,6 @@
 from fastapi import APIRouter, HTTPException
+from meshcore import EventType
+from meshcore.packets import BinaryReqType
 
 from app.models import (
     CONTACT_TYPE_ROOM,
@@ -8,6 +10,7 @@ from app.models import (
     RepeaterLoginResponse,
     RepeaterLppTelemetryResponse,
     RepeaterStatusResponse,
+    RoomKeepAliveResponse,
 )
 from app.routers.contacts import _ensure_on_radio, _resolve_contact_or_404
 from app.routers.server_control import (
@@ -41,6 +44,32 @@ async def room_login(public_key: str, request: RepeaterLoginRequest) -> Repeater
             request.password,
             label="room server",
         )
+
+
+@router.post("/{public_key}/room/keepalive", response_model=RoomKeepAliveResponse)
+async def room_keepalive(public_key: str) -> RoomKeepAliveResponse:
+    """Ask a room server to resume pushing posts to this radio.
+
+    A room server stops pushing to a member after three pushes in a row go
+    unacknowledged, and resumes only when that member sends it a request. This
+    sends the firmware's KEEP_ALIVE request, the lightest one: the room answers
+    with a bare ACK (when it has a direct path back) and then re-pushes every
+    post we have not yet acknowledged. Delivery is not confirmed here; the
+    posts arriving are the confirmation.
+    """
+    radio_manager.require_connected()
+    contact = await _resolve_contact_or_404(public_key)
+    _require_room(contact)
+
+    async with radio_manager.radio_operation(
+        "room_keepalive", pause_polling=True, suspend_auto_fetch=True
+    ) as mc:
+        await _ensure_on_radio(mc, contact)
+        result = await mc.commands.send_binary_req(contact.public_key, BinaryReqType.KEEP_ALIVE)
+
+    if result.type == EventType.ERROR:
+        raise HTTPException(status_code=422, detail=f"Failed to send keep-alive: {result.payload}")
+    return RoomKeepAliveResponse(status="sent")
 
 
 @router.post("/{public_key}/room/status", response_model=RepeaterStatusResponse)

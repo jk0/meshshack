@@ -10,7 +10,7 @@ from app.models import CommandRequest, RepeaterLoginRequest
 from app.radio import radio_manager
 from app.repository import ContactRepository
 from app.routers.repeaters import send_repeater_command
-from app.routers.rooms import room_acl, room_login, room_status
+from app.routers.rooms import room_acl, room_keepalive, room_login, room_status
 
 ROOM_KEY = "cc" * 32
 AUTHOR_KEY = "12345678" + ("dd" * 28)
@@ -109,6 +109,58 @@ class TestRoomLogin:
                 await room_login(ROOM_KEY, RepeaterLoginRequest(password="hello"))
 
         assert exc.value.status_code == 400
+
+
+class TestRoomKeepAlive:
+    @pytest.mark.asyncio
+    async def test_sends_keep_alive_binary_request(self, test_db):
+        from meshcore.packets import BinaryReqType
+
+        mc = _mock_mc()
+        mc.commands.send_binary_req = AsyncMock(return_value=_radio_result(EventType.MSG_SENT))
+        await _insert_contact(ROOM_KEY, name="Room Server", contact_type=3)
+
+        with (
+            patch("app.routers.rooms.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+        ):
+            response = await room_keepalive(ROOM_KEY)
+
+        assert response.status == "sent"
+        mc.commands.add_contact.assert_awaited()  # room is put on the radio first
+        mc.commands.send_binary_req.assert_awaited_once_with(ROOM_KEY, BinaryReqType.KEEP_ALIVE)
+
+    @pytest.mark.asyncio
+    async def test_radio_error_is_422(self, test_db):
+        mc = _mock_mc()
+        mc.commands.send_binary_req = AsyncMock(
+            return_value=_radio_result(EventType.ERROR, {"reason": "busy"})
+        )
+        await _insert_contact(ROOM_KEY, name="Room Server", contact_type=3)
+
+        with (
+            patch("app.routers.rooms.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            pytest.raises(HTTPException) as exc_info,
+        ):
+            await room_keepalive(ROOM_KEY)
+
+        assert exc_info.value.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_rejects_non_room_contact(self, test_db):
+        mc = _mock_mc()
+        mc.commands.send_binary_req = AsyncMock()
+        await _insert_contact(AUTHOR_KEY, name="Alice", contact_type=1)
+
+        with (
+            patch("app.routers.rooms.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            pytest.raises(HTTPException),
+        ):
+            await room_keepalive(AUTHOR_KEY)
+
+        mc.commands.send_binary_req.assert_not_called()
 
 
 class TestRoomStatus:

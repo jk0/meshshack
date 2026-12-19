@@ -39,6 +39,7 @@ import type {
   RepeaterRadioSettingsResponse,
   RepeaterRegionsResponse,
   RepeaterStatusResponse,
+  RoomKeepAliveResponse,
   TelemetryHistoryEntry,
   TelemetrySchedule,
   TrackedTelemetryContactsResponse,
@@ -509,6 +510,10 @@ export const api = {
     fetchJson<RepeaterLoginResponse>(`/contacts/${publicKey}/room/login`, {
       method: 'POST',
       body: JSON.stringify({ password }),
+    }),
+  roomKeepAlive: (publicKey: string) =>
+    fetchJson<RoomKeepAliveResponse>(`/contacts/${publicKey}/room/keepalive`, {
+      method: 'POST',
     }),
   roomStatus: (publicKey: string) =>
     fetchJson<RepeaterStatusResponse>(`/contacts/${publicKey}/room/status`, {

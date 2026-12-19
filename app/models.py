@@ -610,6 +610,12 @@ class RepeaterLoginResponse(BaseModel):
     )
 
 
+class RoomKeepAliveResponse(BaseModel):
+    """Result of sending a keep-alive request to a room server."""
+
+    status: str = Field(description='"sent" once the radio has queued the request')
+
+
 class RepeaterStatusResponse(BaseModel):
     """Status telemetry from a repeater (single attempt, no retries)."""
 

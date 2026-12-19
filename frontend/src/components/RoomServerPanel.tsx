@@ -284,6 +284,12 @@ export function RoomServerPanel({
         // A lost reply is the usual timeout on a busy mesh; remember the room
         // so a reload opens to chat instead of the login form.
         saveLastSync(contact.public_key, sentAt);
+        // After three unacknowledged pushes a room stops pushing to a member
+        // until that member sends it a request. A blank login by an existing
+        // member doesn't clear that state (only a password login does), so
+        // follow every login with a keep-alive request, which always does.
+        // Best effort: arriving posts are the confirmation.
+        api.roomKeepAlive(contact.public_key).catch(() => {});
       } catch (err) {
         if (attempt !== loginAttemptRef.current) return;
         const message = err instanceof Error ? err.message : 'Unknown error';
@@ -327,6 +333,20 @@ export function RoomServerPanel({
     if (lastSync !== null && Date.now() - lastSync < AUTO_SYNC_INTERVAL_MS) return;
     void performLogin(storedPassword, storedPassword ? 'password' : 'blank');
   }, [cached, contact.public_key, storedPassword, performLogin]);
+
+  // Returning to the tab re-syncs a room left open long enough to have gone
+  // quiet, on the same schedule as opening it. Only user activity triggers it.
+  useEffect(() => {
+    if (!authenticated) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible' || loginLoading) return;
+      const lastSync = loadLastSync(contact.public_key);
+      if (lastSync !== null && Date.now() - lastSync < AUTO_SYNC_INTERVAL_MS) return;
+      void performLogin(storedPassword, storedPassword ? 'password' : 'blank');
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [authenticated, loginLoading, contact.public_key, storedPassword, performLogin]);
 
   // Posts only reach logged-in members, so one arriving after an unconfirmed
   // attempt proves the login landed even though its reply did not.

@@ -499,6 +499,10 @@ export interface RepeaterLoginResponse {
   message: string | null;
 }
 
+export interface RoomKeepAliveResponse {
+  status: string;
+}
+
 export interface RepeaterStatusResponse {
   battery_volts: number;
   tx_queue_len: number;

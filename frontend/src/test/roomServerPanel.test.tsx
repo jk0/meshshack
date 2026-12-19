@@ -8,6 +8,7 @@ import type { Contact } from '../types';
 vi.mock('../api', () => ({
   api: {
     roomLogin: vi.fn(),
+    roomKeepAlive: vi.fn(),
     roomStatus: vi.fn(),
     roomAcl: vi.fn(),
     roomLppTelemetry: vi.fn(),
@@ -44,6 +45,7 @@ describe('RoomServerPanel', () => {
     localStorage.clear();
     resetRoomCacheForTests();
     resetRememberedServerPasswordsForTests();
+    mockApi.roomKeepAlive.mockResolvedValue({ status: 'sent' });
   });
 
   const timeoutResult = { status: 'timeout', authenticated: false, message: 'No reply heard' };
@@ -245,5 +247,71 @@ describe('RoomServerPanel', () => {
 
     expect(slot.querySelector('[aria-label="Sync Now"]')).not.toBeNull();
     slot.remove();
+  });
+
+  it('follows a login with a keep-alive so a room that gave up resumes pushing', async () => {
+    mockApi.roomLogin.mockResolvedValueOnce(okResult);
+
+    render(<RoomServerPanel contact={roomContact} />);
+
+    await waitFor(() => expect(mockApi.roomKeepAlive).toHaveBeenCalledWith(roomContact.public_key));
+    expect(mockApi.roomKeepAlive).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the keep-alive even when the login reply was lost', async () => {
+    mockApi.roomLogin.mockResolvedValueOnce(timeoutResult);
+
+    render(<RoomServerPanel contact={roomContact} />);
+
+    await waitFor(() => expect(mockApi.roomKeepAlive).toHaveBeenCalledTimes(1));
+  });
+
+  it('sends no keep-alive when the room refuses the login', async () => {
+    mockApi.roomLogin.mockResolvedValueOnce({
+      status: 'error',
+      authenticated: false,
+      message: 'Wrong password',
+    });
+
+    render(<RoomServerPanel contact={roomContact} />);
+
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    expect(mockApi.roomKeepAlive).not.toHaveBeenCalled();
+  });
+
+  it('a failed keep-alive does not disturb the synced state', async () => {
+    mockApi.roomLogin.mockResolvedValueOnce(okResult);
+    mockApi.roomKeepAlive.mockRejectedValueOnce(new Error('radio busy'));
+
+    render(<RoomServerPanel contact={roomContact} />);
+
+    expect(await screen.findByText(/^Synced /)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Change Password')).not.toBeInTheDocument();
+  });
+
+  it('re-syncs a stale room when its tab becomes visible again', async () => {
+    localStorage.setItem(lastSyncKey, String(Date.now() - 60_000));
+    mockApi.roomLogin.mockResolvedValue(okResult);
+
+    render(<RoomServerPanel contact={roomContact} />);
+    expect(await screen.findByLabelText('Sync Now')).toBeInTheDocument();
+    expect(mockApi.roomLogin).not.toHaveBeenCalled();
+
+    localStorage.setItem(lastSyncKey, String(Date.now() - 60 * 60_000));
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(mockApi.roomLogin).toHaveBeenCalledWith(roomContact.public_key, ''));
+    await waitFor(() => expect(mockApi.roomKeepAlive).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not re-sync on tab return when the last sync is recent', async () => {
+    localStorage.setItem(lastSyncKey, String(Date.now() - 60_000));
+
+    render(<RoomServerPanel contact={roomContact} />);
+    expect(await screen.findByLabelText('Sync Now')).toBeInTheDocument();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(mockApi.roomLogin).not.toHaveBeenCalled();
   });
 });
