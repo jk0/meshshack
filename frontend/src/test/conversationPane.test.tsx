@@ -62,6 +62,10 @@ vi.mock('../components/VisualizerView', () => ({
   VisualizerView: () => <div data-testid="visualizer-view" />,
 }));
 
+vi.mock('../components/ChannelUnreadSummaryBanner', () => ({
+  ChannelUnreadSummaryBanner: () => <div data-testid="unread-summary-banner" />,
+}));
+
 vi.mock('../components/TracePane', () => ({
   TracePane: () => <div data-testid="trace-pane" />,
 }));
@@ -246,6 +250,21 @@ describe('ConversationPane', () => {
       expect(screen.getByTestId('chat-header')).toBeInTheDocument();
       expect(screen.getByTestId('message-list')).toBeInTheDocument();
       expect(screen.getByTestId('message-input')).toBeInTheDocument();
+    });
+  });
+
+  it('renders one unread summary banner and one message list across re-renders (#31)', async () => {
+    const props = createProps({
+      activeConversation: { type: 'channel', id: channel.key, name: channel.name },
+      unreadSummaryAfter: 1700000000,
+    });
+    const { rerender } = render(<ConversationPane {...props} />);
+    rerender(<ConversationPane {...props} />);
+    rerender(<ConversationPane {...props} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('unread-summary-banner')).toHaveLength(1);
+      expect(screen.getAllByTestId('message-list')).toHaveLength(1);
     });
   });
 
