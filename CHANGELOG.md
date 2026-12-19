@@ -1,3 +1,11 @@
+## [3.30.0+jk0.4] - 2026-12-19
+
+Fork release, based on upstream 3.30.0 plus upstream's unreleased fixes for issues #18, #20-#24 and #27-#30.
+
+* Feature: optional room keep-alive interval (Settings > Radio), from upstream: a request every N minutes keeps an open room pushing posts. The fork's keep-alive after every login stays on regardless
+* Bugfix: repeater relay health no longer splits a repeater's traffic into an unnamed row (such as "10") for senders on 1-byte path hashes. When several repeaters share the hash, traffic goes to the one this radio hears directly
+* Change: where upstream and the fork fixed the same issue, the fork now uses upstream's code
+
 ## [3.30.0+jk0.3] - 2026-12-19
 
 Fork release, based on upstream 3.30.0. Issue numbers refer to statico/remoteterm-meshcore.
