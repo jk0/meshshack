@@ -1,3 +1,9 @@
+## [3.30.0+jk0.6] - 2026-12-19
+
+* Bugfix: mark unread from here leaves earlier messages in that same second read, and other open tabs stay unread too
+* Bugfix: a direct message still being retried stays in progress after a reload, instead of looking failed and offering another send
+* Bugfix: the room clock warning drops once a couple of new posts from the room arrive on the corrected clock. Hide dismisses the current reading for this browser session, and it comes back if the offset moves by half a minute or more
+
 ## [3.30.0+jk0.5] - 2026-12-19
 
 * Bugfix: the mesh visualizer, a message's route popup and path discovery now name a repeater that shares a short path hash (such as "10") with others, when it is the hop next to your radio and the only one of them you hear directly. Repeater relay health got this in jk0.4
