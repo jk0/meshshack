@@ -530,16 +530,21 @@ class ContactRepository:
                 pass
 
     @staticmethod
-    async def update_last_read_at(public_key: str, timestamp: int | None = None) -> bool:
+    async def update_last_read_at(
+        public_key: str, timestamp: int | None = None, *, unread_from_id: int | None = None
+    ) -> bool:
         """Update the last_read_at timestamp for a contact.
+
+        unread_from_id keeps earlier messages in that same second read. A normal
+        mark-read leaves it unset, which clears any previous boundary.
 
         Returns True if a row was updated, False if contact not found.
         """
         ts = timestamp if timestamp is not None else int(time.time())
         async with db.tx() as conn:
             async with conn.execute(
-                "UPDATE contacts SET last_read_at = ? WHERE public_key = ?",
-                (ts, public_key.lower()),
+                "UPDATE contacts SET last_read_at = ?, unread_from_id = ? WHERE public_key = ?",
+                (ts, unread_from_id, public_key.lower()),
             ) as cursor:
                 rowcount = cursor.rowcount
         return rowcount > 0
@@ -665,6 +670,12 @@ class ContactRepository:
                             WHEN ? IS NULL THEN contacts.last_read_at
                             WHEN ? > contacts.last_read_at THEN ?
                             ELSE contacts.last_read_at
+                        END,
+                        unread_from_id = CASE
+                            WHEN ? IS NOT NULL
+                                 AND (contacts.last_read_at IS NULL OR ? > contacts.last_read_at)
+                            THEN NULL
+                            ELSE contacts.unread_from_id
                         END
                     WHERE public_key = ?
                     """,
@@ -685,6 +696,8 @@ class ContactRepository:
                         row["last_read_at"],
                         row["last_read_at"],
                         row["last_read_at"],
+                        row["last_read_at"],
+                        row["last_read_at"],
                         normalized_full_key,
                     ),
                 ):
@@ -700,7 +713,9 @@ class ContactRepository:
     async def mark_all_read(timestamp: int) -> None:
         """Mark all contacts as read at the given timestamp."""
         async with db.tx() as conn:
-            async with conn.execute("UPDATE contacts SET last_read_at = ?", (timestamp,)):
+            async with conn.execute(
+                "UPDATE contacts SET last_read_at = ?, unread_from_id = NULL", (timestamp,)
+            ):
                 pass
 
     @staticmethod

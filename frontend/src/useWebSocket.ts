@@ -1,8 +1,9 @@
 import { useEffect, useRef, useCallback } from 'react';
+import { api } from './api';
 
-import { setDmDelivery } from './stores/dmDeliveryStore';
+import { setDmDelivery, syncDmRetries } from './stores/dmDeliveryStore';
 import type { Channel, HealthStatus, Contact, Message, MessagePath, RawPacket } from './types';
-import { parseWsEvent } from './wsEvents';
+import { parseWsEvent, type ReadStatePayload } from './wsEvents';
 
 interface ErrorEvent {
   message: string;
@@ -31,7 +32,7 @@ export interface UseWebSocketOptions {
   ) => void;
   onMessageDeleted?: (messageId: number) => void;
   /** Another tab or device marked a conversation (null: everything) read. */
-  onReadState?: (stateKey: string | null, lastReadAt: number) => void;
+  onReadState?: (read: ReadStatePayload) => void;
   onError?: (error: ErrorEvent) => void;
   onSuccess?: (success: SuccessEvent) => void;
   onReconnect?: () => void;
@@ -82,6 +83,8 @@ export function useWebSocket(options: UseWebSocketOptions) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
       }
+      // Retry notices sent while disconnected (or before a reload) were missed.
+      void syncDmRetries(api.getDmRetries);
       if (hasConnectedRef.current) {
         optionsRef.current.onReconnect?.();
       }
@@ -167,7 +170,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
             break;
           }
           case 'read_state':
-            handlers.onReadState?.(msg.data.state_key, msg.data.last_read_at);
+            handlers.onReadState?.(msg.data);
             break;
           case 'dm_delivery':
             setDmDelivery(msg.data.message_id, {

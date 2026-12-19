@@ -654,14 +654,28 @@ class MessageRepository:
         return [(row[0], row[1]) for row in rows if row[0]]
 
     @staticmethod
-    async def count_incoming_after(msg_type: str, conversation_key: str, after: int) -> int:
-        """Incoming messages in one conversation received after `after`."""
+    async def count_incoming_after(
+        msg_type: str,
+        conversation_key: str,
+        after: int,
+        *,
+        from_id: int | None = None,
+    ) -> int:
+        """Incoming messages received after `after`.
+
+        When from_id is set, `after` is that message's second minus one, and
+        earlier rows in that same second stay read.
+        """
+        sql = (
+            "SELECT COUNT(*) FROM messages WHERE type = ? AND conversation_key = ? "
+            "AND outgoing = 0 AND received_at > ?"
+        )
+        params: list = [msg_type, conversation_key, after]
+        if from_id is not None:
+            sql += " AND (received_at > ? OR id >= ?)"
+            params.extend([after + 1, from_id])
         async with db.readonly() as conn:
-            async with conn.execute(
-                "SELECT COUNT(*) FROM messages WHERE type = ? AND conversation_key = ? "
-                "AND outgoing = 0 AND received_at > ?",
-                (msg_type, conversation_key, after),
-            ) as cursor:
+            async with conn.execute(sql, params) as cursor:
                 row = await cursor.fetchone()
         return int(row[0]) if row else 0
 
@@ -843,11 +857,26 @@ class MessageRepository:
         # AGENTS.md), so several unread messages routinely share the oldest
         # second and SQLite's bare-column rule only promises *a* row holding the
         # minimum. Ordering by id breaks the tie the way the client does.
-        def first_unread_sql(msg_type: str, key_sql: str, last_read_sql: str) -> str:
+        #
+        # unread_from_id, when set, is a message in the second just after
+        # last_read_at. Rows before it in that second stay read; later seconds
+        # stay unread whatever their id. The range predicate is unchanged so
+        # the covering index still seeks.
+        def same_second_bound(alias: str, last_read_sql: str, from_id_sql: str) -> str:
+            return (
+                f" AND ({from_id_sql} IS NULL"
+                f" OR {alias}.received_at > {last_read_sql} + 1"
+                f" OR {alias}.id >= {from_id_sql})"
+            )
+
+        def first_unread_sql(
+            msg_type: str, key_sql: str, last_read_sql: str, from_id_sql: str
+        ) -> str:
             return f"""(
                 SELECT f.id FROM messages f
                 WHERE f.type = '{msg_type}' AND f.conversation_key = {key_sql}
                   AND f.outgoing = 0 AND f.received_at > COALESCE({last_read_sql}, 0)
+                  {same_second_bound("f", last_read_sql, from_id_sql)}
                   {first_blocked_sql}
                 ORDER BY f.received_at ASC, f.id ASC LIMIT 1
             )"""
@@ -866,12 +895,14 @@ class MessageRepository:
                 SELECT c.key AS conversation_key,
                        COUNT(*) as unread_count,
                        SUM(CASE WHEN {mention_sql} THEN 1 ELSE 0 END) > 0 as has_mention,
-                       {first_unread_sql("CHAN", "c.key", "c.last_read_at")} AS first_unread_id
+                       {first_unread_sql("CHAN", "c.key", "c.last_read_at", "c.unread_from_id")}
+                           AS first_unread_id
                 FROM channels c
                 CROSS JOIN messages m
                 WHERE m.type = 'CHAN' AND m.conversation_key = c.key
                   AND m.outgoing = 0
                   AND m.received_at > COALESCE(c.last_read_at, 0)
+                  {same_second_bound("m", "c.last_read_at", "c.unread_from_id")}
                   AND COALESCE(c.muted, 0) = 0
                   {blocked_sql}
                 GROUP BY c.key
@@ -893,12 +924,13 @@ class MessageRepository:
                 SELECT m.conversation_key,
                        COUNT(*) as unread_count,
                        SUM(CASE WHEN {mention_sql} THEN 1 ELSE 0 END) > 0 as has_mention,
-                       {first_unread_sql("PRIV", "m.conversation_key", "ct.last_read_at")}
+                       {first_unread_sql("PRIV", "m.conversation_key", "ct.last_read_at", "ct.unread_from_id")}
                            AS first_unread_id
                 FROM messages m
                 LEFT JOIN contacts ct ON m.conversation_key = ct.public_key
                 WHERE m.type = 'PRIV' AND m.outgoing = 0
                   AND m.received_at > COALESCE(ct.last_read_at, 0)
+                  {same_second_bound("m", "ct.last_read_at", "ct.unread_from_id")}
                   {blocked_sql}
                 GROUP BY m.conversation_key
                 """,

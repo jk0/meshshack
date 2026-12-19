@@ -108,16 +108,21 @@ class ChannelRepository:
                 pass
 
     @staticmethod
-    async def update_last_read_at(key: str, timestamp: int | None = None) -> bool:
+    async def update_last_read_at(
+        key: str, timestamp: int | None = None, *, unread_from_id: int | None = None
+    ) -> bool:
         """Update the last_read_at timestamp for a channel.
+
+        unread_from_id keeps earlier messages in that same second read. A normal
+        mark-read leaves it unset, which clears any previous boundary.
 
         Returns True if a row was updated, False if channel not found.
         """
         ts = timestamp if timestamp is not None else int(time.time())
         async with db.tx() as conn:
             async with conn.execute(
-                "UPDATE channels SET last_read_at = ? WHERE key = ?",
-                (ts, key.upper()),
+                "UPDATE channels SET last_read_at = ?, unread_from_id = ? WHERE key = ?",
+                (ts, unread_from_id, key.upper()),
             ) as cursor:
                 rowcount = cursor.rowcount
         return rowcount > 0
@@ -148,5 +153,7 @@ class ChannelRepository:
     async def mark_all_read(timestamp: int) -> None:
         """Mark all channels as read at the given timestamp."""
         async with db.tx() as conn:
-            async with conn.execute("UPDATE channels SET last_read_at = ?", (timestamp,)):
+            async with conn.execute(
+                "UPDATE channels SET last_read_at = ?, unread_from_id = NULL", (timestamp,)
+            ):
                 pass

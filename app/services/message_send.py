@@ -166,6 +166,15 @@ DM_SEND_MAX_ATTEMPTS = 3
 DEFAULT_DM_ACK_TIMEOUT_MS = 10000
 DM_RETRY_WAIT_MARGIN = 1.2
 
+# DMs whose background retries are still running: message id -> attempt number.
+# Lets a reloaded page tell a DM still being retried from one that failed.
+_dm_retries_in_flight: dict[int, int] = {}
+
+
+def dm_retries_in_flight() -> dict[int, int]:
+    """DMs still being retried, as message id -> current attempt number."""
+    return dict(_dm_retries_in_flight)
+
 
 async def allocate_outgoing_sender_timestamp(
     *,
@@ -576,12 +585,42 @@ async def _retry_direct_message_until_acked(
     wait_timeout_ms: int,
     sleep_fn,
 ) -> None:
+    _dm_retries_in_flight[message_id] = 1
+    try:
+        await _run_direct_message_retries(
+            contact=contact,
+            text=text,
+            message_id=message_id,
+            sender_timestamp=sender_timestamp,
+            radio_manager=radio_manager,
+            track_pending_ack_fn=track_pending_ack_fn,
+            broadcast_fn=broadcast_fn,
+            wait_timeout_ms=wait_timeout_ms,
+            sleep_fn=sleep_fn,
+        )
+    finally:
+        _dm_retries_in_flight.pop(message_id, None)
+
+
+async def _run_direct_message_retries(
+    *,
+    contact,
+    text: str,
+    message_id: int,
+    sender_timestamp: int,
+    radio_manager,
+    track_pending_ack_fn: TrackAckFn,
+    broadcast_fn: BroadcastFn,
+    wait_timeout_ms: int,
+    sleep_fn,
+) -> None:
     next_wait_timeout_ms = wait_timeout_ms
     attempt = 1
     while attempt < DM_SEND_MAX_ATTEMPTS:
         await sleep_fn((next_wait_timeout_ms / 1000) * DM_RETRY_WAIT_MARGIN)
         if await _is_message_acked(message_id=message_id):
             return
+        _dm_retries_in_flight[message_id] = attempt + 1
         _broadcast_dm_delivery(message_id, "retrying", attempt + 1)
 
         try:

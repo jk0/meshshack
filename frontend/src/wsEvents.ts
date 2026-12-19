@@ -24,6 +24,9 @@ export interface ReadStatePayload {
   /** "channel-<key>" or "contact-<key>"; null means everything was marked read. */
   state_key: string | null;
   last_read_at: number;
+  /** Set when the conversation was instead marked unread from this message on. */
+  unread_from_id?: number;
+  unread_count?: number;
 }
 
 export interface ContactDeletedPayload {

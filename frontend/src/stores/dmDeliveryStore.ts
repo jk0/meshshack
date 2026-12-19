@@ -14,13 +14,48 @@ export interface DmDelivery {
 }
 
 /**
- * After a reload the retry notices are gone. Retries finish well within this,
- * so an older unacknowledged DM was not delivered.
+ * After a reload the retry notices are gone. An older unacknowledged DM that
+ * the backend is not still retrying (see `syncDmRetries`) was not delivered.
  */
 export const DM_UNDELIVERED_AFTER_SECONDS = 120;
 
+/** `GET /api/messages/dm-retries`: DMs still being retried, id -> attempt. */
+export interface DmRetries {
+  max_attempts: number;
+  retries: Record<string, number>;
+}
+
 const deliveries = new Map<number, DmDelivery>();
 const listeners = new Set<() => void>();
+// DMs the backend reported as still being retried, and whether it has answered
+// yet since the page loaded. Until it has, an old DM can't be called failed.
+let retriesInFlight = new Set<number>();
+let retriesKnown = false;
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+/**
+ * Asks the backend which DMs it is still retrying. Run on every WebSocket
+ * connect: retry notices sent while the page was away were missed.
+ */
+export async function syncDmRetries(fetchRetries: () => Promise<DmRetries>): Promise<void> {
+  try {
+    const { retries, max_attempts: maxAttempts } = await fetchRetries();
+    retriesInFlight = new Set(Object.keys(retries).map(Number));
+    for (const [id, attempt] of Object.entries(retries)) {
+      const messageId = Number(id);
+      if (attempt > 1 && !deliveries.has(messageId)) {
+        deliveries.set(messageId, { state: 'retrying', attempt, maxAttempts });
+      }
+    }
+  } catch {
+    retriesInFlight = new Set();
+  }
+  retriesKnown = true;
+  notify();
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -29,14 +64,32 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Drop delivery state. The module lives for the page, so tests reset it. */
+export function resetDmDeliveryState(): void {
+  deliveries.clear();
+  retriesInFlight = new Set();
+  retriesKnown = false;
+  notify();
+}
+
 export function setDmDelivery(messageId: number, delivery: DmDelivery | null): void {
   if (delivery) deliveries.set(messageId, delivery);
   else deliveries.delete(messageId);
-  for (const listener of listeners) listener();
+  if (delivery?.state === 'failed' || delivery === null) retriesInFlight.delete(messageId);
+  notify();
 }
 
 export function useDmDelivery(messageId: number): DmDelivery | null {
-  return useSyncExternalStore(subscribe, () => deliveries.get(messageId) ?? null);
+  // undefined until the retry list has been fetched, then null. Those are
+  // different snapshots, so a row re-renders when the fetch answers even if
+  // this message was not in it. Otherwise an old DM never becomes "Not delivered".
+  return (
+    useSyncExternalStore(subscribe, () => {
+      const live = deliveries.get(messageId);
+      if (live) return live;
+      return retriesKnown ? null : undefined;
+    }) ?? null
+  );
 }
 
 /** Delivery state for an outgoing DM, or null when there is nothing to say. */
@@ -47,6 +100,7 @@ export function dmDeliveryFor(
 ): DmDelivery | null {
   if (!msg.outgoing || msg.type !== 'PRIV' || msg.pending || msg.acked > 0) return null;
   if (live) return live;
+  if (!retriesKnown || retriesInFlight.has(msg.id)) return null;
   if (nowSeconds - msg.received_at >= DM_UNDELIVERED_AFTER_SECONDS) {
     return { state: 'failed', attempt: 0, maxAttempts: 0 };
   }

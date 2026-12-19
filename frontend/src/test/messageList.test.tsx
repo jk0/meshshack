@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { isPrependOf, MessageList } from '../components/MessageList';
 import { PathHopWidthProvider, SHOW_PATH_HOP_WIDTH_KEY } from '../contexts/PathHopWidthContext';
-import { setDmDelivery } from '../stores/dmDeliveryStore';
+import { resetDmDeliveryState, setDmDelivery, syncDmRetries } from '../stores/dmDeliveryStore';
 import { CONTACT_TYPE_ROOM, type Contact, type Message } from '../types';
 
 // Passthrough spy: each call is one MessageRow render, which the render-count test counts.
@@ -390,7 +390,7 @@ describe('MessageList channel sender rendering', () => {
         ...overrides,
       });
 
-    afterEach(() => act(() => setDmDelivery(77, null)));
+    afterEach(() => act(() => resetDmDeliveryState()));
 
     it('shows retries, then not delivered with a retry button', async () => {
       const onRetryDirectMessage = vi.fn().mockResolvedValue(undefined);
@@ -412,12 +412,20 @@ describe('MessageList channel sender rendering', () => {
       expect(onRetryDirectMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 77 }));
     });
 
-    it('treats an old unacknowledged DM as not delivered, and an acked one as fine', async () => {
+    it('treats an old unacknowledged DM as not delivered once retries are known', async () => {
       const old = Math.floor(Date.now() / 1000) - 600;
       const { rerender } = await renderList(
         <MessageList messages={[dm({ received_at: old })]} contacts={[]} loading={false} />
       );
+      // Until the server answers, an old DM might still be on its way.
+      expect(screen.queryByText('Not delivered')).not.toBeInTheDocument();
+
+      await act(() => syncDmRetries(async () => ({ max_attempts: 3, retries: {} })));
       expect(screen.getByText('Not delivered')).toBeInTheDocument();
+
+      await act(() => syncDmRetries(async () => ({ max_attempts: 3, retries: { '77': 2 } })));
+      expect(screen.getByText(/trying 2 of 3/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 
       rerender(
         <MessageList
@@ -427,6 +435,7 @@ describe('MessageList channel sender rendering', () => {
         />
       );
       expect(screen.queryByText('Not delivered')).not.toBeInTheDocument();
+      expect(screen.queryByText(/trying/)).not.toBeInTheDocument();
     });
   });
 

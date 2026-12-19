@@ -59,6 +59,9 @@ class MessageDeletedPayload(TypedDict):
 class ReadStatePayload(TypedDict):
     state_key: str | None
     last_read_at: int
+    # Set when the conversation was marked unread from this message onwards.
+    unread_from_id: NotRequired[int]
+    unread_count: NotRequired[int]
 
 
 class DmDeliveryPayload(TypedDict):

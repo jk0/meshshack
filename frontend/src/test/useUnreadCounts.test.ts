@@ -176,6 +176,38 @@ describe('useUnreadCounts', () => {
     expect(result.current.firstUnreadIds[stateKey]).toBe(7);
   });
 
+  it('a refresh does not clear an open conversation marked unread by hand', async () => {
+    const mocks = await getMockedApi();
+    const stateKey = getStateKey('channel', CHANNEL_KEY);
+    mocks.markUnreadFrom.mockResolvedValue({
+      state_key: stateKey,
+      last_read_at: 999,
+      unread_count: 3,
+    });
+    const channel = makeChannel(CHANNEL_KEY, '#local');
+    const open: Conversation = { type: 'channel', id: CHANNEL_KEY, name: '#local' };
+    const { result } = renderWith({ channels: [channel], activeConversation: open });
+    await act(async () => {});
+    await act(() =>
+      result.current.markUnreadFrom(
+        makeMessage({ id: 7, type: 'CHAN', conversation_key: CHANNEL_KEY, received_at: 1000 })
+      )
+    );
+    mocks.markChannelRead.mockClear();
+    mocks.getUnreads.mockResolvedValue({
+      counts: { [stateKey]: 3 },
+      mentions: {},
+      last_message_times: {},
+      first_unread_ids: { [stateKey]: 7 },
+      last_read_ats: {},
+    });
+
+    await act(() => result.current.refreshUnreads());
+
+    expect(result.current.unreadCounts[stateKey]).toBe(3);
+    expect(mocks.markChannelRead).not.toHaveBeenCalled();
+  });
+
   it('fetches unreads and marks the open conversation read once across startup list loads', async () => {
     const mocks = await getMockedApi();
     const activeConversation: Conversation = {
@@ -234,7 +266,7 @@ describe('useUnreadCounts', () => {
       const { mocks, result } = await withUnreads();
       mocks.getUnreads.mockClear();
 
-      act(() => result.current.applyRemoteRead(chanKey, 500));
+      act(() => result.current.applyRemoteRead({ state_key: chanKey, last_read_at: 500 }));
 
       expect(result.current.unreadCounts[chanKey]).toBeUndefined();
       expect(result.current.mentions[chanKey]).toBeUndefined();
@@ -247,7 +279,7 @@ describe('useUnreadCounts', () => {
 
     it('clears everything for mark-all-read', async () => {
       const { result } = await withUnreads();
-      act(() => result.current.applyRemoteRead(null, 500));
+      act(() => result.current.applyRemoteRead({ state_key: null, last_read_at: 500 }));
       expect(result.current.unreadCounts).toEqual({});
       expect(result.current.unreadLastReadAts[contactKey]).toBe(500);
     });
@@ -255,8 +287,8 @@ describe('useUnreadCounts', () => {
     it("leaves the open conversation's unread divider where it was", async () => {
       const { result } = await withUnreads({ type: 'contact', id: CONTACT_KEY, name: 'c' });
 
-      act(() => result.current.applyRemoteRead(contactKey, 500));
-      act(() => result.current.applyRemoteRead(null, 600));
+      act(() => result.current.applyRemoteRead({ state_key: contactKey, last_read_at: 500 }));
+      act(() => result.current.applyRemoteRead({ state_key: null, last_read_at: 600 }));
 
       expect(result.current.firstUnreadIds[contactKey]).toBe(9);
       expect(result.current.unreadLastReadAts[contactKey]).toBe(100);

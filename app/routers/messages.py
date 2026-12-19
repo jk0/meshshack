@@ -24,7 +24,9 @@ from app.repository import (
     MessageRepository,
 )
 from app.services.message_send import (
+    DM_SEND_MAX_ATTEMPTS,
     SCOPE_UNSET,
+    dm_retries_in_flight,
     max_text_bytes,
     paced_send,
     resend_channel_message_record,
@@ -32,7 +34,7 @@ from app.services.message_send import (
     send_direct_message_to_contact,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
-from app.websocket import broadcast_error, broadcast_event
+from app.websocket import broadcast_error, broadcast_event, broadcast_read_state
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/messages", tags=["messages"])
@@ -58,6 +60,19 @@ async def get_messages_around(
         blocked_names=blocked_names,
     )
     return MessagesAroundResponse(messages=messages, has_older=has_older, has_newer=has_newer)
+
+
+@router.get("/dm-retries")
+async def get_dm_retries() -> dict:
+    """DMs whose delivery retries are still running: message id -> attempt.
+
+    A page that reloads mid-retry has missed the retry notices; this lets it
+    show such a DM as still in progress rather than offer to send it again.
+    """
+    return {
+        "max_attempts": DM_SEND_MAX_ATTEMPTS,
+        "retries": {str(mid): attempt for mid, attempt in dm_retries_in_flight().items()},
+    }
 
 
 @router.get("/export")
@@ -305,25 +320,35 @@ async def mark_unread_from(message_id: int) -> dict:
     """Mark a conversation unread from this message onwards.
 
     Moves the conversation's read point to just before the message, so it and
-    every later incoming message count as unread again. Other open tabs pick
-    this up on their next unread refresh.
+    every later incoming message count as unread again, and tells other open
+    tabs so they keep it unread too.
     """
     msg = await MessageRepository.get_by_id(message_id)
     if not msg:
         raise HTTPException(status_code=404, detail="Message not found")
 
+    # Whole-second cursor, plus the chosen id so earlier rows in that second
+    # stay read. received_at is a protocol second; several messages share one.
     last_read_at = max(0, msg.received_at - 1)
     if msg.type == "CHAN":
-        updated = await ChannelRepository.update_last_read_at(msg.conversation_key, last_read_at)
+        updated = await ChannelRepository.update_last_read_at(
+            msg.conversation_key, last_read_at, unread_from_id=message_id
+        )
         state_key = f"channel-{msg.conversation_key}"
     else:
-        updated = await ContactRepository.update_last_read_at(msg.conversation_key, last_read_at)
+        updated = await ContactRepository.update_last_read_at(
+            msg.conversation_key, last_read_at, unread_from_id=message_id
+        )
         state_key = f"contact-{msg.conversation_key}"
     if not updated:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     unread_count = await MessageRepository.count_incoming_after(
-        msg.type, msg.conversation_key, last_read_at
+        msg.type, msg.conversation_key, last_read_at, from_id=message_id
+    )
+    # Other tabs with this conversation open would otherwise mark it read again.
+    broadcast_read_state(
+        state_key, last_read_at, unread_from_id=message_id, unread_count=unread_count
     )
     return {
         "status": "ok",

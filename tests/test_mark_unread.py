@@ -1,10 +1,12 @@
 """POST /api/messages/{id}/mark-unread moves the read point back to a message."""
 
+from unittest.mock import patch
+
 import pytest
 from fastapi import HTTPException
 
 from app.repository import ChannelRepository, ContactRepository, MessageRepository
-from app.routers.messages import mark_unread_from
+from app.routers.messages import get_dm_retries, mark_unread_from
 
 CHAN = "AB" * 16
 
@@ -31,7 +33,8 @@ async def test_channel_unread_from_message(test_db):
     await _chan_message("Bo: four", 1030)
     await ChannelRepository.update_last_read_at(CHAN, 5000)
 
-    result = await mark_unread_from(second)
+    with patch("app.routers.messages.broadcast_read_state") as broadcast:
+        result = await mark_unread_from(second)
 
     assert result["state_key"] == f"channel-{CHAN}"
     assert result["last_read_at"] == 1009
@@ -39,6 +42,9 @@ async def test_channel_unread_from_message(test_db):
     assert (await ChannelRepository.get_by_key(CHAN)).last_read_at == 1009
     unreads = await MessageRepository.get_unread_counts()
     assert unreads["counts"][f"channel-{CHAN}"] == 2
+    broadcast.assert_called_once_with(
+        f"channel-{CHAN}", 1009, unread_from_id=second, unread_count=2
+    )
 
 
 @pytest.mark.asyncio
@@ -52,7 +58,8 @@ async def test_dm_unread_from_message(test_db):
     )
     assert msg_id is not None
 
-    result = await mark_unread_from(msg_id)
+    with patch("app.routers.messages.broadcast_read_state") as broadcast:
+        result = await mark_unread_from(msg_id)
 
     assert result == {
         "status": "ok",
@@ -60,6 +67,66 @@ async def test_dm_unread_from_message(test_db):
         "last_read_at": 1999,
         "unread_count": 1,
     }
+    broadcast.assert_called_once_with(f"contact-{key}", 1999, unread_from_id=msg_id, unread_count=1)
+
+
+@pytest.mark.asyncio
+async def test_same_second_unread_starts_at_the_chosen_message(test_db):
+    await ChannelRepository.upsert(key=CHAN, name="#local")
+    earlier = await _chan_message("Al: earlier", 1500)
+    chosen = await _chan_message("Al: chosen", 1500)
+    await _chan_message("Bo: later", 1500)
+    await _chan_message("me: mine", 1500, outgoing=True)
+    await _chan_message("Cy: after", 1501)
+    await ChannelRepository.update_last_read_at(CHAN, 5000)
+
+    with patch("app.routers.messages.broadcast_read_state"):
+        result = await mark_unread_from(chosen)
+
+    # chosen, later, and the next second. The earlier row and our own stay read.
+    assert result["unread_count"] == 3
+    unreads = await MessageRepository.get_unread_counts()
+    assert unreads["counts"][f"channel-{CHAN}"] == 3
+    assert unreads["first_unread_ids"][f"channel-{CHAN}"] == chosen
+
+    # Clearing the id, with the cursor still on the second before, counts the
+    # earlier row again.
+    await ChannelRepository.update_last_read_at(CHAN, 1499)
+    unreads = await MessageRepository.get_unread_counts()
+    assert unreads["counts"][f"channel-{CHAN}"] == 4
+    assert unreads["first_unread_ids"][f"channel-{CHAN}"] == earlier
+
+
+@pytest.mark.asyncio
+async def test_dm_same_second_unread_starts_at_the_chosen_message(test_db):
+    from app.models import ContactUpsert
+
+    key = "cd" * 32
+    await ContactRepository.upsert(ContactUpsert(public_key=key, name="Al", type=1))
+    earlier = await MessageRepository.create(
+        msg_type="PRIV",
+        text="earlier",
+        conversation_key=key,
+        sender_timestamp=2000,
+        received_at=2000,
+    )
+    chosen = await MessageRepository.create(
+        msg_type="PRIV",
+        text="chosen",
+        conversation_key=key,
+        sender_timestamp=2000,
+        received_at=2000,
+    )
+    assert earlier is not None and chosen is not None
+    await ContactRepository.update_last_read_at(key, 5000)
+
+    with patch("app.routers.messages.broadcast_read_state"):
+        result = await mark_unread_from(chosen)
+
+    assert result["unread_count"] == 1
+    unreads = await MessageRepository.get_unread_counts()
+    assert unreads["counts"][f"contact-{key}"] == 1
+    assert unreads["first_unread_ids"][f"contact-{key}"] == chosen
 
 
 @pytest.mark.asyncio
@@ -67,3 +134,16 @@ async def test_missing_message(test_db):
     with pytest.raises(HTTPException) as exc:
         await mark_unread_from(999)
     assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_dm_retries_lists_messages_still_being_retried(test_db):
+    from app.services.message_send import _dm_retries_in_flight
+
+    _dm_retries_in_flight.clear()
+    assert await get_dm_retries() == {"max_attempts": 3, "retries": {}}
+    _dm_retries_in_flight[42] = 2
+    try:
+        assert await get_dm_retries() == {"max_attempts": 3, "retries": {"42": 2}}
+    finally:
+        _dm_retries_in_flight.clear()

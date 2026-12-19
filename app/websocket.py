@@ -160,16 +160,24 @@ def broadcast_event(event_type: str, data: dict, *, realtime: bool = True) -> No
             spawn_background(fanout_manager.broadcast_contact(data))
 
 
-def broadcast_read_state(state_key: str | None, last_read_at: int) -> None:
+def broadcast_read_state(
+    state_key: str | None,
+    last_read_at: int,
+    unread_from_id: int | None = None,
+    unread_count: int = 0,
+) -> None:
     """Tell every open tab that a conversation (or, with None, everything) was
-    read, so unread badges in other browsers clear without a reload.
+    read, so unread badges in other browsers clear without a reload. With
+    unread_from_id, it was instead marked unread from that message onwards.
 
     Clients apply it locally and do not refetch: a refetch re-marks the
     reader's open conversation, which would broadcast again.
     """
-    spawn_background(
-        ws_manager.broadcast("read_state", {"state_key": state_key, "last_read_at": last_read_at})
-    )
+    payload: dict = {"state_key": state_key, "last_read_at": last_read_at}
+    if unread_from_id is not None:
+        payload["unread_from_id"] = unread_from_id
+        payload["unread_count"] = unread_count
+    spawn_background(ws_manager.broadcast("read_state", payload))
 
 
 def broadcast_error(message: str, details: str | None = None) -> None:

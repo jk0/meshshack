@@ -15,6 +15,10 @@ import aiosqlite
 _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "watch_words", "TEXT NOT NULL DEFAULT '[]'"),
     ("app_settings", "favorite_quiet_hours", "INTEGER NOT NULL DEFAULT 24"),
+    # Set when a conversation was marked unread from one message: earlier rows
+    # in that same second stay read. NULL means the whole-second cursor.
+    ("channels", "unread_from_id", "INTEGER"),
+    ("contacts", "unread_from_id", "INTEGER"),
 )
 
 

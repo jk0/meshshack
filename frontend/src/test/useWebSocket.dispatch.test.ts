@@ -184,9 +184,22 @@ describe('useWebSocket dispatch', () => {
 
     fireMessage({ type: 'read_state', data: { state_key: 'channel-AB', last_read_at: 9 } });
     fireMessage({ type: 'read_state', data: { state_key: null, last_read_at: 10 } });
+    fireMessage({
+      type: 'read_state',
+      data: { state_key: 'channel-AB', last_read_at: 8, unread_from_id: 4, unread_count: 2 },
+    });
 
-    expect(onReadState).toHaveBeenNthCalledWith(1, 'channel-AB', 9);
-    expect(onReadState).toHaveBeenNthCalledWith(2, null, 10);
+    expect(onReadState).toHaveBeenNthCalledWith(1, {
+      state_key: 'channel-AB',
+      last_read_at: 9,
+    });
+    expect(onReadState).toHaveBeenNthCalledWith(2, { state_key: null, last_read_at: 10 });
+    expect(onReadState).toHaveBeenNthCalledWith(3, {
+      state_key: 'channel-AB',
+      last_read_at: 8,
+      unread_from_id: 4,
+      unread_count: 2,
+    });
   });
 
   it('routes error event to onError', () => {

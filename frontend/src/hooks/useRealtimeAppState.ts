@@ -1,3 +1,4 @@
+import type { ReadStatePayload } from '../wsEvents';
 import {
   useCallback,
   useMemo,
@@ -57,7 +58,7 @@ interface UseRealtimeAppStateArgs {
     packetId?: number | null
   ) => void;
   /** Apply a read made in another tab or device. */
-  applyRemoteRead?: (stateKey: string | null, lastReadAt: number) => void;
+  applyRemoteRead?: (read: ReadStatePayload) => void;
   /** Remove a message deleted on the server. Optional so older callers keep working. */
   removeMessage?: (messageId: number) => void;
   notifyIncomingMessage?: (msg: Message) => void;
@@ -284,8 +285,8 @@ export function useRealtimeAppState({
       onMessageDeleted: (messageId: number) => {
         removeMessage?.(messageId);
       },
-      onReadState: (stateKey: string | null, lastReadAt: number) => {
-        applyRemoteRead?.(stateKey, lastReadAt);
+      onReadState: (read: ReadStatePayload) => {
+        applyRemoteRead?.(read);
       },
     }),
     [

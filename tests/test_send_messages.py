@@ -408,6 +408,7 @@ class TestOutgoingDMBroadcast:
         retry_tasks = []
         loop = asyncio.get_running_loop()
         slept_for = []
+        in_flight_during_wait = []
 
         def schedule_retry(coro):
             task = loop.create_task(coro)
@@ -416,6 +417,7 @@ class TestOutgoingDMBroadcast:
 
         async def no_wait(seconds):
             slept_for.append(seconds)
+            in_flight_during_wait.append(dict(message_send_service.dm_retries_in_flight()))
             return None
 
         with (
@@ -444,6 +446,10 @@ class TestOutgoingDMBroadcast:
         mc.commands.reset_path.assert_awaited_once_with(pub_key)
         # The last attempt gets a full wait too, before it is reported as failed.
         assert slept_for == pytest.approx([9.6, 8.4, 7.2])
+        # A page that connects mid-retry can see the message is still in flight,
+        # and the entry is gone once the attempts finish.
+        assert any(in_flight_during_wait)
+        assert message_send_service.dm_retries_in_flight() == {}
 
     @pytest.mark.asyncio
     async def test_send_dm_background_retry_stops_after_late_ack(self, test_db):

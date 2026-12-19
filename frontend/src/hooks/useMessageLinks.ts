@@ -24,6 +24,9 @@ export function useMessageLinks({
   onNavigateToMessage: (target: SearchNavigateTarget) => void;
 }) {
   const latest = useRef({ channels, contacts, onNavigateToMessage });
+  // Read the link the page opened with now, during the first render: the
+  // conversation router rewrites the hash (to Public) before `ready`.
+  const initialMessageId = useRef(parseHashMessageId());
   useEffect(() => {
     latest.current = { channels, contacts, onNavigateToMessage };
   });
@@ -33,12 +36,15 @@ export function useMessageLinks({
     let cancelled = false;
 
     const open = async () => {
-      const messageId = parseHashMessageId();
+      const messageId = initialMessageId.current ?? parseHashMessageId();
       if (messageId === null) return;
       try {
         const { messages } = await api.getMessagesAround(messageId);
         const message = messages.find((m) => m.id === messageId);
         if (cancelled) return;
+        // Handled: forget it only now, as StrictMode runs this effect twice in
+        // development and cancels the first run, which must not use it up.
+        initialMessageId.current = null;
         if (!message) {
           toast.error('Message not found', { description: 'It may have been deleted.' });
           return;
