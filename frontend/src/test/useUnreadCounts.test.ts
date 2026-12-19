@@ -165,6 +165,129 @@ describe('useUnreadCounts', () => {
     expect(mocks.markChannelRead).toHaveBeenCalledWith(CHANNEL_KEY);
   });
 
+  describe('messages that arrive while a conversation is open', () => {
+    const channelConv: Conversation = { type: 'channel', id: CHANNEL_KEY, name: 'Test' };
+    const chanMsg = (id: number) =>
+      makeMessage({ id, type: 'CHAN', conversation_key: CHANNEL_KEY });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function openChannel() {
+      const mocks = await getMockedApi();
+      const hook = renderWith({
+        channels: [makeChannel(CHANNEL_KEY, 'Test')],
+        activeConversation: channelConv,
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      mocks.markChannelRead.mockClear();
+      return { mocks, ...hook };
+    }
+
+    it('marks them read on the server, once per burst', async () => {
+      const { mocks, result } = await openChannel();
+
+      act(() => {
+        for (const id of [10, 11, 12]) {
+          result.current.recordMessageEvent({
+            msg: chanMsg(id),
+            activeConversation: true,
+            isNewMessage: true,
+          });
+        }
+      });
+      expect(mocks.markChannelRead).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(mocks.markChannelRead).toHaveBeenCalledTimes(1);
+      expect(mocks.markChannelRead).toHaveBeenCalledWith(CHANNEL_KEY);
+      expect(result.current.unreadCounts[getStateKey('channel', CHANNEL_KEY)]).toBeUndefined();
+    });
+
+    it('sends a waiting mark-read right away when the user leaves', async () => {
+      const { mocks, result, rerender } = await openChannel();
+
+      act(() => {
+        result.current.recordMessageEvent({
+          msg: chanMsg(20),
+          activeConversation: true,
+          isNewMessage: true,
+        });
+      });
+      rerender({
+        channels: [makeChannel(CHANNEL_KEY, 'Test')],
+        contacts: [],
+        activeConversation: null,
+      });
+
+      expect(mocks.markChannelRead).toHaveBeenCalledTimes(1);
+      expect(mocks.markChannelRead).toHaveBeenCalledWith(CHANNEL_KEY);
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(mocks.markChannelRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts a fresh unread boundary after the user leaves', async () => {
+      const mocks = await getMockedApi();
+      const key = getStateKey('channel', CHANNEL_KEY);
+      mocks.getUnreads.mockResolvedValue({
+        counts: { [key]: 2 },
+        mentions: {},
+        last_message_times: {},
+        first_unread_ids: { [key]: 5 },
+        last_read_ats: { [key]: 100 },
+      });
+      const channels = [makeChannel(CHANNEL_KEY, 'Test')];
+      const { result, rerender } = renderWith({ channels });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(result.current.firstUnreadIds[key]).toBe(5);
+
+      rerender({ channels, contacts: [], activeConversation: channelConv });
+      rerender({ channels, contacts: [], activeConversation: null });
+      expect(result.current.firstUnreadIds[key]).toBeUndefined();
+      expect(result.current.unreadLastReadAts[key]).toBeGreaterThan(100);
+
+      act(() => {
+        result.current.recordMessageEvent({
+          msg: chanMsg(40),
+          activeConversation: false,
+          isNewMessage: true,
+        });
+      });
+      expect(result.current.firstUnreadIds[key]).toBe(40);
+    });
+
+    it('does not mark read for outgoing or already-seen messages', async () => {
+      const { mocks, result } = await openChannel();
+
+      act(() => {
+        result.current.recordMessageEvent({
+          msg: makeMessage({ id: 30, type: 'CHAN', conversation_key: CHANNEL_KEY, outgoing: true }),
+          activeConversation: true,
+          isNewMessage: true,
+        });
+        result.current.recordMessageEvent({
+          msg: chanMsg(31),
+          activeConversation: true,
+          isNewMessage: false,
+        });
+        vi.advanceTimersByTime(5000);
+      });
+      expect(mocks.markChannelRead).not.toHaveBeenCalled();
+    });
+  });
+
   it('still re-fetches on a count change after the startup lists have loaded', async () => {
     const mocks = await getMockedApi();
     const channels = [makeChannel(CHANNEL_KEY, 'Test')];

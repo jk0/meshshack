@@ -10,6 +10,9 @@ import {
 import type { Channel, Contact, Conversation, Message, UnreadCounts } from '../types';
 import { takePrefetchOrFetch } from '../prefetch';
 
+/** How long to gather messages arriving in the open conversation before one mark-read. */
+const ACTIVE_READ_DELAY_MS = 1000;
+
 type UnreadTrackedConversation = Conversation & { type: 'channel' | 'contact' };
 
 function isUnreadTrackedConversation(
@@ -134,6 +137,42 @@ export function useUnreadCounts(
   // identity, not the object: the same conversation is re-set with a fresh
   // object (name resolved once lists load, etc.) and each one re-POSTed mark-read.
   // Calls server API to persist read state across devices
+  // Messages that arrive while a conversation is open are read on screen, but
+  // the server only learns that from a mark-read. Without one, its last_read_at
+  // stays at the moment the conversation was opened, and the next unreads fetch
+  // (reload, reconnect, list change) reports everything since then as unread.
+  // Coalesce bursts into one request; flush when the user leaves.
+  const pendingReadRef = useRef<{ type: 'channel' | 'contact'; id: string } | null>(null);
+  const pendingReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPendingRead = useCallback(() => {
+    if (pendingReadTimerRef.current) {
+      clearTimeout(pendingReadTimerRef.current);
+      pendingReadTimerRef.current = null;
+    }
+    const pending = pendingReadRef.current;
+    pendingReadRef.current = null;
+    if (!pending) return;
+    const request =
+      pending.type === 'channel'
+        ? api.markChannelRead(pending.id)
+        : api.markContactRead(pending.id);
+    request.catch((err) => {
+      console.error('Failed to mark conversation as read on server:', err);
+    });
+  }, []);
+  const scheduleActiveRead = useCallback(
+    (type: 'channel' | 'contact', id: string) => {
+      const pending = pendingReadRef.current;
+      if (pending && (pending.type !== type || pending.id !== id)) flushPendingRead();
+      pendingReadRef.current = { type, id };
+      if (!pendingReadTimerRef.current) {
+        pendingReadTimerRef.current = setTimeout(flushPendingRead, ACTIVE_READ_DELAY_MS);
+      }
+    },
+    [flushPendingRead]
+  );
+  useEffect(() => flushPendingRead, [flushPendingRead]);
+
   const readable = isUnreadTrackedConversation(activeConversation) ? activeConversation : null;
   const readableType = readable?.type ?? null;
   const readableId = readable?.id ?? null;
@@ -171,7 +210,23 @@ export function useUnreadCounts(
         console.error('Failed to mark contact as read on server:', err);
       });
     }
-  }, [readableType, readableId]);
+
+    // Leaving: send any mark-read still waiting for this conversation now, and
+    // forget its unread boundary. Everything up to here has been seen; keeping
+    // the old boundary would make the next unread message reuse it, and the
+    // divider would come back above messages the user already read.
+    return () => {
+      flushPendingRead();
+      const leftAt = Math.floor(Date.now() / 1000);
+      setFirstUnreadIds((prev) => {
+        if (prev[key] == null) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setUnreadLastReadAts((prev) => ({ ...prev, [key]: leftAt }));
+    };
+  }, [readableType, readableId, flushPendingRead]);
 
   const incrementUnread = useCallback(
     (stateKey: string, messageId: number, hasMention?: boolean) => {
@@ -209,16 +264,17 @@ export function useUnreadCounts(
       isNewMessage: boolean;
       hasMention?: boolean;
     }) => {
-      let stateKey: string | null = null;
+      let convType: 'channel' | 'contact' | null = null;
       if (msg.type === 'CHAN' && msg.conversation_key) {
-        stateKey = getStateKey('channel', msg.conversation_key);
+        convType = 'channel';
       } else if (msg.type === 'PRIV' && msg.conversation_key) {
-        stateKey = getStateKey('contact', msg.conversation_key);
+        convType = 'contact';
       }
 
-      if (!stateKey) {
+      if (!convType) {
         return;
       }
+      const stateKey = getStateKey(convType, msg.conversation_key);
 
       const timestamp = msg.received_at || Math.floor(Date.now() / 1000);
       const updated = setLastMessageTime(stateKey, timestamp);
@@ -226,9 +282,11 @@ export function useUnreadCounts(
 
       if (!isActiveConversation && !msg.outgoing && isNewMessage) {
         incrementUnread(stateKey, msg.id, hasMention);
+      } else if (isActiveConversation && !msg.outgoing && isNewMessage) {
+        scheduleActiveRead(convType, msg.conversation_key);
       }
     },
-    [incrementUnread]
+    [incrementUnread, scheduleActiveRead]
   );
 
   const renameConversationState = useCallback((oldStateKey: string, newStateKey: string) => {
