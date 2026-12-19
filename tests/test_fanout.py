@@ -1028,6 +1028,43 @@ class TestAppriseModule:
             mock_send.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_monitor_alerts_are_sent_only_when_opted_in(self):
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+
+        alert = {"message": "ITDaemon_RPR is relaying much less than usual", "level": "warning"}
+        off = AppriseModule("test", {"urls": "ntfy://topic"})
+        on = AppriseModule("test", {"urls": "ntfy://topic", "alerts": True})
+        with _patch("app.fanout.apprise_mod._send_sync", return_value=True) as mock_send:
+            await off.on_alert(alert)
+            mock_send.assert_not_called()
+            await on.on_alert(alert)
+            mock_send.assert_called_once()
+            body = mock_send.call_args.args[1]
+            assert "RemoteTerm: ITDaemon_RPR is relaying much less than usual" in body
+            assert mock_send.call_args.kwargs["markdown"] is False
+
+    @pytest.mark.asyncio
+    async def test_raise_alert_toasts_and_fans_out(self):
+        from unittest.mock import patch as _patch
+
+        from app.services.alerts import raise_alert
+
+        with (
+            _patch("app.websocket.broadcast_error") as error,
+            _patch(
+                "app.fanout.manager.fanout_manager.broadcast_alert", new_callable=AsyncMock
+            ) as fanout,
+        ):
+            raise_alert("Repeater quiet", level="warning", details="12% vs 90%")
+            await asyncio.sleep(0)
+        error.assert_called_once_with("Repeater quiet", "12% vs 90%")
+        fanout.assert_awaited_once_with(
+            {"message": "Repeater quiet 12% vs 90%", "level": "warning"}
+        )
+
+    @pytest.mark.asyncio
     async def test_sends_outgoing_messages_when_enabled(self):
         from unittest.mock import patch as _patch
 

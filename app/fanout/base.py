@@ -47,6 +47,9 @@ class FanoutModule:
     async def on_health(self, data: dict) -> None:
         """Called for periodic radio health snapshots. Override if needed."""
 
+    async def on_alert(self, data: dict) -> None:
+        """Called for monitor alerts (`message`, `level`: "warning" or "ok"). Override if needed."""
+
     @property
     def status(self) -> str:
         """Return 'connected', 'disconnected', or 'error'."""

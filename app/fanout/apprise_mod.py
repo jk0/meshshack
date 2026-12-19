@@ -263,6 +263,28 @@ class AppriseModule(FanoutModule):
             body_format_channel=body_format_channel,
             markdown=markdown,
         )
+        await self._deliver(urls, body, preserve_identity=preserve_identity, markdown=markdown)
+
+    async def on_alert(self, data: dict) -> None:
+        """Forward monitor alerts (a repeater gone deaf, a favorite gone quiet), when opted in."""
+        if not self.config.get("alerts", False):
+            return
+        urls = self.config.get("urls", "")
+        message = str(data.get("message") or "").strip()
+        if not urls or not urls.strip() or not message:
+            return
+        prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "
+        await self._deliver(
+            urls,
+            f"{prefix}RemoteTerm: {message}",
+            preserve_identity=self.config.get("preserve_identity", True),
+            markdown=False,
+        )
+
+    async def _deliver(
+        self, urls: str, body: str, *, preserve_identity: bool, markdown: bool
+    ) -> None:
+        """Send body to every URL, retrying only the ones that failed."""
 
         async def send(url: str) -> str | None:
             """Send to one URL; return an error description, or None on success."""

@@ -17,6 +17,7 @@ import time
 
 from app.models import Contact
 from app.repository import AppSettingsRepository, ContactRepository
+from app.services.alerts import raise_alert
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +51,6 @@ class FavoriteWatchMonitor:
         self._task: asyncio.Task | None = None
 
     async def check_once(self, now: int | None = None) -> None:
-        from app.websocket import broadcast_error, broadcast_success
-
         now = int(time.time()) if now is None else now
         settings = await AppSettingsRepository.get()
         quiet_after = max(0, settings.favorite_quiet_hours) * 3600
@@ -69,22 +68,24 @@ class FavoriteWatchMonitor:
                 if key not in self._quiet:
                     self._quiet.add(key)
                     logger.info("Favorite %s not heard for %ss", key[:12], silent_for)
-                    broadcast_error(
+                    raise_alert(
                         f"{_name(contact)} has not been heard for {_describe_hours(silent_for)}",
-                        "A favorite contact has gone quiet. It may be off, out of range, "
+                        level="warning",
+                        details="A favorite contact has gone quiet. It may be off, out of range, "
                         "or not advertising.",
                     )
             elif key in self._quiet:
                 self._quiet.discard(key)
-                broadcast_success(f"{_name(contact)} is back: heard again")
+                raise_alert(f"{_name(contact)} is back: heard again", level="ok")
 
             route = _route(contact)
             if key in self._routes:
                 old = self._routes[key]
                 if old is not None and route is not None and route != old:
-                    broadcast_success(
+                    raise_alert(
                         f"New route to {_name(contact)}",
-                        f"Was {old or 'direct'}, now {route or 'direct'} "
+                        level="ok",
+                        details=f"Was {old or 'direct'}, now {route or 'direct'} "
                         f"({contact.direct_path_len} hop"
                         f"{'s' if contact.direct_path_len != 1 else ''}).",
                     )

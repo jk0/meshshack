@@ -293,6 +293,14 @@ class FanoutManager:
             handler_name="on_health",
         )
 
+    async def broadcast_alert(self, data: dict) -> None:
+        """Dispatch a monitor alert (repeater health, favorites) to all modules."""
+        await self._dispatch_matching(
+            data,
+            matcher=_always_match,
+            handler_name="on_alert",
+        )
+
     async def stop_all(self) -> None:
         """Shutdown all modules."""
         for config_id, (module, _) in list(self._modules.items()):

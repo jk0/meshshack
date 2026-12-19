@@ -23,6 +23,7 @@ from typing import Literal
 from app.models import CONTACT_TYPE_REPEATER
 from app.path_utils import split_path_hex
 from app.repository import ContactAdvertPathRepository, ContactRepository, MessageRepository
+from app.services.alerts import raise_alert
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +197,6 @@ class RepeaterHealthMonitor:
         self._task: asyncio.Task | None = None
 
     async def check_once(self, now: int | None = None) -> None:
-        from app.websocket import broadcast_error, broadcast_success
-
         for health in await compute_repeater_health(now):
             if health.status == "quiet" and health.prefix not in self._alerted:
                 self._alerted.add(health.prefix)
@@ -209,14 +208,15 @@ class RepeaterHealthMonitor:
                     recent,
                     usual,
                 )
-                broadcast_error(
+                raise_alert(
                     f"{_label(health)} is relaying much less than usual",
-                    f"It carried {recent}% of channel messages heard in the last "
+                    level="warning",
+                    details=f"It carried {recent}% of channel messages heard in the last "
                     f"{RECENT_SECONDS // 3600} hours, against {usual}% over the week before.",
                 )
             elif health.status == "ok" and health.prefix in self._alerted:
                 self._alerted.discard(health.prefix)
-                broadcast_success(f"{_label(health)} is relaying again")
+                raise_alert(f"{_label(health)} is relaying again", level="ok")
 
     async def _loop(self) -> None:
         # Let startup settle (radio connect, sync) before the first check.

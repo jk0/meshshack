@@ -2734,6 +2734,32 @@ function appriseIsDefault(value: unknown, defaultStr: string): boolean {
   return s === '' || s === defaultStr;
 }
 
+function MonitorAlertsCheckbox({
+  config,
+  onChange,
+}: {
+  config: Record<string, unknown>;
+  onChange: (config: Record<string, unknown>) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={config.alerts === true}
+        onChange={(e) => onChange({ ...config, alerts: e.target.checked })}
+        className="h-4 w-4 rounded border-border"
+      />
+      <div>
+        <span className="text-sm">Send monitor alerts</span>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Also send RemoteTerm&apos;s own alerts here: a repeater relaying much less than usual, a
+          favorite gone quiet or back, and a favorite&apos;s new route.
+        </p>
+      </div>
+    </label>
+  );
+}
+
 function MentionsOnlyCheckbox({
   config,
   onChange,
@@ -2832,6 +2858,8 @@ function PushConfigEditor({
         />
         <span className="text-sm">Include messages sent from RemoteTerm</span>
       </label>
+
+      <MonitorAlertsCheckbox config={config} onChange={onChange} />
 
       <Separator />
 
@@ -2936,6 +2964,8 @@ function AppriseConfigEditor({
           </p>
         </div>
       </label>
+
+      <MonitorAlertsCheckbox config={config} onChange={onChange} />
 
       <MentionsOnlyCheckbox config={config} onChange={onChange} />
 
