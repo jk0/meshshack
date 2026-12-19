@@ -33,8 +33,8 @@ RUN uv sync --frozen --no-dev
 # Copy application code
 COPY app/ ./app/
 
-# Copy license attributions
-COPY LICENSES.md ./
+# Copy license attributions, and the changelog for the in-app "What's new"
+COPY LICENSES.md CHANGELOG.md ./
 
 # Copy built frontend from first stage
 COPY --from=frontend-builder /build/dist ./frontend/dist

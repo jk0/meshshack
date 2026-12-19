@@ -15,6 +15,7 @@ import { useRealtimeAppState } from './hooks/useRealtimeAppState';
 import { useBrowserNotifications } from './hooks/useBrowserNotifications';
 import { useFaviconBadge, useUnreadTitle } from './hooks/useFaviconBadge';
 import { toast } from './components/ui/sonner';
+import { useWhatsNew, WhatsNewDialog } from './components/WhatsNewDialog';
 import { AppShell } from './components/AppShell';
 import { getHealth, useRadioConnected } from './stores/healthStore';
 import { StatusBar } from './components/StatusBar';
@@ -468,6 +469,8 @@ export function App() {
     },
     [applyBlockListChange, refreshUnreads]
   );
+
+  const whatsNew = useWhatsNew();
 
   const handleDeleteMessage = useCallback(
     async (messageId: number) => {
@@ -938,6 +941,7 @@ export function App() {
         onRepeaterAutoLogin={handleRepeaterAutoLogin}
       />
       <SecurityWarningModal />
+      <WhatsNewDialog state={whatsNew.state} onClose={whatsNew.close} />
     </AppShell>
   );
 }

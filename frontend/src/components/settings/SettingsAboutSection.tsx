@@ -1,6 +1,7 @@
 import { api } from '../../api';
 import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
+import { useWhatsNew, WhatsNewDialog } from '../WhatsNewDialog';
 
 const GITHUB_URL = 'https://github.com/jk0/remoteterm-meshcore';
 
@@ -12,6 +13,8 @@ export function SettingsAboutSection({
   className?: string;
 }) {
   const version = health?.app_info?.version ?? 'unknown';
+  // App announces updates itself; this instance only opens on request.
+  const whatsNew = useWhatsNew({ announceUpdates: false });
   const commit = health?.app_info?.commit_hash;
 
   // The snapshot with a live radio probe is a POST (#26), so it can't be a plain
@@ -123,7 +126,15 @@ export function SettingsAboutSection({
           >
             Changelog
           </a>
+          <button
+            type="button"
+            className="text-primary hover:underline"
+            onClick={whatsNew.openChangelog}
+          >
+            What&apos;s new
+          </button>
         </div>
+        <WhatsNewDialog state={whatsNew.state} onClose={whatsNew.close} />
 
         <Separator />
 

@@ -757,6 +757,12 @@ export interface RepeaterHealthResponse {
   repeaters: RepeaterRelayHealthEntry[];
 }
 
+export interface ChangelogEntry {
+  version: string;
+  date: string | null;
+  body: string;
+}
+
 export interface StatisticsResponse {
   busiest_channels_24h: BusyChannel[];
   contact_count: number;

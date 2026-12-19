@@ -1,4 +1,5 @@
 import type {
+  ChangelogEntry,
   PacketReach,
   AppSettings,
   AppSettingsUpdate,
@@ -503,6 +504,7 @@ export const api = {
 
   // Statistics
   getStatistics: () => fetchJson<StatisticsResponse>('/statistics'),
+  getChangelog: () => fetchJson<{ entries: ChangelogEntry[] }>('/changelog'),
   getRepeaterHealth: () => fetchJson<RepeaterHealthResponse>('/statistics/repeater-health'),
 
   // Granular repeater endpoints
