@@ -56,6 +56,18 @@ describe('RoomServerPanel', () => {
       JSON.stringify({ password })
     );
 
+  it('opens the tools with clock sync ready when the clock warning asks', async () => {
+    localStorage.setItem(lastSyncKey, String(Date.now() - 60_000));
+    const { rerender } = render(<RoomServerPanel contact={roomContact} />);
+    expect(await screen.findByLabelText('Sync Now')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Console command')).not.toBeInTheDocument();
+
+    rerender(<RoomServerPanel contact={roomContact} clockSyncRequest={1} />);
+
+    expect(await screen.findByLabelText('Console command')).toHaveValue('clock sync');
+    expect(mockApi.roomLogin).not.toHaveBeenCalled();
+  });
+
   it('connects on open with a blank login and shows a cancellable spinner', async () => {
     let resolveLogin: (value: unknown) => void = () => {};
     mockApi.roomLogin.mockReturnValueOnce(new Promise((resolve) => (resolveLogin = resolve)));

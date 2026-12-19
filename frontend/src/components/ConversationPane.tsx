@@ -173,9 +173,11 @@ function roomClockIsDismissed(roomKey: string, fastBySeconds: number): boolean {
 function RoomClockBanner({
   fastBySeconds,
   onDismiss,
+  onOpenClockSync,
 }: {
   fastBySeconds: number;
   onDismiss: () => void;
+  onOpenClockSync: () => void;
 }) {
   return (
     <div
@@ -189,7 +191,14 @@ function RoomClockBanner({
         RemoteTerm keeps posts in order, but other apps may show replies above the posts they
         answer. A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room
         server, then send <code className="rounded bg-muted px-1">clock sync</code> from an admin
-        login. This drops once a couple of new posts from the room arrive on the corrected clock.
+        login. This drops once a couple of new posts from the room arrive on the corrected clock.{' '}
+        <button
+          type="button"
+          onClick={onOpenClockSync}
+          className="font-medium text-primary underline-offset-2 hover:underline"
+        >
+          I&apos;m the admin: open the console
+        </button>
       </p>
       <button
         type="button"
@@ -303,6 +312,8 @@ export function ConversationPane({
   );
   const roomKey = activeContactIsRoom ? (activeContact?.public_key ?? null) : null;
   const [clockDismissTick, setClockDismissTick] = useState(0);
+  // Bumped by the clock warning's console link; the room panel opens its tools.
+  const [clockSyncRequest, setClockSyncRequest] = useState(0);
   const roomClockDismissed = useMemo(() => {
     if (roomKey == null || roomClockFastBy == null) return false;
     return roomClockIsDismissed(roomKey, roomClockFastBy);
@@ -482,11 +493,16 @@ export function ConversationPane({
             keepaliveMinutes={roomKeepaliveMinutes}
             toolbarTarget={roomToolbarEl}
             onAuthenticatedChange={setRoomAuthenticated}
+            clockSyncRequest={clockSyncRequest}
           />
         </Suspense>
       )}
       {showRoomChat && roomClockFastBy !== null && !roomClockDismissed && (
-        <RoomClockBanner fastBySeconds={roomClockFastBy} onDismiss={dismissRoomClockBanner} />
+        <RoomClockBanner
+          fastBySeconds={roomClockFastBy}
+          onDismiss={dismissRoomClockBanner}
+          onOpenClockSync={() => setClockSyncRequest((n) => n + 1)}
+        />
       )}
       {showRoomChat && <div data-toast-anchor="conversation" aria-hidden="true" />}
       {showRoomChat && (

@@ -13,10 +13,13 @@ export function ConsolePane({
   history,
   loading,
   onSend,
+  suggestion,
 }: {
   history: Array<{ command: string; response: string; timestamp: number; outgoing: boolean }>;
   loading: boolean;
   onSend: (command: string) => Promise<void>;
+  /** A command to put in the input (not send); a new `nonce` puts it there again. */
+  suggestion?: { command: string; nonce: number } | null;
 }) {
   const [input, setInput] = useState('');
   // -1 = editing the live input; 0+ = index into sentCommands (most recent first)
@@ -24,6 +27,12 @@ export function ConsolePane({
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevLoadingRef = useRef(loading);
+
+  useEffect(() => {
+    if (!suggestion) return;
+    setInput(suggestion.command);
+    inputRef.current?.focus();
+  }, [suggestion]);
 
   // Auto-scroll to bottom on new entries
   useEffect(() => {

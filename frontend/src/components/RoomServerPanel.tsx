@@ -37,6 +37,8 @@ interface RoomServerPanelProps {
    */
   toolbarTarget?: HTMLElement | null;
   onAuthenticatedChange?: (authenticated: boolean) => void;
+  /** Bumped to open the tools with `clock sync` ready in the console (room clock warning). */
+  clockSyncRequest?: number;
 }
 
 type RoomPaneKey = 'status' | 'acl' | 'lppTelemetry';
@@ -170,6 +172,7 @@ export function RoomServerPanel({
   keepaliveMinutes = 0,
   toolbarTarget,
   onAuthenticatedChange,
+  clockSyncRequest = 0,
 }: RoomServerPanelProps) {
   const {
     password,
@@ -192,6 +195,15 @@ export function RoomServerPanel({
     cached?.lastLoginAttempt ?? null
   );
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [consoleSuggestion, setConsoleSuggestion] = useState<{
+    command: string;
+    nonce: number;
+  } | null>(null);
+  useEffect(() => {
+    if (clockSyncRequest <= 0) return;
+    setAdvancedOpen(true);
+    setConsoleSuggestion({ command: 'clock sync', nonce: clockSyncRequest });
+  }, [clockSyncRequest]);
   const [paneData, setPaneData] = useState<RoomPaneData>(cached?.paneData ?? createInitialPaneData);
   const [paneStates, setPaneStates] = useState<RoomPaneStates>(
     cached?.paneStates ?? createInitialPaneStates
@@ -624,6 +636,7 @@ export function RoomServerPanel({
                 history={consoleHistory}
                 loading={consoleLoading}
                 onSend={handleConsoleCommand}
+                suggestion={consoleSuggestion}
               />
             </div>
           </div>
