@@ -1,3 +1,7 @@
+## [3.30.0+jk0.5] - 2026-12-19
+
+* Bugfix: the mesh visualizer, a message's route popup and path discovery now name a repeater that shares a short path hash (such as "10") with others, when it is the hop next to your radio and the only one of them you hear directly. Repeater relay health got this in jk0.4
+
 ## [3.30.0+jk0.4] - 2026-12-19
 
 Fork release, based on upstream 3.30.0 plus upstream's unreleased fixes for issues #18, #20-#24 and #27-#30.
