@@ -376,7 +376,7 @@ class TestOutgoingDMBroadcast:
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
             patch.object(radio_manager, "_meshcore", mc),
             patch("app.routers.messages.broadcast_event"),
-            patch("app.services.message_send.asyncio.create_task") as mock_create_task,
+            patch("app.services.message_send.spawn_background") as mock_create_task,
         ):
             message = await send_direct_message(
                 SendDirectMessageRequest(destination=pub_key, text="Hello")

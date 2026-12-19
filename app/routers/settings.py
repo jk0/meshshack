@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from typing import Literal
 
@@ -27,6 +26,7 @@ from app.telemetry_interval import (
     legal_interval_options,
     next_run_timestamp_utc,
 )
+from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -376,7 +376,7 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
             from app.services.messages import backfill_message_regions
 
             logger.info("known_regions changed; scheduling region backfill")
-            asyncio.create_task(backfill_message_regions(result.known_regions))
+            spawn_background(backfill_message_regions(result.known_regions))
 
         return result
 
@@ -397,7 +397,7 @@ async def toggle_favorite(request: FavoriteRequest) -> FavoriteToggleResponse:
         if new_value:
             from app.radio_sync import ensure_contact_on_radio
 
-            asyncio.create_task(ensure_contact_on_radio(request.id, force=True))
+            spawn_background(ensure_contact_on_radio(request.id, force=True))
     else:
         channel = await ChannelRepository.get_by_key(request.id)
         if not channel:

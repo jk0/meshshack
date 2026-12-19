@@ -40,6 +40,7 @@ from app.services.contact_reconciliation import (
     record_contact_name_and_reconcile,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -688,7 +689,7 @@ async def request_contact_telemetry(public_key: str) -> ContactTelemetryResponse
     # Dispatch to fanout modules (e.g. HA MQTT)
     from app.fanout.manager import fanout_manager
 
-    asyncio.create_task(
+    spawn_background(
         fanout_manager.broadcast_telemetry(
             {
                 "public_key": contact.public_key,

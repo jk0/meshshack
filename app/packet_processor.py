@@ -12,7 +12,6 @@ This is the primary path for message processing when channel/contact keys
 are offloaded from the radio to the server.
 """
 
-import asyncio
 import logging
 import time
 from itertools import count
@@ -57,7 +56,7 @@ from app.services.messages import (
 from app.services.messages import (
     create_message_from_decrypted as _create_message_from_decrypted,
 )
-from app.websocket import broadcast_error, broadcast_event
+from app.websocket import broadcast_error, broadcast_event, spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -263,7 +262,7 @@ async def start_historical_dm_decryption(
 
     logger.info("Starting historical DM decryption for contact %s", contact_public_key_hex[:12])
     if background_tasks is None:
-        asyncio.create_task(
+        spawn_background(
             run_historical_dm_decryption(
                 private_key_bytes,
                 contact_public_key_bytes,

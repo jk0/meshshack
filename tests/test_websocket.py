@@ -297,3 +297,21 @@ class TestDroppedClientsAreClosed:
         await ws_manager.broadcast("test", {})  # must not raise
 
         assert bad_ws not in ws_manager.active_connections
+
+
+class TestSpawnBackground:
+    @pytest.mark.asyncio
+    async def test_task_is_held_until_done(self):
+        from app import websocket as ws_module
+
+        gate = asyncio.Event()
+
+        async def job():
+            await gate.wait()
+
+        task = ws_module.spawn_background(job())
+        assert task in ws_module._background_tasks
+        gate.set()
+        await task
+        await asyncio.sleep(0)  # let the done-callback run
+        assert task not in ws_module._background_tasks

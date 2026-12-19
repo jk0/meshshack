@@ -29,6 +29,7 @@ from app.services.messages import (
     create_outgoing_direct_message,
     increment_ack_and_broadcast,
 )
+from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -705,7 +706,7 @@ async def send_direct_message_to_contact(
 ) -> Any:
     """Send a direct message and persist/broadcast the outgoing row."""
     if retry_task_scheduler is None:
-        retry_task_scheduler = asyncio.create_task
+        retry_task_scheduler = spawn_background
     if retry_sleep_fn is None:
         retry_sleep_fn = asyncio.sleep
 
@@ -1032,7 +1033,7 @@ async def send_channel_message_to_channel(
     try:
         settings = await AppSettingsRepository.get()
         if settings.auto_resend_channel:
-            asyncio.create_task(
+            spawn_background(
                 _channel_echo_watchdog(
                     message_id=outgoing_message.id,
                     radio_manager=radio_manager,

@@ -36,6 +36,7 @@ from app.routers.server_control import (
     send_contact_cli_command,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -170,7 +171,7 @@ async def repeater_status(public_key: str) -> RepeaterStatusResponse:
         # Dispatch to fanout modules (e.g. HA MQTT discovery)
         from app.fanout.manager import fanout_manager
 
-        asyncio.create_task(
+        spawn_background(
             fanout_manager.broadcast_telemetry(
                 {
                     "public_key": contact.public_key,

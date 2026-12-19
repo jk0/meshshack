@@ -40,7 +40,7 @@ from app.services.dm_ack_tracker import cleanup_expired_acks
 from app.services.messages import create_fallback_channel_message
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.telemetry_interval import clamp_telemetry_interval
-from app.websocket import broadcast_error, broadcast_event
+from app.websocket import broadcast_error, broadcast_event, spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -1129,7 +1129,7 @@ async def sync_contacts_from_radio(mc: MeshCore) -> dict:
             await ContactRepository.upsert(
                 ContactUpsert.from_radio_dict(public_key, contact_data, on_radio=False)
             )
-            asyncio.create_task(
+            spawn_background(
                 _reconcile_contact_messages_background(
                     public_key,
                     contact_data.get("adv_name"),
@@ -1804,7 +1804,7 @@ async def _collect_repeater_telemetry(mc: MeshCore, contact: Contact) -> bool:
         # Dispatch to fanout modules (e.g. HA MQTT discovery)
         from app.fanout.manager import fanout_manager
 
-        asyncio.create_task(
+        spawn_background(
             fanout_manager.broadcast_telemetry(
                 {
                     "public_key": contact.public_key,
@@ -1881,7 +1881,7 @@ async def _collect_contact_telemetry(mc: MeshCore, contact: Contact) -> bool:
         # Dispatch to fanout modules
         from app.fanout.manager import fanout_manager
 
-        asyncio.create_task(
+        spawn_background(
             fanout_manager.broadcast_telemetry(
                 {
                     "public_key": contact.public_key,

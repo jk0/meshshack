@@ -100,6 +100,19 @@ async def _close_quietly(websocket: WebSocket) -> None:
 # Global instance
 ws_manager = WebSocketManager()
 
+# Strong references to fire-and-forget tasks. The event loop only keeps weak
+# references, so an unreferenced task can be garbage-collected mid-flight,
+# silently dropping a WebSocket update, Apprise alert or push notification.
+_background_tasks: set[asyncio.Task] = set()
+
+
+def spawn_background(coro) -> asyncio.Task:
+    """create_task() that keeps the task alive until it finishes."""
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return task
+
 
 def broadcast_event(event_type: str, data: dict, *, realtime: bool = True) -> None:
     """Schedule a broadcast without blocking.
@@ -112,21 +125,21 @@ def broadcast_event(event_type: str, data: dict, *, realtime: bool = True) -> No
         data: Event payload dict
         realtime: If False, skip fanout dispatch (used for historical decryption)
     """
-    asyncio.create_task(ws_manager.broadcast(event_type, data))
+    spawn_background(ws_manager.broadcast(event_type, data))
 
     if realtime:
         from app.fanout.manager import fanout_manager
 
         if event_type == "message":
-            asyncio.create_task(fanout_manager.broadcast_message(data))
+            spawn_background(fanout_manager.broadcast_message(data))
 
             from app.push.manager import push_manager
 
-            asyncio.create_task(push_manager.dispatch_message(data))
+            spawn_background(push_manager.dispatch_message(data))
         elif event_type == "raw_packet":
-            asyncio.create_task(fanout_manager.broadcast_raw(data))
+            spawn_background(fanout_manager.broadcast_raw(data))
         elif event_type == "contact":
-            asyncio.create_task(fanout_manager.broadcast_contact(data))
+            spawn_background(fanout_manager.broadcast_contact(data))
 
 
 def broadcast_error(message: str, details: str | None = None) -> None:
@@ -137,7 +150,7 @@ def broadcast_error(message: str, details: str | None = None) -> None:
     data = {"message": message}
     if details:
         data["details"] = details
-    asyncio.create_task(ws_manager.broadcast("error", data))
+    spawn_background(ws_manager.broadcast("error", data))
 
 
 def broadcast_success(message: str, details: str | None = None) -> None:
@@ -148,7 +161,7 @@ def broadcast_success(message: str, details: str | None = None) -> None:
     data = {"message": message}
     if details:
         data["details"] = details
-    asyncio.create_task(ws_manager.broadcast("success", data))
+    spawn_background(ws_manager.broadcast("success", data))
 
 
 def broadcast_health(radio_connected: bool, connection_info: str | None = None) -> None:
@@ -160,4 +173,4 @@ def broadcast_health(radio_connected: bool, connection_info: str | None = None) 
         data = await build_health_data(radio_connected, connection_info)
         await ws_manager.broadcast("health", data)
 
-    asyncio.create_task(_broadcast())
+    spawn_background(_broadcast())
