@@ -1123,6 +1123,70 @@ class TestAppriseModule:
         with pytest.raises(HTTPException):
             _validate_mention_filters({"channel_mentions_only": overrides})
 
+    @pytest.mark.asyncio
+    async def test_retry_only_resends_to_failed_urls(self):
+        """One bad URL must not cause duplicate alerts on the URLs that worked."""
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+
+        mod = AppriseModule("test", {"urls": "ntfy://good\nntfy://bad"})
+        calls: list[str] = []
+
+        def fake_send(url, body, **kwargs):
+            calls.append(url)
+            return url == "ntfy://good"
+
+        with (
+            _patch("app.fanout.apprise_mod._send_sync", side_effect=fake_send),
+            _patch("app.fanout.apprise_mod._RETRY_DELAY_S", 0),
+        ):
+            await mod.on_message({"type": "PRIV", "text": "hi", "sender_name": "A"})
+
+        assert calls.count("ntfy://good") == 1
+        assert calls.count("ntfy://bad") == 3
+        assert mod.last_error == "Apprise notify returned failure"
+
+    @pytest.mark.asyncio
+    async def test_error_reflects_latest_attempt_not_stale_exception(self):
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+
+        mod = AppriseModule("test", {"urls": "ntfy://x"})
+        results = iter([RuntimeError("dns hiccup"), False, False])
+
+        def fake_send(url, body, **kwargs):
+            r = next(results)
+            if isinstance(r, Exception):
+                raise r
+            return r
+
+        with (
+            _patch("app.fanout.apprise_mod._send_sync", side_effect=fake_send),
+            _patch("app.fanout.apprise_mod._RETRY_DELAY_S", 0),
+        ):
+            await mod.on_message({"type": "PRIV", "text": "hi", "sender_name": "A"})
+
+        assert mod.last_error == "Apprise notify returned failure"
+
+    @pytest.mark.asyncio
+    async def test_recovered_url_clears_error(self):
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+
+        mod = AppriseModule("test", {"urls": "ntfy://x"})
+        results = iter([False, True])
+
+        with (
+            _patch("app.fanout.apprise_mod._send_sync", side_effect=lambda *a, **k: next(results)),
+            _patch("app.fanout.apprise_mod._RETRY_DELAY_S", 0),
+        ):
+            await mod.on_message({"type": "PRIV", "text": "hi", "sender_name": "A"})
+
+        assert mod.last_error is None
+
 
 class TestAppriseFormatBody:
     def test_dm_format(self):
