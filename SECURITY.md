@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-We fix security problems only in the latest release. Before you report a problem, make sure that it occurs on the latest release.
+This is jk0's fork of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). Security fixes go into the latest fork release. Before you report a problem, make sure that it occurs on the latest release.
 
 ## Report a vulnerability
 
 Do not open a public issue for a security problem.
 
-1. Go to the [Security tab](https://github.com/statico/remoteterm-meshcore/security) of this repository.
+1. If the problem also occurs on upstream, report it in the [upstream Security tab](https://github.com/statico/remoteterm-meshcore/security). If it is only in this fork, use the [Security tab](https://github.com/jk0/remoteterm-meshcore/security) of this repository.
 2. Click **Report a vulnerability**.
 3. Give the version, the steps to reproduce the problem, and the result that you saw.
 

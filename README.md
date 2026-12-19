@@ -1,14 +1,21 @@
 # RemoteTerm for MeshCore
 
-[![All Quality](https://github.com/statico/remoteterm-meshcore/actions/workflows/all-quality.yml/badge.svg)](https://github.com/statico/remoteterm-meshcore/actions/workflows/all-quality.yml)
-[![Docker](https://github.com/statico/remoteterm-meshcore/actions/workflows/docker.yml/badge.svg)](https://github.com/statico/remoteterm-meshcore/actions/workflows/docker.yml)
-[![CodeQL](https://github.com/statico/remoteterm-meshcore/actions/workflows/codeql.yml/badge.svg)](https://github.com/statico/remoteterm-meshcore/actions/workflows/codeql.yml)
-[![Release](https://img.shields.io/github/v/release/statico/remoteterm-meshcore?logo=github)](https://github.com/statico/remoteterm-meshcore/releases)
-[![Container](https://img.shields.io/badge/ghcr.io-statico%2Fremoteterm--meshcore-blue?logo=docker)](https://github.com/statico/remoteterm-meshcore/pkgs/container/remoteterm-meshcore)
-[![License](https://img.shields.io/github/license/statico/remoteterm-meshcore)](LICENSE.md)
+[![All Quality](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml)
+[![Docker](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml)
+[![CodeQL](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml)
+[![Docker Hub](https://img.shields.io/docker/v/joshkearney/remoteterm-meshcore?sort=date&logo=docker&label=docker%20hub)](https://hub.docker.com/r/joshkearney/remoteterm-meshcore)
+[![License](https://img.shields.io/github/license/jk0/remoteterm-meshcore)](LICENSE.md)
 
 > [!NOTE]
-> This is a fork of [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore). The original author is on a [development pause](https://github.com/jkingsman/Remote-Terminal-for-MeshCore/issues/343), so this fork continues the work. The goal is to merge it back into upstream later.
+> **This is jk0's fork** of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). It follows upstream releases and adds fixes that are not in upstream yet: a same-origin guard against cross-site requests, the fixes for upstream issues #18–#30, and a few more. The [changelog](CHANGELOG.md) lists them.
+>
+> - **Versions** are the upstream version plus a fork counter: `3.30.0+jk0.1` is upstream 3.30.0 with this fork's first set of changes. Git tags are `v3.30.0-jk0.1`.
+> - **Docker images** are on Docker Hub as [`joshkearney/remoteterm-meshcore`](https://hub.docker.com/r/joshkearney/remoteterm-meshcore). `latest` follows this fork's `main`.
+> - **Problems** that also happen on upstream belong in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues). Problems with this fork's changes belong [here](https://github.com/jk0/remoteterm-meshcore/issues).
+> - The prebuilt frontend download and the Arch Linux package still come from upstream releases, so they do not include this fork's changes. Build the frontend yourself, or use the Docker image.
+
+> [!NOTE]
+> statico/remoteterm-meshcore is itself a fork of [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore). The original author is on a [development pause](https://github.com/jkingsman/Remote-Terminal-for-MeshCore/issues/343), so this fork continues the work. The goal is to merge it back into upstream later.
 
 RemoteTerm is a server and web interface for MeshCore mesh radio networks. It connects to a companion radio and gives you a full messaging and management tool in your browser.
 
@@ -120,7 +127,7 @@ This method is better than Docker for serial radios. Docker has had intermittent
 1. Get the code:
 
    ```bash
-   git clone https://github.com/statico/remoteterm-meshcore.git
+   git clone https://github.com/jk0/remoteterm-meshcore.git
    cd remoteterm-meshcore
    ```
 
@@ -147,7 +154,7 @@ This method is better than Docker for serial radios. Docker has had intermittent
 > [!IMPORTANT]
 > Do not skip `uv sync`. It creates a `.venv` folder in the checkout and installs all Python dependencies there. RemoteTerm does not use the Python of your distribution or its `apt` and `dnf` packages. You do not need to install `python3-*` system packages, and the PEP 668 "externally-managed-environment" restriction on Debian and Ubuntu does not apply. If `uv run` fails with `ModuleNotFoundError: No module named 'meshcore'`, read [README_ADVANCED.md](README_ADVANCED.md#modulenotfounderror-no-module-named-meshcore).
 
-**Use a prebuilt frontend.** On small hardware, you can download a prebuilt frontend instead of step 3. From the checkout, run `python3 scripts/setup/fetch_prebuilt_frontend.py`. The script unpacks the frontend into `frontend/prebuilt`. Then start the server as usual. A checkout that you build yourself uses `frontend/dist`.
+**Use a prebuilt frontend.** This downloads the frontend of the latest upstream release, which does not have this fork's frontend changes. On small hardware, you can download a prebuilt frontend instead of step 3. From the checkout, run `python3 scripts/setup/fetch_prebuilt_frontend.py`. The script unpacks the frontend into `frontend/prebuilt`. Then start the server as usual. A checkout that you build yourself uses `frontend/dist`.
 
 **Run as a service on Linux.** To start RemoteTerm at boot and restart it after a crash, install it as a `systemd` service:
 
@@ -210,10 +217,10 @@ Notes:
 - The database is in `./data/`, which is a bind mount. The container and a native install can use the same database.
 - The container runs as root by default, because this works with the most serial setups. On Linux, this can make `./data` owned by root if you change between Docker and native runs. If you do not need root for serial access, enable the `user: "${UID:-1000}:${GID:-1000}"` line in `docker-compose.yml`.
 
-**Build the image yourself.** The example file and the setup script use the published image from GHCR. To build from your checkout instead, replace this line:
+**Build the image yourself.** The example file and the setup script use the published image from Docker Hub. To build from your checkout instead, replace this line:
 
 ```yaml
-image: ghcr.io/statico/remoteterm-meshcore:latest
+image: joshkearney/remoteterm-meshcore:latest
 ```
 
 with this line:
@@ -230,7 +237,7 @@ sudo docker compose up -d --build
 
 ### Option 3: Arch Linux (PKGBUILD)
 
-This repo has a PKGBUILD in [`pkg/aur/`](pkg/aur/). It builds the `remoteterm-meshcore-statico` package from the latest release. The package is not on the AUR yet, because AUR registration is closed. The package conflicts with the upstream `remoteterm-meshcore` AUR package. If you have the upstream package, remove it first.
+This repo has a PKGBUILD in [`pkg/aur/`](pkg/aur/). It builds the `remoteterm-meshcore-statico` package from the latest **upstream** release, so it does not include this fork's changes. The package is not on the AUR yet, because AUR registration is closed. The package conflicts with the upstream `remoteterm-meshcore` AUR package. If you have the upstream package, remove it first.
 
 1. Build and install the package with `makepkg`, or with paru:
 

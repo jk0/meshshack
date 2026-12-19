@@ -1,5 +1,8 @@
 # Contributing
 
+> [!NOTE]
+> This is jk0's fork of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). Report problems that also happen on upstream in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues); this fork picks up upstream releases. Report problems with this fork's own changes in [this fork's issues](https://github.com/jk0/remoteterm-meshcore/issues). The rest of this file is upstream's policy.
+
 ## Pull Requests Are Disabled — Please File An Issue
 
 This project does not accept pull requests. It is faster to tell a coding agent what

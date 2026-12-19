@@ -1,5 +1,14 @@
 # RemoteTerm for MeshCore
 
+## This Fork
+
+This is jk0's fork (`origin` = jk0/remoteterm-meshcore) of statico/remoteterm-meshcore (`upstream`). Fork `main` is upstream plus the fork's own commits; upstream releases are merged in.
+
+- Version: upstream version plus `+jk0.N` in `pyproject.toml`, `uv.lock`, `frontend/package.json`, `frontend/package-lock.json` and `CHANGELOG.md` (e.g. `3.30.0+jk0.1`). N counts fork releases on top of one upstream version and resets when a new upstream release is merged. `pkg/aur/PKGBUILD` keeps upstream's version: the Arch package builds upstream releases.
+- Tags: `vX.Y.Z-jk0.N`. Docker images go to Docker Hub as `joshkearney/remoteterm-meshcore` via `.github/workflows/docker.yml`: `main` publishes `latest`, a fork tag publishes `X.Y.Z-jk0.N`.
+- `scripts/build/publish.sh`, `release.yml` and `publish-aur.yml` are upstream's release tooling and target upstream; they are not used for fork releases.
+- Commits, issues and docs are attributed to the fork owner only. Do not add AI attribution or co-author trailers.
+
 ## Important Rules
 
 **NEVER make git commits.** A human must make all commits. You may stage files and prepare commit messages, but do not run `git commit`.

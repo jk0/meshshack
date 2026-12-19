@@ -2,7 +2,7 @@ import { api } from '../../api';
 import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
 
-const GITHUB_URL = 'https://github.com/statico/remoteterm-meshcore';
+const GITHUB_URL = 'https://github.com/jk0/remoteterm-meshcore';
 
 export function SettingsAboutSection({
   health,
