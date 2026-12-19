@@ -12,6 +12,7 @@ import { CONTACT_TYPE_REPEATER } from '../types';
 import { calculateDistance, formatDistance, isValidLocation } from '../utils/pathUtils';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import { getContactDisplayName } from '../utils/pubkey';
+import { formatShortAgo } from '../utils/messageParser';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { ContactAvatar } from './ContactAvatar';
 import { Button } from './ui/button';
@@ -702,32 +703,57 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
                       Recent traces ({recentTraces.length})
                     </button>
                     {recentTracesOpen && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                      <ul className="mt-1.5 flex flex-col gap-1.5" aria-label="Recent traces">
                         {recentTraces.map((trace, i) => {
-                          const label = trace.hops
-                            .map((h) => {
-                              if (h.kind === 'repeater' && h.publicKey) {
-                                const shortKey = h.publicKey.slice(0, 12);
-                                return h.displayName !== shortKey
-                                  ? `${h.displayName} (${shortKey})`
-                                  : shortKey;
-                              }
-                              return h.displayName;
-                            })
+                          const fullLabel = trace.hops
+                            .map((h) =>
+                              h.kind === 'repeater' && h.publicKey
+                                ? `${h.displayName} (${h.publicKey.slice(0, 12)})`
+                                : h.displayName
+                            )
                             .join(' → ');
                           return (
-                            <button
-                              key={i}
-                              type="button"
-                              className="rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-accent transition-colors truncate max-w-full disabled:opacity-50 disabled:cursor-not-allowed"
-                              disabled={loading}
-                              onClick={() => handleLoadRecentTrace(trace)}
-                            >
-                              {label}
-                            </button>
+                            <li key={i}>
+                              <button
+                                type="button"
+                                className="flex w-full items-start gap-3 rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled={loading}
+                                title={fullLabel}
+                                aria-label={`Load trace: ${fullLabel}`}
+                                onClick={() => handleLoadRecentTrace(trace)}
+                              >
+                                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5">
+                                  {trace.hops.map((h, j) => (
+                                    <span
+                                      key={j}
+                                      className="inline-flex min-w-0 items-center gap-1"
+                                    >
+                                      {j > 0 && (
+                                        <ChevronRight
+                                          className="h-3 w-3 shrink-0 text-muted-foreground"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span
+                                        className={cn(
+                                          'truncate',
+                                          h.kind === 'custom' && 'font-mono text-xs'
+                                        )}
+                                      >
+                                        {h.displayName}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </span>
+                                <span className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
+                                  {trace.hops.length} {trace.hops.length === 1 ? 'hop' : 'hops'}
+                                  {trace.ranAt ? ` · ${formatShortAgo(trace.ranAt / 1000)}` : ''}
+                                </span>
+                              </button>
+                            </li>
                           );
                         })}
-                      </div>
+                      </ul>
                     )}
                   </div>
                 )}

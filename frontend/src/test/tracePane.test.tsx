@@ -332,6 +332,33 @@ describe('TracePane', () => {
     ).toEqual(['Add repeater Relay Beta']);
   });
 
+  it('lists recent traces as readable rows with hop count and age', () => {
+    const relayB = makeContact('22'.repeat(32), 'Relay Beta');
+    localStorage.setItem(
+      'remoteterm-recent-traces',
+      JSON.stringify([
+        {
+          ranAt: Date.now() - 5 * 60 * 1000,
+          hops: [
+            { kind: 'repeater', publicKey: relayB.public_key, displayName: 'Relay Beta' },
+            { kind: 'custom', hopHex: 'ae', hopBytes: 1, displayName: 'AE (1B)' },
+          ],
+        },
+      ])
+    );
+
+    render(<TracePane config={config} onRunTracePath={vi.fn()} contacts={[relayB]} />);
+    fireEvent.click(screen.getByRole('button', { name: /recent traces \(1\)/i }));
+
+    const row = screen.getByRole('button', { name: /^load trace:/i });
+    expect(row).toHaveTextContent('Relay Beta');
+    expect(row).toHaveTextContent('AE (1B)');
+    expect(row).toHaveTextContent('2 hops · 5m');
+    // The full key stays available on hover, out of the visible label.
+    expect(row).not.toHaveTextContent('222222222222');
+    expect(row.getAttribute('title')).toContain('Relay Beta (222222222222)');
+  });
+
   it('Dist. hides repeaters without a known distance when the radio has a location', () => {
     const located = makeContact('11'.repeat(32), 'Relay Located', CONTACT_TYPE_REPEATER, {
       lat: 10.1,
