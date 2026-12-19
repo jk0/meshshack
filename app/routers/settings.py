@@ -43,6 +43,26 @@ MIN_WATCH_WORD_LENGTH = 2
 MAX_WATCH_WORD_LENGTH = 40
 
 
+MAX_QUICK_REPLIES = 30
+MAX_QUICK_REPLY_LENGTH = 200
+
+
+def clean_quick_replies(replies: list[str]) -> list[str]:
+    """Trim, drop blanks and exact duplicates, keeping the given order."""
+    cleaned: list[str] = []
+    for reply in replies:
+        reply = reply.strip()
+        if not reply or reply in cleaned:
+            continue
+        if len(reply) > MAX_QUICK_REPLY_LENGTH:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Quick replies are at most {MAX_QUICK_REPLY_LENGTH} characters",
+            )
+        cleaned.append(reply)
+    return cleaned
+
+
 def clean_watch_words(words: list[str]) -> list[str]:
     """Trim, drop blanks and case-insensitive duplicates, and check the limits."""
     cleaned: list[str] = []
@@ -111,6 +131,17 @@ class AppSettingsUpdate(BaseModel):
         ge=0,
         le=24 * 30,
         description="Alert when a favorite has not been heard for this many hours (0 = off)",
+    )
+    backup_keep: int | None = Field(
+        default=None,
+        ge=0,
+        le=90,
+        description="Daily database backups to keep (0 = no automatic backups)",
+    )
+    quick_replies: list[str] | None = Field(
+        default=None,
+        max_length=MAX_QUICK_REPLIES,
+        description="Saved message texts for the composer's quick-reply menu",
     )
     watch_words: list[str] | None = Field(
         default=None,
@@ -347,6 +378,10 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["blocked_names"] = update.blocked_names
     if update.favorite_quiet_hours is not None:
         kwargs["favorite_quiet_hours"] = update.favorite_quiet_hours
+    if update.backup_keep is not None:
+        kwargs["backup_keep"] = update.backup_keep
+    if update.quick_replies is not None:
+        kwargs["quick_replies"] = clean_quick_replies(update.quick_replies)
     if update.watch_words is not None:
         kwargs["watch_words"] = clean_watch_words(update.watch_words)
 

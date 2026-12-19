@@ -398,6 +398,8 @@ export interface AppSettings {
   blocked_names: string[];
   watch_words?: string[];
   favorite_quiet_hours?: number;
+  backup_keep?: number;
+  quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
   tracked_telemetry_contacts: string[];
@@ -426,6 +428,8 @@ export interface AppSettingsUpdate {
   blocked_names?: string[];
   watch_words?: string[];
   favorite_quiet_hours?: number;
+  backup_keep?: number;
+  quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;
   telemetry_routed_hourly?: boolean;

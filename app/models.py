@@ -1077,6 +1077,14 @@ class AppSettings(BaseModel):
         default=24,
         description="Alert when a favorite contact has not been heard for this many hours (0 = off)",
     )
+    backup_keep: int = Field(
+        default=7,
+        description="Daily database backups to keep in data/backups (0 = no automatic backups)",
+    )
+    quick_replies: list[str] = Field(
+        default_factory=list,
+        description="Saved message texts offered by the composer's quick-reply menu",
+    )
     watch_words: list[str] = Field(
         default_factory=list,
         description=(

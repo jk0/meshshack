@@ -26,6 +26,7 @@ _JSON_COLUMNS = frozenset(
         "blocked_keys",
         "blocked_names",
         "watch_words",
+        "quick_replies",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -46,6 +47,8 @@ class SettingsUpdate(TypedDict, total=False):
     blocked_names: list[str] | None
     watch_words: list[str] | None
     favorite_quiet_hours: int | None
+    backup_keep: int | None
+    quick_replies: list[str] | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -130,6 +133,8 @@ class AppSettingsRepository:
             blocked_names=_json_column(row, "blocked_names", []),
             watch_words=_json_column(row, "watch_words", []),
             favorite_quiet_hours=_number_column(row, "favorite_quiet_hours", int, 24),
+            backup_keep=_number_column(row, "backup_keep", int, 7),
+            quick_replies=_json_column(row, "quick_replies", []),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),
             tracked_telemetry_repeaters=_json_column(row, "tracked_telemetry_repeaters", []),
             tracked_telemetry_contacts=_json_column(row, "tracked_telemetry_contacts", []),

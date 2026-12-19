@@ -60,6 +60,7 @@ from app.radio_sync import (
     stop_telemetry_collect,
 )
 from app.routers import (
+    backups,
     changelog,
     channels,
     contacts,
@@ -78,6 +79,7 @@ from app.routers import (
     ws,
 )
 from app.security import add_optional_basic_auth_middleware, add_same_origin_middleware
+from app.services.backups import backup_monitor
 from app.services.favorite_watch import favorite_watch_monitor
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
@@ -123,6 +125,7 @@ async def lifespan(app: FastAPI):
     await start_radio_stats_sampling()
     repeater_health_monitor.start()
     favorite_watch_monitor.start()
+    backup_monitor.start()
 
     # Always start connection monitor (even if initial connection failed)
     await radio_manager.start_connection_monitor()
@@ -154,6 +157,7 @@ async def lifespan(app: FastAPI):
     await stop_radio_stats_sampling()
     await repeater_health_monitor.stop()
     await favorite_watch_monitor.stop()
+    await backup_monitor.stop()
     await stop_periodic_advert()
     await stop_periodic_sync()
     await stop_telemetry_collect()
@@ -223,6 +227,7 @@ app.include_router(read_state.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
 app.include_router(statistics.router, prefix="/api")
 app.include_router(changelog.router, prefix="/api")
+app.include_router(backups.router, prefix="/api")
 app.include_router(push.router, prefix="/api")
 app.include_router(ws.router, prefix="/api")
 

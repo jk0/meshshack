@@ -389,6 +389,9 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/statistics/repeater-health` | Per-repeater share of channel traffic heard through it, last 6 hours against the 7 days before; `quiet` when it fell below half its usual share (stored paths only, no radio traffic) |
 | GET | `/api/messages/export` | Download one conversation (`type`, `conversation_key`) as `format=markdown` or `csv`, oldest first, times in `tz` (IANA, default UTC); streamed a page at a time |
 | POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message (earlier messages in the same second stay read); returns `state_key`, `last_read_at`, `unread_count` and broadcasts `read_state` with `unread_from_id` so other tabs keep it unread |
+| GET | `/api/backups` | Database backups in `backups/` beside the database, newest first (`name`, `size`, `created_at`) |
+| POST | `/api/backups` | Take a backup now (SQLite online backup, consistent while the app writes) |
+| GET | `/api/backups/{name}` | Download one backup; only `meshcore-YYYYMMDD-HHMMSS.db` names are served |
 | GET | `/api/messages/dm-retries` | DMs whose background delivery retries are still running: `{max_attempts, retries: {message_id: attempt}}`, so a reloaded page shows them in progress |
 | DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it; stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
 | POST | `/api/messages/channel/{message_id}/resend` | Resend channel message (default: byte-perfect within 30s; `?new_timestamp=true`: fresh timestamp, no time limit, creates new message row) |

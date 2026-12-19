@@ -150,7 +150,15 @@ interface DecryptResult {
   message: string;
 }
 
+export interface BackupEntry {
+  name: string;
+  size: number;
+  created_at: number;
+}
+
 export const api = {
+  getBackups: () => fetchJson<BackupEntry[]>('/backups'),
+  createBackup: () => fetchJson<BackupEntry>('/backups', { method: 'POST' }),
   // Health
   getHealth: () => fetchJson<HealthStatus>('/health'),
 

@@ -11,7 +11,9 @@ def _record(msg: str) -> logging.LogRecord:
 
 def test_library_advice_lines_are_dropped():
     advice = _LibraryAdviceFilter()
-    assert not advice.filter(_record("*** please consider using send_login_sync instead of send_login"))
+    assert not advice.filter(
+        _record("*** please consider using send_login_sync instead of send_login")
+    )
     assert advice.filter(_record("Serial Connection started"))
 
 

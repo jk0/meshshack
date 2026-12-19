@@ -47,6 +47,8 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Search for hashtag channel names when you do not have their keys yet.
 - Send packets, messages, and repeater telemetry to MQTT, Home Assistant, LetsMesh, MeshRank, SQS, and Apprise.
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
+- Get RemoteTerm's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet) by turning on **Send monitor alerts**.
+- Keep a daily database backup next to the database, and download one from Settings > Database.
 - Use 1.14+ firmware with multibyte paths.
 - See the mesh as a map or as a node graph, read repeater statistics, and more.
 

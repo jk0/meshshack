@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
 import { toast } from '../ui/sonner';
 import { api } from '../../api';
+import { BackupsPanel } from './BackupsPanel';
 import { formatTime } from '../../utils/messageParser';
 import type { AppSettings, AppSettingsUpdate, HealthStatus } from '../../types';
 
@@ -120,6 +121,10 @@ export function SettingsDatabaseSection({
           </div>
         </div>
       </div>
+
+      <Separator />
+
+      <BackupsPanel appSettings={appSettings} onSaveAppSettings={onSaveAppSettings} />
 
       <Separator />
 
