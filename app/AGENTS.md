@@ -51,7 +51,7 @@ app/
 ├── event_handlers.py    # MeshCore event subscriptions and ACK tracking
 ├── events.py            # Typed WS event payload serialization
 ├── websocket.py         # WS manager + broadcast helpers
-├── security.py          # Optional app-wide HTTP Basic auth middleware for HTTP + WS
+├── security.py          # Optional Basic auth, plus same-origin checks for writes and WS
 ├── push/                # Web Push notification subsystem
 │   ├── vapid.py                 # VAPID key generation, storage, caching
 │   ├── send.py                  # pywebpush wrapper (async via thread executor)
@@ -411,7 +411,7 @@ Note: MQTT, community MQTT, and bot configs were migrated to the `fanout_configs
 ## Security Posture (intentional)
 
 - No per-user authn/authz model; optionally, operators may enable app-wide HTTP Basic auth for both HTTP and WS entrypoints.
-- No CORS restriction (`*`).
+- No wildcard CORS. `SameOriginMiddleware` rejects cross-origin unsafe HTTP methods and every cross-origin WebSocket handshake. A missing `Origin` is allowed. `MESHCORE_ALLOWED_ORIGINS` opts specific origins back in. `X-Forwarded-Host` counts only for loopback and single-label upstreams unless `MESHCORE_TRUST_FORWARDED_HOST=true`.
 - Bot code executes user-provided Python via `exec()`.
 
 These are product decisions for trusted-network deployments; do not flag as accidental vulnerabilities.
@@ -473,6 +473,7 @@ tests/
 ├── test_repository.py          # Data access layer
 ├── test_room_routes.py         # Room-server login/status/telemetry/ACL endpoints
 ├── test_rx_log_data.py         # on_rx_log_data event handler integration
+├── test_same_origin.py         # Cross-origin write and WebSocket rejection
 ├── test_security.py            # Optional Basic Auth middleware / config behavior
 ├── test_send_messages.py       # Outgoing messages, bot triggers, concurrent sends
 ├── test_settings_router.py     # Settings endpoints, advert validation

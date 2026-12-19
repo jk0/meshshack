@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     skip_post_connect_sync: bool = False
     basic_auth_username: str = ""
     basic_auth_password: str = ""
+    # Comma-separated full origins (https://ha.example) allowed to call the API
+    # from another site. Empty keeps browser writes and WebSockets same-origin.
+    allowed_origins: str = ""
+    # Honor X-Forwarded-Host even when Host is a public name. Leave this off
+    # unless a proxy rewrites Host to a non-loopback address and the app port
+    # is reachable only through that proxy.
+    trust_forwarded_host: bool = False
     vapid_subject: str = "mailto:noreply@meshcore.local"
 
     @model_validator(mode="after")
@@ -54,6 +61,11 @@ class Settings(BaseSettings):
                 "MESHCORE_BASIC_AUTH_USERNAME and MESHCORE_BASIC_AUTH_PASSWORD "
                 "must be set together."
             )
+        # Import here so config can validate the allowlist without a module cycle
+        # through middleware setup.
+        from app.security import parse_allowed_origins
+
+        parse_allowed_origins(self.allowed_origins)
         return self
 
     @property

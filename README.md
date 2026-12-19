@@ -53,7 +53,9 @@ Anyone who can open the app can run Python code on the server through the bots. 
 - **No bots:** set `MESHCORE_DISABLE_BOTS=true`. The server then runs no bot code and refuses bot configuration changes through the API.
 - **A reverse proxy:** for stronger access control, put the app behind a proxy such as Nginx. User accounts and permissions are not part of this app.
 
-The CORS policy of the app accepts all origins. This is a deliberate choice for trusted networks. As a result, Basic auth does not reliably stop JavaScript on other websites from reaching the app.
+The pages shipped with the app call the API on the same origin. The server rejects browser requests from other websites that change state, and it rejects their WebSocket connections. Another site therefore cannot reuse a browser session that is logged in to the app, including one that has stored Basic auth. curl, scripts, and other clients that do not send an Origin header are unaffected.
+
+A reverse proxy has to forward the browser's Host header. The [advanced setup guide](README_ADVANCED.md#sub-path-reverse-proxy) shows the Nginx settings. To allow a specific other website, set `MESHCORE_ALLOWED_ORIGINS` to its origin, for example `https://ha.example`.
 
 > [!WARNING]
 > RemoteTerm takes full control of the radio. When you connect a radio, RemoteTerm imports all of its contacts and channels. After that, RemoteTerm decides which contacts are stored on the radio. If you often move one radio between different apps, or want the radio to keep its own favorites and channels, RemoteTerm is a poor fit.
@@ -285,6 +287,8 @@ You configure RemoteTerm with environment variables. Use only one radio connecti
 | `MESHCORE_DISABLE_BOTS` | false | Turns off the bot system. No bot code runs, and the API refuses bot configuration changes. Basic auth gives better protection. |
 | `MESHCORE_BASIC_AUTH_USERNAME` | | Username for HTTP Basic auth on the whole app. Set it together with `MESHCORE_BASIC_AUTH_PASSWORD`. |
 | `MESHCORE_BASIC_AUTH_PASSWORD` | | Password for HTTP Basic auth on the whole app. Set it together with `MESHCORE_BASIC_AUTH_USERNAME`. |
+| `MESHCORE_ALLOWED_ORIGINS` | | Comma-separated origins that may call the API from another website, such as `https://ha.example`. Leave this empty for normal use. |
+| `MESHCORE_TRUST_FORWARDED_HOST` | false | Trust `X-Forwarded-Host` when a proxy rewrites `Host` to something other than loopback or a single-label upstream name. Set this only when the app port is reachable through that proxy. |
 | `MESHCORE_VAPID_SUBJECT` | `mailto:noreply@meshcore.local` | Contact for Web Push (the VAPID `sub` claim). It must start with `mailto:` or `https:`. Apple rejects the `.local` default, so for iOS and Safari, set a real address, for example `mailto:you@example.com`. |
 
 Examples:

@@ -80,6 +80,8 @@ RemoteTerm works behind a reverse proxy that serves it under a sub-path (e.g. `/
 
 - The proxy must ensure the sub-path URL has a **trailing slash**. If a user visits `/meshcore` (no slash), relative paths break. Most proxies handle this automatically; for Nginx, a `location /meshcore/ { ... }` block (note the trailing slash) does the right thing.
 - For correct PWA install behavior, the proxy should forward `X-Forwarded-Prefix` (set to the sub-path, e.g. `/meshcore`) so the web manifest generates correct `start_url` and `scope` values. `X-Forwarded-Proto` and `X-Forwarded-Host` are also respected for origin resolution.
+- Forward the browser's `Host` header. The server compares it with the browser `Origin` on requests that change state and on WebSocket handshakes. In Nginx, set `proxy_set_header Host $host;`. A plain `proxy_pass` rewrites `Host` to the upstream address, so same-origin browser actions then fail.
+- If the proxy rewrites `Host` to loopback (`127.0.0.1`) or a single-label name such as a Docker service, also set `proxy_set_header X-Forwarded-Host $host;` and overwrite any client-supplied value. Do not append it. For any other upstream address, set `MESHCORE_TRUST_FORWARDED_HOST=true` and do not publish the app port except through the proxy. Browsers are allowed to set `X-Forwarded-Host` on ordinary requests.
 
 ## HTTPS
 

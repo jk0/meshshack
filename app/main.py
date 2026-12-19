@@ -40,7 +40,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
@@ -77,7 +76,7 @@ from app.routers import (
     statistics,
     ws,
 )
-from app.security import add_optional_basic_auth_middleware
+from app.security import add_optional_basic_auth_middleware, add_same_origin_middleware
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.version_info import get_app_build_info
@@ -171,13 +170,6 @@ add_optional_basic_auth_middleware(app, server_settings)
 # Level 5, not Starlette's default 9: on a 550 KB contacts page, level 9 costs
 # 13 ms of event-loop CPU for a body only 5% smaller than level 5's 4 ms.
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=5)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 @app.exception_handler(RadioDisconnectedError)
@@ -204,6 +196,10 @@ async def log_server_errors(request: Request, call_next):
         logger.error("HTTP %d on %s %s", response.status_code, request.method, request.url.path)
     return response
 
+
+# Outermost: a browser on another site must not reuse this origin's credentials
+# or open the live WebSocket. Added last so it runs before auth and routing.
+add_same_origin_middleware(app, server_settings)
 
 # API routes - all prefixed with /api for production compatibility
 app.include_router(health.router, prefix="/api")

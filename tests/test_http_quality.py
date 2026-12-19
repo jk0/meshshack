@@ -5,6 +5,29 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+def test_cross_origin_preflight_does_not_approve_credentials():
+    with TestClient(app) as client:
+        response = client.options(
+            "/api/health",
+            headers={
+                "Origin": "https://attacker.example",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+
+    assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-credentials" not in response.headers
+
+
+def test_real_app_rejects_cross_origin_post():
+    with TestClient(app) as client:
+        response = client.post("/api/health", headers={"Origin": "https://attacker.example"})
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Cross-origin request blocked"}
+    assert "access-control-allow-origin" not in response.headers
+
+
 def test_openapi_json_is_gzipped_when_client_accepts_gzip():
     with TestClient(app) as client:
         response = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})

@@ -120,6 +120,19 @@ class TestBasicAuthConfiguration:
             )
 
 
+class TestAllowedOrigins:
+    """The cross-origin allowlist is a list of full origins, never a wildcard."""
+
+    def test_allowed_origins_default_to_empty(self):
+        s = Settings(serial_port="", tcp_host="", ble_address="")
+        assert s.allowed_origins == ""
+        assert s.trust_forwarded_host is False
+
+    def test_wildcard_allowed_origins_are_rejected(self):
+        with pytest.raises(ValidationError, match="MESHCORE_ALLOWED_ORIGINS"):
+            Settings(serial_port="", tcp_host="", ble_address="", allowed_origins="*")
+
+
 class TestExperimentalAliases:
     """Ensure exact-name experimental env vars still map into settings."""
 
