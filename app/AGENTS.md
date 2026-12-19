@@ -418,7 +418,7 @@ Note: MQTT, community MQTT, and bot configs were migrated to the `fanout_configs
 ## Security Posture (intentional)
 
 - No per-user authn/authz model; optionally, operators may enable app-wide HTTP Basic auth for both HTTP and WS entrypoints.
-- No wildcard CORS. `SameOriginMiddleware` rejects cross-origin unsafe HTTP methods and every cross-origin WebSocket handshake. A missing `Origin` is allowed. `MESHCORE_ALLOWED_ORIGINS` opts specific origins back in. `X-Forwarded-Host` counts only for loopback and single-label upstreams unless `MESHCORE_TRUST_FORWARDED_HOST=true`.
+- No wildcard CORS. `SameOriginMiddleware` rejects cross-origin unsafe HTTP methods and every cross-origin WebSocket handshake. A missing `Origin` is allowed. `MESHCORE_ALLOWED_ORIGINS` opts specific origins back in. `X-Forwarded-Host` counts only for loopback and single-label upstreams unless `MESHCORE_TRUST_FORWARDED_HOST=true`. `MESHCORE_ALLOWED_HOSTS`, when set, installs `AllowedHostsMiddleware` outermost: other `Host` values get 421, which stops DNS rebinding (where Origin and Host match).
 - Bot code executes user-provided Python via `exec()`.
 
 These are product decisions for trusted-network deployments; do not flag as accidental vulnerabilities.

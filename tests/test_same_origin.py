@@ -373,3 +373,37 @@ class TestRefusedHandshakeLogNoise:
             return _refused_handshake_filter.filter(self._record("Exception in ASGI application"))
 
         assert contextvars.copy_context().run(other_error_after_refusal) is True
+
+
+class TestAllowedHosts:
+    """MESHCORE_ALLOWED_HOSTS stops DNS rebinding, where Origin and Host match."""
+
+    def test_rebinding_host_is_refused_even_with_matching_origin(self):
+        client = TestClient(_build_app(allowed_hosts="godric.lan"))
+        response = client.post(
+            "/action",
+            headers={"host": "evil.example:8000", "origin": "http://evil.example:8000"},
+        )
+        assert response.status_code == 421
+
+    def test_listed_host_and_loopback_are_served(self):
+        client = TestClient(_build_app(allowed_hosts="godric.lan, 192.168.1.10:8000"))
+        assert client.get("/action", headers={"host": "godric.lan:8000"}).status_code == 200
+        assert client.get("/action", headers={"host": "192.168.1.10:8000"}).status_code == 200
+        assert client.get("/action", headers={"host": "192.168.1.10:9000"}).status_code == 421
+        assert client.get("/action", headers={"host": "127.0.0.1:8000"}).status_code == 200
+        assert client.get("/action", headers={"host": "localhost"}).status_code == 200
+
+    def test_rebinding_websocket_is_refused(self):
+        client = TestClient(_build_app(allowed_hosts="godric.lan"))
+        with pytest.raises(WebSocketDenialResponse):
+            with client.websocket_connect("/ws", headers={"host": "evil.example"}):
+                pass
+
+    def test_unset_answers_any_host(self):
+        client = TestClient(_build_app())
+        assert client.get("/action", headers={"host": "anything.example"}).status_code == 200
+
+    def test_invalid_entry_is_rejected_at_startup(self):
+        with pytest.raises(ValidationError):
+            _settings(allowed_hosts="bad host name:99999")

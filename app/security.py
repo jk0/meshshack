@@ -381,6 +381,74 @@ def _origin_header_value(origin: _Origin) -> str:
     return f"{origin.scheme}://{host}{port}"
 
 
+def parse_allowed_hosts(value: str) -> tuple[tuple[str, int | None], ...]:
+    """Parse MESHCORE_ALLOWED_HOSTS: comma-separated host or host:port."""
+    hosts: list[tuple[str, int | None]] = []
+    for raw in value.split(","):
+        token = raw.strip().lower()
+        if not token:
+            continue
+        parsed = _parse_host_header(token)
+        if parsed is None:
+            raise ValueError(f"Invalid entry in MESHCORE_ALLOWED_HOSTS: {raw.strip()!r}")
+        hosts.append(parsed)
+    return tuple(hosts)
+
+
+class AllowedHostsMiddleware:
+    """Refuse requests whose Host header is not one this server answers to.
+
+    Loopback hosts are always allowed, so health checks and a local browser
+    keep working. Requests with no Host header (rare; HTTP/1.0 tools) pass.
+    """
+
+    def __init__(self, app, *, allowed_hosts: tuple[tuple[str, int | None], ...]) -> None:
+        self.app = app
+        self.allowed_hosts = allowed_hosts
+
+    def _allows(self, scope: dict[str, Any]) -> bool:
+        host_header = _first_header(scope, b"host")
+        if not host_header:
+            return True
+        parsed = _parse_host_header(host_header.strip().lower())
+        if parsed is None:
+            return False
+        host, port = parsed
+        if host == "localhost":
+            return True
+        try:
+            if ipaddress.ip_address(host).is_loopback:
+                return True
+        except ValueError:
+            pass
+        return any(
+            host == allowed_host and (allowed_port is None or port == allowed_port)
+            for allowed_host, allowed_port in self.allowed_hosts
+        )
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] not in {"http", "websocket"} or self._allows(scope):
+            await self.app(scope, receive, send)
+            return
+        logger.info("Blocked request for unknown host %s", _first_header(scope, b"host"))
+        event_prefix = "http" if scope["type"] == "http" else "websocket.http"
+        if scope["type"] == "websocket":
+            _ws_refusal_sent.set(True)
+        body = b'{"detail":"Unknown host"}'
+        await send(
+            {
+                "type": f"{event_prefix}.response.start",
+                "status": 421,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"cache-control", b"no-store"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": f"{event_prefix}.response.body", "body": body})
+
+
 def add_same_origin_middleware(app, settings) -> None:
     """Install the outermost same-origin check. Call this after other middleware.
 
@@ -402,4 +470,8 @@ def add_same_origin_middleware(app, settings) -> None:
         allowed_origins=allowed_origins,
         trust_forwarded_host=settings.trust_forwarded_host,
     )
+    allowed_hosts = parse_allowed_hosts(settings.allowed_hosts)
+    if allowed_hosts:
+        # Outermost of all: a rebinding page never reaches the origin check.
+        app.add_middleware(AllowedHostsMiddleware, allowed_hosts=allowed_hosts)
     _install_refused_handshake_filter()
