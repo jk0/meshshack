@@ -60,6 +60,7 @@ interface ConversationPaneProps {
   unreadSummaryAfter?: number | null;
   reachEnabled?: boolean;
   roomKeepaliveMinutes?: number;
+  quickReplies?: string[];
   onNavigateToUnread?: (messageId: number) => void;
   targetMessageId: number | null;
   hasNewerMessages: boolean;
@@ -221,6 +222,7 @@ export function ConversationPane({
   unreadSummaryAfter = null,
   reachEnabled = false,
   roomKeepaliveMinutes = 0,
+  quickReplies,
   onNavigateToUnread,
   targetMessageId,
   hasNewerMessages,
@@ -537,6 +539,7 @@ export function ConversationPane({
           conversationType={activeConversation.type}
           senderName={config?.name}
           draftKey={`${activeConversation.type}-${activeConversation.id}`}
+          quickReplies={quickReplies}
           placeholder={
             !health?.radio_connected
               ? 'Radio not connected'

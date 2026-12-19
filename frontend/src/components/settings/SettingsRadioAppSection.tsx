@@ -11,6 +11,7 @@ import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
 import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
+import { QuickRepliesEditor } from './QuickRepliesEditor';
 import { WatchWordsEditor } from './WatchWordsEditor';
 import type {
   AppSettings,
@@ -167,6 +168,13 @@ export function SettingsRadioAppSection({
       <WatchWordsEditor
         words={appSettings.watch_words ?? []}
         onSave={(watch_words) => onSaveAppSettings({ watch_words })}
+      />
+
+      <Separator />
+
+      <QuickRepliesEditor
+        replies={appSettings.quick_replies ?? []}
+        onSave={(quick_replies) => onSaveAppSettings({ quick_replies })}
       />
 
       <Separator />

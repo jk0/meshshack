@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Button } from './ui/button';
+import { QuickReplyMenu } from './QuickReplyMenu';
 import { toast } from './ui/sonner';
 import { cn } from '@/lib/utils';
 import {
@@ -48,6 +49,8 @@ interface MessageInputProps {
   senderName?: string;
   /** Saves unsent text under this key, per conversation, across reloads. */
   draftKey?: string;
+  /** Saved replies offered beside the box; picking one fills it in. */
+  quickReplies?: string[];
 }
 
 type LimitState = 'normal' | 'warning' | 'danger' | 'error';
@@ -58,7 +61,7 @@ export interface MessageInputHandle {
 }
 
 export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(function MessageInput(
-  { onSend, disabled, placeholder, conversationType, senderName, draftKey },
+  { onSend, disabled, placeholder, conversationType, senderName, draftKey, quickReplies = [] },
   ref
 ) {
   const [text, setText] = useState(() => loadDraft(draftKey));
@@ -248,6 +251,14 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             'disabled:cursor-not-allowed disabled:opacity-50 md:text-sm'
           )}
           style={{ minHeight: '40px', maxHeight: '160px' }}
+        />
+        <QuickReplyMenu
+          replies={quickReplies}
+          disabled={disabled}
+          onPick={(reply) => {
+            setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${reply}` : reply));
+            textareaRef.current?.focus();
+          }}
         />
         <Button type="submit" disabled={disabled || !canSubmit} className="flex-shrink-0">
           Send
