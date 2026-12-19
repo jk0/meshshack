@@ -34,6 +34,7 @@ import { PathModal } from './PathModal';
 import { RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { toast } from './ui/sonner';
 import { handleKeyboardActivate } from '../utils/a11y';
+import { roomMessageTime } from '../utils/roomMessageOrder';
 import { Smile } from 'lucide-react';
 import { Virtualizer, type VirtualizerHandle } from 'virtua';
 import { cn } from '@/lib/utils';
@@ -659,6 +660,9 @@ const MessageRow = memo(function MessageRow({
   // user text that happens to contain a colon (e.g. "TEST1: TEST2").
   const { sender, content } =
     msg.type === 'PRIV' ? { sender: null, content: msg.text } : parseSenderFromText(msg.text);
+  // Rooms are ordered by the room's own timestamp (capped at receive time), so label
+  // them with the same value; other conversations show when we received the message.
+  const displayTime = isRoomServer ? roomMessageTime(msg) : msg.received_at;
   const directSenderName = msg.type === 'PRIV' && isRoomServer ? msg.sender_name || null : null;
   const channelSenderName = msg.type === 'CHAN' ? msg.sender_name || sender : null;
   const isCorruptChannelMessage = isCorruptUnnamedChannelMessage(msg, sender);
@@ -818,7 +822,7 @@ const MessageRow = memo(function MessageRow({
                 displaySender
               )}
               <span className="font-normal text-muted-foreground ml-2 text-[0.6875rem]">
-                {formatTime(msg.received_at)}
+                {formatTime(displayTime)}
               </span>
               {!msg.outgoing && msg.paths && msg.paths.length > 0 && (
                 <HopCountBadge paths={msg.paths} variant="header" onClick={openIncomingPath} />
@@ -838,7 +842,7 @@ const MessageRow = memo(function MessageRow({
             {!showAvatar && (
               <>
                 <span className="text-[0.625rem] text-muted-foreground ml-2">
-                  {formatTime(msg.received_at)}
+                  {formatTime(displayTime)}
                 </span>
                 {!msg.outgoing && msg.paths && msg.paths.length > 0 && (
                   <HopCountBadge paths={msg.paths} variant="inline" onClick={openIncomingPath} />

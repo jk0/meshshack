@@ -40,6 +40,7 @@ import type {
 import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from './types';
 import { shouldAutoFocusInput } from './utils/autoFocusInput';
 import { getContactDisplayName } from './utils/pubkey';
+import { compareRoomMessages } from './utils/roomMessageOrder';
 
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -353,18 +354,14 @@ export function App() {
   }, [activeConversation?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Room servers replay stored history as a burst of DMs, all arriving with similar received_at
-  // but spanning a wide range of sender_timestamps. Sort by sender_timestamp for room contacts
-  // so the display reflects the original send order rather than our radio's receipt order.
+  // but spanning a wide range of sender_timestamps. Sort by the room's timestamp (capped at our
+  // receive time, in case the room's clock runs fast) so the display reflects send order.
   const activeContactIsRoom =
     activeConversation?.type === 'contact' &&
     contacts.find((c) => c.public_key === activeConversation.id)?.type === CONTACT_TYPE_ROOM;
   const sortedMessages = useMemo(() => {
     if (!activeContactIsRoom || messages.length === 0) return messages;
-    return [...messages].sort((a, b) => {
-      const aTs = a.sender_timestamp ?? a.received_at;
-      const bTs = b.sender_timestamp ?? b.received_at;
-      return aTs !== bTs ? aTs - bTs : a.id - b.id;
-    });
+    return [...messages].sort(compareRoomMessages);
   }, [activeContactIsRoom, messages]);
 
   const {
