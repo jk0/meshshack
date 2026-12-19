@@ -31,6 +31,8 @@ class BasicAuthMiddleware:
         self.username = username
         self.password = password
         self.realm = realm
+        self._username_bytes = username.encode("utf-8")
+        self._password_bytes = password.encode("utf-8")
         self._challenge_value = f'Basic realm="{realm}", charset="UTF-8"'.encode("latin-1")
 
     def _is_authorized(self, scope: dict[str, Any]) -> bool:
@@ -54,9 +56,12 @@ class BasicAuthMiddleware:
         if not sep:
             return False
 
-        return secrets.compare_digest(username, self.username) and secrets.compare_digest(
-            password, self.password
-        )
+        # compare_digest() raises TypeError on non-ASCII str input, which used to
+        # turn a mistyped accented password into a 500. Compare UTF-8 bytes, and
+        # evaluate both comparisons so timing doesn't reveal a correct username.
+        username_ok = secrets.compare_digest(username.encode("utf-8"), self._username_bytes)
+        password_ok = secrets.compare_digest(password.encode("utf-8"), self._password_bytes)
+        return username_ok and password_ok
 
     async def _send_unauthorized(self, send, event_prefix: str) -> None:
         """Send a 401; event_prefix is "http" or "websocket.http" (WS denial response)."""

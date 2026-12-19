@@ -96,3 +96,21 @@ def test_websocket_handshake_is_allowed_with_valid_basic_auth_credentials():
     with TestClient(app) as client:
         with client.websocket_connect("/ws", headers=_auth_header("mesh", "secret")) as websocket:
             assert websocket.receive_json() == {"ok": True}
+
+
+def test_non_ascii_credentials_get_401_not_500():
+    app = _build_app(username="mesh", password="secret")
+
+    with TestClient(app) as client:
+        response = client.get("/protected", headers=_auth_header("mesh", "sécret"))
+
+    assert response.status_code == 401
+
+
+def test_non_ascii_configured_password_is_accepted():
+    app = _build_app(username="mesh", password="sécret")
+
+    with TestClient(app) as client:
+        response = client.get("/protected", headers=_auth_header("mesh", "sécret"))
+
+    assert response.status_code == 200
