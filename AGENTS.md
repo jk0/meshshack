@@ -12,7 +12,7 @@ This is jk0's fork (`origin` = jk0/remoteterm-meshcore) of statico/remoteterm-me
 
 ## Important Rules
 
-**NEVER make git commits.** A human must make all commits. You may stage files and prepare commit messages, but do not run `git commit`.
+**Commit only when the fork owner asks.** Upstream's rule is that a human makes every commit; in this fork, commits are made on the owner's explicit request and carry only the owner's name.
 
 If instructed to "run all tests" or "get ready for a commit" or other summative, work ending directives, run:
 
