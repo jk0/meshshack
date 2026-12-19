@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState, type Ref } from 'react';
 
 import { ChatHeader } from './ChatHeader';
 import { ChannelUnreadSummaryBanner } from './ChannelUnreadSummaryBanner';
+import { roomClockFastBySeconds } from '../utils/roomMessageOrder';
 import { MessageInput, type MessageInputHandle } from './MessageInput';
 import { MessageList } from './MessageList';
 import { RawPacketFeedView } from './RawPacketFeedView';
@@ -130,6 +131,29 @@ function ContactResolutionBanner({ variant }: { variant: 'unknown-full-key' | 'p
   );
 }
 
+function formatClockOffset(seconds: number): string {
+  if (seconds < 90) return `${seconds} seconds`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)} minutes`;
+  return `${Math.round(seconds / 3600)} hours`;
+}
+
+/** The room server's clock runs fast, which puts replies above the posts they answer. */
+function RoomClockBanner({ fastBySeconds }: { fastBySeconds: number }) {
+  return (
+    <div
+      role="status"
+      className="mx-4 mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
+    >
+      <span className="font-medium">
+        This room&apos;s clock is about {formatClockOffset(fastBySeconds)} fast.
+      </span>{' '}
+      RemoteTerm keeps posts in order, but other apps may show replies above the posts they answer.
+      A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room server, then
+      send <code className="rounded bg-muted px-1">clock sync</code> from an admin login.
+    </div>
+  );
+}
+
 export function ConversationPane({
   activeConversation,
   contacts,
@@ -213,6 +237,10 @@ export function ConversationPane({
     }
     return latest;
   }, [activeContactIsRoom, messages]);
+  const roomClockFastBy = useMemo(
+    () => (activeContactIsRoom ? roomClockFastBySeconds(messages) : null),
+    [activeContactIsRoom, messages]
+  );
   // No reset on conversation change: the room panel is keyed per room and
   // reports its own state on mount. A reset effect here would run after the
   // child's report (parent effects fire last) and hide an already-synced room.
@@ -384,6 +412,9 @@ export function ConversationPane({
             onAuthenticatedChange={setRoomAuthenticated}
           />
         </Suspense>
+      )}
+      {showRoomChat && roomClockFastBy !== null && (
+        <RoomClockBanner fastBySeconds={roomClockFastBy} />
       )}
       {showRoomChat && <div data-toast-anchor="conversation" aria-hidden="true" />}
       {showRoomChat && (

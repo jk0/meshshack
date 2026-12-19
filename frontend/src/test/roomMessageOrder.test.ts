@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Message } from '../types';
-import { compareRoomMessages, roomMessageTime } from '../utils/roomMessageOrder';
+import {
+  compareRoomMessages,
+  roomClockFastBySeconds,
+  roomMessageTime,
+} from '../utils/roomMessageOrder';
 
 const T = (hms: string) => {
   const [h, m, s] = hms.split(':').map(Number);
@@ -55,5 +59,41 @@ describe('room message ordering (#30)', () => {
     const b = msg(4, '10:00:00', '10:00:00');
 
     expect([a, b].sort(compareRoomMessages).map((m) => m.id)).toEqual([4, 5]);
+  });
+});
+
+describe('roomClockFastBySeconds', () => {
+  const post = (id: number, sent: number, received: number, outgoing = false): Message =>
+    ({
+      id,
+      type: 'PRIV',
+      conversation_key: 'room',
+      text: 'x',
+      sender_timestamp: sent,
+      received_at: received,
+      paths: null,
+      txt_type: 0,
+      signature: null,
+      sender_key: null,
+      outgoing,
+      acked: 0,
+      sender_name: 'Hill',
+    }) as Message;
+
+  it('reports a room stamping posts after they arrived', () => {
+    expect(
+      roomClockFastBySeconds([post(1, 1080, 1000), post(2, 2081, 2000), post(3, 3079, 3000)])
+    ).toBe(80);
+  });
+
+  it('ignores replayed history (old stamps) and normal delivery delay', () => {
+    expect(
+      roomClockFastBySeconds([post(1, 100, 5000), post(2, 4990, 5000), post(3, 6000, 6002)])
+    ).toBeNull();
+  });
+
+  it('needs more than one fast post, and ignores our own', () => {
+    expect(roomClockFastBySeconds([post(1, 1080, 1000)])).toBeNull();
+    expect(roomClockFastBySeconds([post(1, 1080, 1000), post(2, 2090, 2000, true)])).toBeNull();
   });
 });
