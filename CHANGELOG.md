@@ -1,3 +1,9 @@
+## [3.31.0+jk0.3] - 2026-12-20
+
+* Feature: Web Push for mentions in any channel. A new switch under Watch Words sends a push notification when a channel message contains @[your name] or a watch word, also in channels without push turned on and in muted ones, so no external notification app is needed
+* Feature: watch words accept {name} for your radio's name. {name} on its own catches any message containing it, such as "KE4RNY Mobile", and it follows a rename
+* Feature: Apprise, Pushover and Pushbullet integrations have their own Keywords list for "Only channel messages that mention me", with {name} too
+
 ## [3.31.0+jk0.2] - 2026-12-20
 
 * Bugfix: on messages you send, the mesh visualizer and the route popup name the repeater next to your radio when it shares a short path hash (such as "10") with others and is the only one of them you hear directly. jk0.5 did this only for messages you receive
