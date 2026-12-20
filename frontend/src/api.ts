@@ -104,7 +104,38 @@ export function isAuthExpiredResponse(
 ): boolean {
   if (res.status === 401) return true;
   // A login proxy that redirects to its sign-in page answers JSON calls with HTML.
-  return res.redirected && (res.headers.get('content-type') ?? '').includes('text/html');
+  return res.redirected && (res.headers?.get('content-type') ?? '').includes('text/html');
+}
+
+const MAX_ERROR_TEXT = 300;
+
+/**
+ * A short message for a failed API response. FastAPI sends {"detail": ...}.
+ * Anything else, such as a reverse proxy's HTML error page while RemoteTerm
+ * restarts, is summarized instead of shown raw.
+ */
+export function describeErrorResponse(
+  res: Pick<Response, 'status' | 'statusText' | 'headers'>,
+  body: string
+): string {
+  try {
+    const parsed = JSON.parse(body);
+    if (parsed && typeof parsed.detail === 'string' && parsed.detail) return parsed.detail;
+    if (parsed && parsed.detail !== undefined) return JSON.stringify(parsed.detail);
+  } catch {
+    // Not JSON
+  }
+  const status = `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`;
+  const isHtml =
+    (res.headers?.get('content-type') ?? '').includes('text/html') ||
+    /^\s*<(!doctype|html)/i.test(body);
+  if (isHtml || !body.trim()) {
+    return [502, 503, 504].includes(res.status)
+      ? `RemoteTerm could not be reached (${status}). It may be restarting; try again in a moment.`
+      : status;
+  }
+  const text = body.trim();
+  return text.length > MAX_ERROR_TEXT ? `${text.slice(0, MAX_ERROR_TEXT)}…` : text;
 }
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
@@ -122,17 +153,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const errorText = await res.text();
-    // FastAPI returns errors as {"detail": "message"}, extract the message
-    let errorMessage = errorText || res.statusText;
-    try {
-      const errorJson = JSON.parse(errorText);
-      if (errorJson.detail) {
-        errorMessage = errorJson.detail;
-      }
-    } catch {
-      // Not JSON, use raw text
-    }
-    throw new ApiError(errorMessage, res.status);
+    throw new ApiError(describeErrorResponse(res, errorText), res.status);
   }
   return res.json();
 }
