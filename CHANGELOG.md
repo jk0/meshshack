@@ -1,3 +1,8 @@
+## [3.31.0+jk0.7] - 2026-12-20
+
+* Feature: Basic auth locks out a client after 10 wrong passwords in 10 minutes, for 15 minutes. A good login clears the count, and a browser's first request without credentials does not count. Behind a proxy or tunnel on the same machine or network (cloudflared, Nginx, Caddy), the client is the address the proxy reports
+* Feature: notifications are rate limited per conversation. A conversation with its bell on notifies at most once a minute, and the messages in between are summed up in one "N more new messages" notification. Mentions and DMs notify right away, up to 5 a minute per conversation, so a flood is summed up too. Applies to Web Push and desktop notifications
+
 ## [3.31.0+jk0.6] - 2026-12-20
 
 * Bugfix: room notifications name the room. The title is the room ("New post in <room>" on the desktop) and the text starts with the author, instead of "Message from <author>" with no room
