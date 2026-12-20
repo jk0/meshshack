@@ -136,13 +136,14 @@ Push notifications via Apprise library. Config blob:
 - `urls` — newline-separated Apprise notification service URLs
 - `preserve_identity` — suppress Discord webhook name/avatar override
 - `include_outgoing` — when true, RemoteTerm-originated manual and bot-sent messages are forwarded to Apprise; missing/false preserves the legacy incoming-only behavior
-- `mentions_only` — when true, incoming channel messages are sent only if they contain `@[radio name]` (case-insensitive); none are sent while the radio name is unknown. DMs and outgoing messages are unaffected. Missing/false sends everything in scope
+- `mentions_only` — when true, incoming channel messages are sent only if they contain `@[radio name]`, a global watch word, or one of `keywords` (all case-insensitive substring matches). DMs and outgoing messages are unaffected. Missing/false sends everything in scope
+- `keywords` — optional list (at most 30, 100 characters each) of extra words for this integration only; `{name}` is replaced by the radio's name, and a keyword using it is skipped while the name is unknown
 - `channel_mentions_only` — optional `{channel_key: bool}` overriding `mentions_only` per channel. A channel set to "None" in the UI is excluded through `scope.messages` instead
 - `include_path` — include routing path in notification body
 - Channel notifications normalize stored message text by stripping a leading `"{sender_name}: "` prefix when it matches the payload sender so alerts do not duplicate the name.
 
 ### pushbullet, pushover (apprise_mod.py)
-Named integrations with their own credential fields, delivered through `AppriseModule` as plain text without the path. Config blob: `access_token` (Pushbullet) or `user_key` + `app_token` (Pushover), plus `mentions_only`, `channel_mentions_only` and `include_outgoing`. New integrations in the UI start with `mentions_only` on.
+Named integrations with their own credential fields, delivered through `AppriseModule` as plain text without the path. Config blob: `access_token` (Pushbullet) or `user_key` + `app_token` (Pushover), plus `mentions_only`, `keywords`, `channel_mentions_only` and `include_outgoing`. New integrations in the UI start with `mentions_only` on.
 
 ### sqs (sqs.py)
 Amazon SQS delivery. Config blob:

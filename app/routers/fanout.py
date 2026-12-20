@@ -277,11 +277,39 @@ def _validate_bot_config(config: dict) -> None:
 def _validate_mention_filters(config: dict) -> None:
     """Normalize the mentions-only default and validate its per-channel overrides."""
     config["mentions_only"] = bool(config.get("mentions_only", False))
+    config["keywords"] = _clean_keywords(config.get("keywords", []))
     overrides = config.get("channel_mentions_only", {})
     if not isinstance(overrides, dict) or not all(isinstance(v, bool) for v in overrides.values()):
         raise HTTPException(
             status_code=400, detail="channel_mentions_only must map channel keys to booleans"
         )
+
+
+MAX_KEYWORDS = 30
+MAX_KEYWORD_LENGTH = 100
+
+
+def _clean_keywords(value: object) -> list[str]:
+    """Extra words that make a channel message count as a mention for this integration."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise HTTPException(status_code=400, detail="keywords must be a list of strings")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        keyword = item.strip()
+        if not keyword or keyword.lower() in seen:
+            continue
+        if len(keyword) > MAX_KEYWORD_LENGTH:
+            raise HTTPException(
+                status_code=400, detail=f"Keywords can be at most {MAX_KEYWORD_LENGTH} characters"
+            )
+        seen.add(keyword.lower())
+        cleaned.append(keyword)
+    if len(cleaned) > MAX_KEYWORDS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_KEYWORDS} keywords")
+    return cleaned
 
 
 def _validate_apprise_config(config: dict) -> None:

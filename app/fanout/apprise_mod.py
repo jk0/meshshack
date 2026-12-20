@@ -185,13 +185,36 @@ def _send_sync(urls_raw: str, body: str, *, preserve_identity: bool, markdown: b
     return bool(notifier.notify(title="", body=body, body_format=body_fmt))
 
 
-async def _mentions_radio(text: str) -> bool:
-    """True if text @[mention]s this radio or has a watch word (same match as the Mentions pane)."""
+RADIO_NAME_PLACEHOLDER = "{name}"
+
+
+def expand_keywords(keywords: list[str], radio_name: str | None) -> list[str]:
+    """This integration's keywords, with {name} replaced by the radio's name.
+
+    A keyword that uses {name} is skipped while the name is unknown, so it
+    never turns into a bare suffix such as " Mobile".
+    """
+    expanded: list[str] = []
+    for keyword in keywords:
+        if RADIO_NAME_PLACEHOLDER in keyword:
+            if not radio_name:
+                continue
+            keyword = keyword.replace(RADIO_NAME_PLACEHOLDER, radio_name)
+        if keyword.strip():
+            expanded.append(keyword.strip())
+    return expanded
+
+
+async def _mentions_radio(text: str, keywords: list[str] | None = None) -> bool:
+    """True if text @[mention]s this radio, has a watch word (as in the Mentions
+    pane), or has one of this integration's own keywords. Case is ignored."""
     from app.repository import AppSettingsRepository
     from app.repository.messages import mention_terms_for
     from app.routers.messages import current_radio_name
 
-    terms = mention_terms_for(current_radio_name(), (await AppSettingsRepository.get()).watch_words)
+    name = current_radio_name()
+    terms = mention_terms_for(name, (await AppSettingsRepository.get()).watch_words)
+    terms += expand_keywords(keywords or [], name)
     lowered = text.lower()
     return any(term.lower() in lowered for term in terms)
 
@@ -219,7 +242,7 @@ class AppriseModule(FanoutModule):
             mentions_only
             and data.get("type") == "CHAN"
             and not data.get("outgoing")
-            and not await _mentions_radio(data.get("text") or "")
+            and not await _mentions_radio(data.get("text") or "", self.config.get("keywords"))
         ):
             return
 

@@ -723,6 +723,9 @@ describe('SettingsFanoutSection', () => {
     const mentionsOnly = screen.getByLabelText(/Only channel messages that mention me/);
     expect(mentionsOnly).not.toBeChecked();
     fireEvent.click(mentionsOnly);
+    fireEvent.change(screen.getByLabelText('Keywords'), {
+      target: { value: '{name}\n{name} Mobile' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save as Enabled' }));
 
     await waitFor(() =>
@@ -733,6 +736,7 @@ describe('SettingsFanoutSection', () => {
           preserve_identity: true,
           markdown_format: true,
           mentions_only: true,
+          keywords: ['{name}', '{name} Mobile'],
         },
         scope: { messages: 'all', raw_packets: 'none' },
         enabled: true,

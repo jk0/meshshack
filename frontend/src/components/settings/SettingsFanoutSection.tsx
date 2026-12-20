@@ -2767,23 +2767,43 @@ function MentionsOnlyCheckbox({
   config: Record<string, unknown>;
   onChange: (config: Record<string, unknown>) => void;
 }) {
+  const keywords = Array.isArray(config.keywords) ? (config.keywords as string[]) : [];
   return (
-    <label className="flex items-center gap-3 cursor-pointer">
-      <input
-        type="checkbox"
-        checked={config.mentions_only === true}
-        onChange={(e) => onChange({ ...config, mentions_only: e.target.checked })}
-        className="h-4 w-4 rounded border-border"
-      />
-      <div>
-        <span className="text-sm">Only channel messages that mention me</span>
+    <div className="space-y-3">
+      <label className="flex items-center gap-3 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={config.mentions_only === true}
+          onChange={(e) => onChange({ ...config, mentions_only: e.target.checked })}
+          className="h-4 w-4 rounded border-border"
+        />
+        <div>
+          <span className="text-sm">Only channel messages that mention me</span>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Send channel messages only when they contain <code>@[your radio name]</code>, one of
+            your watch words, or one of the keywords below. DMs and RemoteTerm-sent messages are not
+            affected. This is the default; you can choose per channel below.
+          </p>
+        </div>
+      </label>
+      <div className="space-y-1.5 pl-7">
+        <Label htmlFor="fanout-mention-keywords">Keywords</Label>
+        <textarea
+          id="fanout-mention-keywords"
+          rows={3}
+          placeholder={'{name}\n{name} Mobile'}
+          value={keywords.join('\n')}
+          onChange={(e) => onChange({ ...config, keywords: e.target.value.split('\n') })}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
+        />
         <p className="text-[0.8125rem] text-muted-foreground">
-          Send channel messages only when they contain <code>@[your radio name]</code>. None are
-          sent while the radio name is unknown. DMs and RemoteTerm-sent messages are not affected.
-          This is the default; you can choose per channel below.
+          One per line, for this integration only. A channel message containing any of them counts
+          as a mention; case is ignored. <code>{'{name}'}</code> is your radio&apos;s name, so{' '}
+          <code>{'{name}'}</code> catches it without the @ and <code>{'{name} Mobile'}</code>{' '}
+          catches your mobile.
         </p>
       </div>
-    </label>
+    </div>
   );
 }
 

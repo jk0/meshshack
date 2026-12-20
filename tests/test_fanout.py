@@ -1179,6 +1179,53 @@ class TestAppriseModule:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
+        ("name", "text", "sent"),
+        [
+            ("KE4RNY", "Al: KE4RNY you there?", True),
+            ("KE4RNY", "Al: heard ke4rny mobile on 2m", True),
+            ("KE4RNY", "Al: the BBQ is at noon", True),
+            ("KE4RNY", "Al: hi", False),
+            ("", "Al: hi Mobile", False),
+        ],
+    )
+    async def test_mentions_only_counts_integration_keywords(self, test_db, name, text, sent):
+        from unittest.mock import patch as _patch
+
+        from app.fanout.apprise_mod import AppriseModule
+
+        config = {
+            "urls": "json://localhost",
+            "mentions_only": True,
+            "keywords": ["{name}", "{name} Mobile", "bbq"],
+        }
+        with (
+            _patch("app.routers.messages.current_radio_name", return_value=name),
+            _patch("app.fanout.apprise_mod._send_sync", return_value=True) as mock_send,
+        ):
+            await AppriseModule("test", config).on_message(
+                {"type": "CHAN", "conversation_key": "AA", "text": text}
+            )
+        assert mock_send.called is sent
+
+    def test_keywords_are_cleaned_and_checked(self):
+        from fastapi import HTTPException
+
+        from app.routers.fanout import _validate_mention_filters
+
+        config = {"keywords": ["  {name} ", "BBQ", "bbq", ""]}
+        _validate_mention_filters(config)
+        assert config["keywords"] == ["{name}", "BBQ"]
+
+        empty: dict = {}
+        _validate_mention_filters(empty)
+        assert empty["keywords"] == []
+
+        for bad in ("bbq", [1], ["x" * 101], [f"w{i}" for i in range(31)]):
+            with pytest.raises(HTTPException):
+                _validate_mention_filters({"keywords": bad})
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
         ("default", "overrides", "text", "sent"),
         [
             (False, {"AA": True}, "Al: hi", False),
