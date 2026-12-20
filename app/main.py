@@ -60,6 +60,7 @@ from app.radio_sync import (
     stop_telemetry_collect,
 )
 from app.routers import (
+    attachments,
     backups,
     changelog,
     channels,
@@ -231,6 +232,7 @@ app.include_router(read_state.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
 app.include_router(statistics.router, prefix="/api")
 app.include_router(changelog.router, prefix="/api")
+app.include_router(attachments.router, prefix="/api")
 app.include_router(backups.router, prefix="/api")
 app.include_router(scheduled_messages.router, prefix="/api")
 app.include_router(push.router, prefix="/api")

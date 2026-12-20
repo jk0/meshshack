@@ -235,6 +235,15 @@ function renderMeshcoreOpenPayload(
   return null;
 }
 
+// Images on the attachment host show inline. Only this host: loading pictures
+// from any link someone sends would tell that site who is reading.
+const INLINE_IMAGE_PATTERN =
+  /^https:\/\/files\.catbox\.moe\/[A-Za-z0-9]+\.(png|jpe?g|gif|webp|avif)$/i;
+
+export function isInlineImageUrl(url: string): boolean {
+  return INLINE_IMAGE_PATTERN.test(url);
+}
+
 // URL regex for linkifying plain text
 const URL_PATTERN =
   /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)/g;
@@ -324,6 +333,25 @@ function linkifyText(
         {match[0]}
       </a>
     );
+    if (isInlineImageUrl(match[0])) {
+      parts.push(
+        <a
+          key={`${keyPrefix}-image-${keyIndex++}`}
+          href={match[0]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block my-1 w-fit"
+        >
+          <img
+            src={match[0]}
+            alt="Attached image"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="max-h-64 max-w-full rounded-md border border-border object-contain"
+          />
+        </a>
+      );
+    }
     lastIndex = match.index + match[0].length;
   }
 

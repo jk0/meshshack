@@ -7,9 +7,12 @@ import {
   useEffect,
   useMemo,
   type ChangeEvent,
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { Loader2, Paperclip } from 'lucide-react';
+import { api } from '../api';
 import { Button } from './ui/button';
 import { QuickReplyMenu } from './QuickReplyMenu';
 import { ScheduleMessageButton, type ScheduleTarget } from './ScheduleMessage';
@@ -98,6 +101,36 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     el.style.height = 'auto';
     // Clamp: min 40px (≈1 row), max 160px (≈6 rows)
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, []);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(0);
+
+  /** Upload files to catbox.moe and add their links to the message. */
+  const attachFiles = useCallback((files: FileList | File[]) => {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    const into = draftKeyRef.current;
+    setUploading((n) => n + list.length);
+    for (const file of list) {
+      api
+        .uploadAttachment(file)
+        .then(({ url }) => {
+          const add = (prev: string) => (prev.trim() ? `${prev.trimEnd()} ${url}` : url);
+          if (draftKeyRef.current === into) {
+            setText(add);
+            textareaRef.current?.focus();
+          } else {
+            saveDraft(into, add(loadDraft(into)));
+          }
+        })
+        .catch((err: unknown) => {
+          toast.error(`Could not upload ${file.name || 'file'}`, {
+            description: err instanceof Error ? err.message : undefined,
+          });
+        })
+        .finally(() => setUploading((n) => n - 1));
+    }
   }, []);
 
   useImperativeHandle(ref, () => ({
@@ -229,7 +262,39 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     [handleSubmit]
   );
 
-  const canSubmit = text.trim().length > 0;
+  const handlePaste = useCallback(
+    (e: ClipboardEvent<HTMLTextAreaElement>) => {
+      const files = e.clipboardData?.files;
+      if (files && files.length > 0) {
+        e.preventDefault();
+        attachFiles(files);
+      }
+    },
+    [attachFiles]
+  );
+
+  // A file dropped anywhere on the open conversation is attached, unless
+  // something under the pointer already took the drop.
+  useEffect(() => {
+    if (disabled) return;
+    const hasFiles = (e: globalThis.DragEvent) => !!e.dataTransfer?.types?.includes('Files');
+    const onDragOver = (e: globalThis.DragEvent) => {
+      if (!e.defaultPrevented && hasFiles(e)) e.preventDefault();
+    };
+    const onDrop = (e: globalThis.DragEvent) => {
+      if (e.defaultPrevented || !hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer?.files.length) attachFiles(e.dataTransfer.files);
+    };
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('drop', onDrop);
+    return () => {
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('drop', onDrop);
+    };
+  }, [attachFiles, disabled]);
+
+  const canSubmit = text.trim().length > 0 && uploading === 0;
 
   // Show counter for messages (not raw).
   // Desktop: always visible. Mobile: only show count after 100 characters.
@@ -254,6 +319,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           value={text}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           placeholder={placeholder || 'Type a message...'}
           disabled={disabled}
           className={cn(
@@ -264,6 +330,34 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           )}
           style={{ minHeight: '40px', maxHeight: '160px' }}
         />
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(e) => {
+            if (e.target.files) attachFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="flex-shrink-0"
+          disabled={disabled}
+          aria-label={uploading > 0 ? 'Uploading attachment' : 'Attach a file'}
+          title="Attach a file (uploaded to catbox.moe; anyone with the link can open it)"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          {uploading > 0 ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Paperclip className="h-4 w-4" aria-hidden="true" />
+          )}
+        </Button>
         <QuickReplyMenu
           replies={quickReplies}
           disabled={disabled}
