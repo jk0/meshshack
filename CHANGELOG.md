@@ -1,3 +1,8 @@
+## [3.31.0+jk0.2] - 2026-12-20
+
+* Bugfix: on messages you send, the mesh visualizer and the route popup name the repeater next to your radio when it shares a short path hash (such as "10") with others and is the only one of them you hear directly. jk0.5 did this only for messages you receive
+* Change: a background send that fails (live update, Apprise, webhook, push) is logged with its name and error, instead of an anonymous asyncio warning
+
 ## [3.31.0+jk0.1] - 2026-12-19
 
 Fork release, based on upstream 3.31.0. Upstream's 3.31.0 fixes were already in the fork.
