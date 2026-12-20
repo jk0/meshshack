@@ -60,7 +60,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 
 Anyone who can open the app can run Python code on the server through the bots. You have these options to limit access:
 
-- **HTTP Basic auth:** set `MESHCORE_BASIC_AUTH_USERNAME` and `MESHCORE_BASIC_AUTH_PASSWORD`. This is a simple gate for the whole app. Use it only with HTTPS, because Basic auth credentials are not safe on plain HTTP.
+- **HTTP Basic auth:** set `MESHCORE_BASIC_AUTH_USERNAME` and `MESHCORE_BASIC_AUTH_PASSWORD`. This is a simple gate for the whole app. Use it only with HTTPS, because Basic auth credentials are not safe on plain HTTP. After 10 wrong passwords in 10 minutes, a client is refused for 15 minutes. Behind a reverse proxy or tunnel on the same machine or network (cloudflared, Nginx, Caddy), the client is the address the proxy reports.
 - **No bots:** set `MESHCORE_DISABLE_BOTS=true`. The server then runs no bot code and refuses bot configuration changes through the API.
 - **A reverse proxy:** for stronger access control, put the app behind a proxy such as Nginx. User accounts and permissions are not part of this app.
 

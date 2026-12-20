@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import secrets
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -45,16 +46,107 @@ def _install_refused_handshake_filter() -> None:
         uvicorn_logger.addFilter(_refused_handshake_filter)
 
 
+LOGIN_MAX_FAILURES = 10
+LOGIN_WINDOW_SECONDS = 10 * 60
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+_MAX_TRACKED_CLIENTS = 10_000
+_TOO_MANY_BODY = b'{"detail":"Too many failed logins. Try again later."}'
+
+
+def _is_proxy_address(host: str) -> bool:
+    """Loopback or private: a reverse proxy or tunnel on this machine or LAN."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private
+
+
+def client_address(scope: dict[str, Any]) -> str:
+    """The client a login attempt counts against.
+
+    The connecting address, unless that is a proxy on this machine or LAN
+    (cloudflared, Nginx, Caddy): then the client the proxy reports, from
+    CF-Connecting-IP or the last X-Forwarded-For entry (the one the proxy
+    added). A client that reaches the app directly from the internet cannot
+    choose its own key this way.
+    """
+    peer = (scope.get("client") or ("", 0))[0] or ""
+    if not _is_proxy_address(peer):
+        return peer
+    forwarded = _first_header(scope, b"cf-connecting-ip")
+    if forwarded and forwarded.strip():
+        return forwarded.strip()
+    hops: list[str] = []
+    for value in _header_values(scope, b"x-forwarded-for"):
+        hops.extend(part.strip() for part in value.split(","))
+    hops = [hop for hop in hops if hop]
+    return hops[-1] if hops else peer
+
+
+class _LoginLimiter:
+    """Locks out a client after too many wrong passwords in a short time."""
+
+    def __init__(self) -> None:
+        self._failures: dict[str, list[float]] = {}
+        self._locked_until: dict[str, float] = {}
+
+    def retry_after(self, client: str, now: float) -> int:
+        """Seconds the client is still locked out for, or 0."""
+        until = self._locked_until.get(client)
+        if until is None:
+            return 0
+        if until <= now:
+            del self._locked_until[client]
+            return 0
+        return max(1, int(until - now))
+
+    def record_failure(self, client: str, now: float) -> bool:
+        """Count a wrong password; True when this one locks the client out."""
+        recent = [t for t in self._failures.get(client, []) if now - t < LOGIN_WINDOW_SECONDS]
+        recent.append(now)
+        if len(recent) >= LOGIN_MAX_FAILURES:
+            self._failures.pop(client, None)
+            self._locked_until[client] = now + LOGIN_LOCKOUT_SECONDS
+            return True
+        self._failures[client] = recent
+        if len(self._failures) > _MAX_TRACKED_CLIENTS:
+            self._prune(now)
+        return False
+
+    def record_success(self, client: str) -> None:
+        self._failures.pop(client, None)
+
+    def _prune(self, now: float) -> None:
+        self._failures = {
+            client: times
+            for client, times in self._failures.items()
+            if times and now - times[-1] < LOGIN_WINDOW_SECONDS
+        }
+        self._locked_until = {c: u for c, u in self._locked_until.items() if u > now}
+
+
 class BasicAuthMiddleware:
-    """Protect all HTTP and WebSocket entrypoints with HTTP Basic auth."""
+    """Protect all HTTP and WebSocket entrypoints with HTTP Basic auth.
+
+    A client that sends a wrong username or password LOGIN_MAX_FAILURES times
+    within LOGIN_WINDOW_SECONDS gets 429 for LOGIN_LOCKOUT_SECONDS. A request
+    with no credentials at all (a browser's first try, before its login
+    prompt) does not count.
+    """
 
     def __init__(self, app, *, username: str, password: str, realm: str = _AUTH_REALM) -> None:
         self.app = app
+        self.limiter = _LoginLimiter()
         # compare_digest raises TypeError on non-ASCII str, so compare UTF-8 bytes.
         self.username = username.encode("utf-8")
         self.password = password.encode("utf-8")
         self.realm = realm
         self._challenge_value = f'Basic realm="{realm}", charset="UTF-8"'.encode("latin-1")
+
+    @staticmethod
+    def _has_credentials(scope: dict[str, Any]) -> bool:
+        return bool(Headers(scope=scope).get("authorization"))
 
     def _is_authorized(self, scope: dict[str, Any]) -> bool:
         headers = Headers(scope=scope)
@@ -98,19 +190,53 @@ class BasicAuthMiddleware:
         )
         await send({"type": f"{event_prefix}.response.body", "body": _UNAUTHORIZED_BODY})
 
+    async def _send_too_many(self, send, event_prefix: str, retry_after: int) -> None:
+        await send(
+            {
+                "type": f"{event_prefix}.response.start",
+                "status": 429,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"cache-control", b"no-store"),
+                    (b"content-length", str(len(_TOO_MANY_BODY)).encode("ascii")),
+                    (b"retry-after", str(retry_after).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": f"{event_prefix}.response.body", "body": _TOO_MANY_BODY})
+
     async def __call__(self, scope, receive, send) -> None:
         scope_type = scope["type"]
         if scope_type not in {"http", "websocket"}:
             await self.app(scope, receive, send)
             return
 
+        event_prefix = "http" if scope_type == "http" else "websocket.http"
+        client = client_address(scope)
+        now = time.monotonic()
+        retry_after = self.limiter.retry_after(client, now)
+        if retry_after:
+            if scope_type == "websocket":
+                _ws_refusal_sent.set(True)
+            await self._send_too_many(send, event_prefix, retry_after)
+            return
+
         if self._is_authorized(scope):
+            self.limiter.record_success(client)
             await self.app(scope, receive, send)
             return
 
+        if self._has_credentials(scope) and self.limiter.record_failure(client, now):
+            logger.warning(
+                "Locked out %s for %d minutes after %d failed logins",
+                client or "unknown client",
+                LOGIN_LOCKOUT_SECONDS // 60,
+                LOGIN_MAX_FAILURES,
+            )
+
         if scope_type == "websocket":
             _ws_refusal_sent.set(True)
-        await self._send_unauthorized(send, "http" if scope_type == "http" else "websocket.http")
+        await self._send_unauthorized(send, event_prefix)
 
 
 def add_optional_basic_auth_middleware(app, settings) -> None:

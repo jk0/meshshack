@@ -132,3 +132,73 @@ def test_non_ascii_configured_password_is_accepted():
         response = client.get("/protected", headers=_auth_header("mesh", "sécret"))
 
     assert response.status_code == 200
+
+
+class TestLoginLockout:
+    def test_wrong_passwords_lock_the_client_out(self):
+        from app.security import LOGIN_MAX_FAILURES
+
+        app = _build_app(username="mesh", password="secret")
+        with TestClient(app) as client:
+            for _ in range(LOGIN_MAX_FAILURES - 1):
+                assert (
+                    client.get("/protected", headers=_auth_header("mesh", "x")).status_code == 401
+                )
+            assert client.get("/protected", headers=_auth_header("mesh", "x")).status_code == 401
+
+            locked = client.get("/protected", headers=_auth_header("mesh", "secret"))
+            assert locked.status_code == 429
+            assert int(locked.headers["retry-after"]) > 0
+
+    def test_requests_without_credentials_do_not_count(self):
+        from app.security import LOGIN_MAX_FAILURES
+
+        app = _build_app(username="mesh", password="secret")
+        with TestClient(app) as client:
+            for _ in range(LOGIN_MAX_FAILURES * 2):
+                assert client.get("/protected").status_code == 401
+            ok = client.get("/protected", headers=_auth_header("mesh", "secret"))
+            assert ok.status_code == 200
+
+    def test_a_good_login_clears_earlier_failures(self):
+        from app.security import LOGIN_MAX_FAILURES
+
+        app = _build_app(username="mesh", password="secret")
+        with TestClient(app) as client:
+            for _ in range(LOGIN_MAX_FAILURES - 1):
+                client.get("/protected", headers=_auth_header("mesh", "x"))
+            assert (
+                client.get("/protected", headers=_auth_header("mesh", "secret")).status_code == 200
+            )
+            assert client.get("/protected", headers=_auth_header("mesh", "x")).status_code == 401
+            assert (
+                client.get("/protected", headers=_auth_header("mesh", "secret")).status_code == 200
+            )
+
+    def test_lockout_expires(self):
+        from app.security import LOGIN_LOCKOUT_SECONDS, LOGIN_MAX_FAILURES, _LoginLimiter
+
+        limiter = _LoginLimiter()
+        for i in range(LOGIN_MAX_FAILURES):
+            locked = limiter.record_failure("1.2.3.4", 100.0 + i)
+        assert locked
+        assert limiter.retry_after("1.2.3.4", 120.0) > 0
+        assert limiter.retry_after("5.6.7.8", 120.0) == 0
+        assert limiter.retry_after("1.2.3.4", 110.0 + LOGIN_LOCKOUT_SECONDS) == 0
+
+
+class TestClientAddress:
+    @pytest.mark.parametrize(
+        ("peer", "headers", "expected"),
+        [
+            ("8.8.8.8", [(b"cf-connecting-ip", b"198.51.100.1")], "8.8.8.8"),
+            ("172.25.0.3", [(b"cf-connecting-ip", b"198.51.100.1")], "198.51.100.1"),
+            ("127.0.0.1", [(b"x-forwarded-for", b"1.1.1.1, 198.51.100.2")], "198.51.100.2"),
+            ("192.168.1.5", [], "192.168.1.5"),
+        ],
+    )
+    def test_trusts_forwarded_headers_only_from_a_local_proxy(self, peer, headers, expected):
+        from app.security import client_address
+
+        scope = {"type": "http", "client": (peer, 1234), "headers": headers}
+        assert client_address(scope) == expected
