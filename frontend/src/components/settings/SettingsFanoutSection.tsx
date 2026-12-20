@@ -2791,16 +2791,15 @@ function MentionsOnlyCheckbox({
         <textarea
           id="fanout-mention-keywords"
           rows={3}
-          placeholder={'{name}\n{name} Mobile'}
+          placeholder={'{name}\nnet check'}
           value={keywords.join('\n')}
           onChange={(e) => onChange({ ...config, keywords: e.target.value.split('\n') })}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
         />
         <p className="text-[0.8125rem] text-muted-foreground">
           One per line, for this integration only. A channel message containing any of them counts
-          as a mention; case is ignored. <code>{'{name}'}</code> is your radio&apos;s name, so{' '}
-          <code>{'{name}'}</code> catches it without the @ and <code>{'{name} Mobile'}</code>{' '}
-          catches your mobile.
+          as a mention; case is ignored. <code>{'{name}'}</code> is your radio&apos;s name, so it
+          catches any message containing it, without the @ too.
         </p>
       </div>
     </div>
