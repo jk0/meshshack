@@ -135,6 +135,56 @@ describe('packetNetworkGraph', () => {
     expect(projected.renderedNodeIds.has('?10')).toBe(false);
   });
 
+  it('credits the first hop of a packet we sent to the repeater heard direct', () => {
+    const near = '1092190000000000000000000000000000000000000000000000000000000000';
+    const far = '1034843c00000000000000000000000000000000000000000000000000000000';
+    const state = createPacketNetworkState('Me');
+    const context = buildPacketNetworkContext({
+      contacts: [
+        createContact('aaaaaaaaaaaa0000000000000000000000000000000000000000000000000000', 'Alice'),
+        createContact(near, 'Near', CONTACT_TYPE_REPEATER),
+        createContact(far, 'Far', CONTACT_TYPE_REPEATER),
+      ],
+      config: createConfig('ffffffffffff0000000000000000000000000000000000000000000000000000'),
+      repeaterAdvertPaths: [
+        {
+          public_key: near,
+          paths: [
+            {
+              path: '',
+              path_len: 0,
+              next_hop: null,
+              first_seen: 1_699_990_000,
+              last_seen: 1_699_999_000,
+              heard_count: 50,
+            },
+          ],
+        },
+      ],
+      splitAmbiguousByTraffic: false,
+      useAdvertPathHints: false,
+    });
+    packetFixtures.set('graph-shared-hash-outgoing', {
+      payloadType: PayloadType.TextMessage,
+      messageHash: 'graph-shared-hash-outgoing',
+      pathBytes: ['10', 'aaaaaaaaaaaa'],
+      srcHash: 'ffffffffffff',
+      dstHash: 'aaaaaaaaaaaa',
+      advertPubkey: null,
+      groupTextSender: null,
+      anonRequestPubkey: null,
+    });
+
+    const result = ingestPacketIntoPacketNetwork(
+      state,
+      context,
+      createPacket('graph-shared-hash-outgoing')
+    );
+
+    expect(result?.canonicalPath.slice(0, 2)).toEqual(['self', '109219000000']);
+    expect(state.nodes.has('?10')).toBe(false);
+  });
+
   it('leaves a shared short hash ambiguous when it is not the last hop', () => {
     const near = '1092190000000000000000000000000000000000000000000000000000000000';
     const far = '1034843c00000000000000000000000000000000000000000000000000000000';

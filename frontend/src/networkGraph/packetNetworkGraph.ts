@@ -365,7 +365,7 @@ function resolveNode(
   trafficContext?: {
     packetSource: string | null;
     nextPrefix: string | null;
-    /** The last hop: the repeater that handed this packet to our radio. */
+    /** A hop next to our radio: the last one on the way in, or the first on a packet we sent. */
     lastHop?: boolean;
   }
 ): string | null {
@@ -429,8 +429,9 @@ function resolveNode(
     return nodeId;
   }
 
-  // Several repeaters share this short hash. On the last hop, the repeater
-  // that handed the packet to us must be one we hear directly, so when exactly
+  // Several repeaters share this short hash. A hop next to our radio (the last
+  // one on the way in, or the first on a packet we sent) must be a repeater we
+  // hear directly, so when exactly
   // one of them sent us a zero-hop advert in the last week it is that one (as
   // in repeater relay health).
   const heardDirect =
@@ -632,7 +633,7 @@ function buildCanonicalPathForPacket(
       {
         packetSource,
         nextPrefix: parsed.pathBytes[i + 1] || null,
-        lastHop: i === parsed.pathBytes.length - 1,
+        lastHop: i === parsed.pathBytes.length - 1 || (i === 0 && packetSource === 'self'),
       }
     );
     if (nodeId) {

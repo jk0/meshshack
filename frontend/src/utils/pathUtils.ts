@@ -587,9 +587,16 @@ export function resolvePath(
   // Start uncertain if sender has no valid location
   let prevHopUncertain = !isValidLocation(sender.lat, sender.lon);
 
+  // A hop next to this radio must be a repeater it hears directly: the last
+  // hop on the way in, and also the first on a message this radio sent.
+  const senderKey = sender.publicKeyOrPrefix?.toLowerCase() ?? '';
+  const sentByMe =
+    senderKey.length > 0 && !!config?.public_key?.toLowerCase().startsWith(senderKey);
+
   for (const [index, prefix] of hopPrefixes.entries()) {
     let matches = findContactsByPrefix(prefix, contacts, true);
-    if (matches.length > 1 && heardDirectKeys && index === hopPrefixes.length - 1) {
+    const nextToMe = index === hopPrefixes.length - 1 || (sentByMe && index === 0);
+    if (matches.length > 1 && heardDirectKeys && nextToMe) {
       matches = narrowToHeardDirect(matches, heardDirectKeys);
     }
     const sortedMatches = sortContactsByDistance(matches, prevLat, prevLon);

@@ -286,6 +286,27 @@ describe('resolvePath', () => {
     lon: -73.9,
   });
 
+  it('narrows the first hop of my own message to the repeater I hear directly', () => {
+    const near = createContact({
+      public_key: '10' + '9'.repeat(62),
+      name: 'Near',
+      type: CONTACT_TYPE_REPEATER,
+    });
+    const far = createContact({
+      public_key: '10' + '3'.repeat(62),
+      name: 'Far',
+      type: CONTACT_TYPE_REPEATER,
+    });
+    const heard = new Set([near.public_key.toLowerCase()]);
+    const me = { name: 'MyRadio', publicKeyOrPrefix: 'FF' + 'F'.repeat(62), lat: null, lon: null };
+
+    const mine = resolvePath('102B', me, [near, far, repeater2], config, 2, heard);
+    expect(mine.hops[0].matches.map((c) => c.name)).toEqual(['Near']);
+
+    const theirs = resolvePath('102B', sender, [near, far, repeater2], config, 2, heard);
+    expect(theirs.hops[0].matches).toHaveLength(2);
+  });
+
   it('resolves simple path with known repeaters', () => {
     const result = resolvePath('1A2B', sender, contacts, config);
 
