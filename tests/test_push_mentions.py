@@ -23,8 +23,9 @@ async def _dispatch(text: str, *, name: str = "KE4RNY") -> bool:
         patch("app.push.manager.get_vapid_private_key", return_value="key"),
         patch.object(manager, "_send_one", new=send),
     ):
+        sender = text.split(": ", 1)[0] if ": " in text else "Al"
         await manager.dispatch_message(
-            {"type": "CHAN", "conversation_key": CHAN, "text": text, "sender_name": "Al"}
+            {"type": "CHAN", "conversation_key": CHAN, "text": text, "sender_name": sender}
         )
     return send.await_count > 0
 
@@ -42,6 +43,8 @@ async def test_off_by_default(test_db):
         ("Al: anyone hear ke4rny mobile?", True),
         ("Al: KE4RNY around?", True),
         ("Al: hello all", False),
+        ("KE4RNY Mobile: testing the net", False),
+        ("KE4RNY Mobile: KE4RNY here", True),
     ],
 )
 async def test_mentions_and_name_watch_words_push(test_db, text, sent):

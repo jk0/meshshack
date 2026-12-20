@@ -185,17 +185,19 @@ def _send_sync(urls_raw: str, body: str, *, preserve_identity: bool, markdown: b
     return bool(notifier.notify(title="", body=body, body_format=body_fmt))
 
 
-async def _mentions_radio(text: str, keywords: list[str] | None = None) -> bool:
+async def _mentions_radio(
+    text: str, keywords: list[str] | None = None, sender_name: str | None = None
+) -> bool:
     """True if text @[mention]s this radio, has a watch word (as in the Mentions
     pane), or has one of this integration's own keywords. Case is ignored."""
     from app.repository import AppSettingsRepository
-    from app.repository.messages import expand_name_placeholder, mention_terms_for
+    from app.repository.messages import expand_name_placeholder, mention_terms_for, message_body
     from app.routers.messages import current_radio_name
 
     name = current_radio_name()
     terms = mention_terms_for(name, (await AppSettingsRepository.get()).watch_words)
     terms += expand_name_placeholder(keywords, name)
-    lowered = text.lower()
+    lowered = message_body(text, sender_name).lower()
     return any(term.lower() in lowered for term in terms)
 
 
@@ -222,7 +224,9 @@ class AppriseModule(FanoutModule):
             mentions_only
             and data.get("type") == "CHAN"
             and not data.get("outgoing")
-            and not await _mentions_radio(data.get("text") or "", self.config.get("keywords"))
+            and not await _mentions_radio(
+                data.get("text") or "", self.config.get("keywords"), data.get("sender_name")
+            )
         ):
             return
 

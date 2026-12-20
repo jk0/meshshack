@@ -40,7 +40,7 @@ async def _is_pushed_mention(data: dict) -> bool:
     if msg_type not in ("CHAN", "PRIV"):
         return False
     from app.repository import ContactRepository
-    from app.repository.messages import mention_terms_for
+    from app.repository.messages import mention_terms_for, message_body
     from app.routers.messages import current_radio_name
 
     try:
@@ -61,7 +61,7 @@ async def _is_pushed_mention(data: dict) -> bool:
         if contact is None or contact.type != CONTACT_TYPE_ROOM:
             return True  # a DM
 
-    text = (data.get("text") or "").lower()
+    text = message_body(data.get("text"), data.get("sender_name")).lower()
     terms = mention_terms_for(current_radio_name(), settings.watch_words)
     return any(term.lower() in text for term in terms)
 

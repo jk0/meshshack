@@ -88,6 +88,7 @@ describe('isMentionOrDirectMessage', () => {
     conversation_key: key,
     text,
     outgoing,
+    sender_name: text.includes(': ') ? text.split(': ')[0] : null,
   });
 
   it('counts every DM from a person, but not repeaters or my own messages', () => {
@@ -101,6 +102,15 @@ describe('isMentionOrDirectMessage', () => {
     expect(
       isMentionOrDirectMessage(msg('PRIV', person.public_key, 'hi', true), contacts, 'Me')
     ).toBe(false);
+  });
+
+  it('ignores the sender label when matching', () => {
+    expect(
+      isMentionOrDirectMessage(msg('CHAN', 'AB', 'Me Mobile: testing'), contacts, 'Me', ['{name}'])
+    ).toBe(false);
+    expect(
+      isMentionOrDirectMessage(msg('CHAN', 'AB', 'Me Mobile: Me here'), contacts, 'Me', ['{name}'])
+    ).toBe(true);
   });
 
   it('counts mentions only in channels and rooms', () => {

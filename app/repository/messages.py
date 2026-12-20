@@ -40,6 +40,25 @@ def mention_terms_for(name: str | None, watch_words: list[str] | None) -> list[s
     return terms + expand_name_placeholder(watch_words, name)
 
 
+def message_body(text: str | None, sender_name: str | None) -> str:
+    """The text without its "Sender: " label, so a mention test never matches
+    the sender's own name (channel messages are stored as "Sender: text")."""
+    text = text or ""
+    if sender_name and text.startswith(f"{sender_name}: "):
+        return text[len(sender_name) + 2 :]
+    return text
+
+
+def message_body_sql(alias: str) -> str:
+    """SQL for message_body() on the messages row `alias`."""
+    return (
+        f"(CASE WHEN {alias}.sender_name IS NOT NULL AND {alias}.sender_name != '' "
+        f"AND SUBSTR({alias}.text, 1, LENGTH({alias}.sender_name) + 2) = "
+        f"{alias}.sender_name || ': ' "
+        f"THEN SUBSTR({alias}.text, LENGTH({alias}.sender_name) + 3) ELSE {alias}.text END)"
+    )
+
+
 def mention_match_sql(column: str, terms: list[str]) -> tuple[str, list[str]]:
     """A case-insensitive "contains any of these" test for `column`."""
     if not terms:
@@ -497,7 +516,9 @@ class MessageRepository:
         mention_terms = mention_terms_for(mention_name, watch_words)
         if mention_terms:
             # Same match as get_unread_counts' mention flag.
-            mention_sql, mention_params = mention_match_sql("messages.text", mention_terms)
+            mention_sql, mention_params = mention_match_sql(
+                message_body_sql("messages"), mention_terms
+            )
             query += f" AND messages.outgoing = 0 AND {mention_sql}"
             params.extend(mention_params)
 
@@ -860,7 +881,7 @@ class MessageRepository:
 
         mention_terms = mention_terms_for(name, watch_words)
         mention_token = bool(mention_terms)
-        mention_sql, mention_params = mention_match_sql("m.text", mention_terms)
+        mention_sql, mention_params = mention_match_sql(message_body_sql("m"), mention_terms)
 
         blocked_clause, blocked_params = MessageRepository._build_blocked_incoming_clause(
             "m", blocked_keys, blocked_names

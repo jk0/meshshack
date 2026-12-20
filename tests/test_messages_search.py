@@ -817,3 +817,27 @@ class TestMentionFilter:
             "Ann: @[mynode] ping",
             "Bob: hey @[MyNode] look",
         ]
+
+    @pytest.mark.asyncio
+    async def test_watch_words_ignore_the_sender_label(self, test_db):
+        for i, (sender, text) in enumerate(
+            [
+                ("KE4RNY Mobile", "KE4RNY Mobile: testing the net"),
+                ("Al", "Al: anyone hear KE4RNY Mobile?"),
+                ("KE4RNY Mobile", "KE4RNY Mobile: KE4RNY here"),
+            ]
+        ):
+            await MessageRepository.create(
+                msg_type="CHAN",
+                text=text,
+                conversation_key=CHAN_KEY,
+                sender_timestamp=200 + i,
+                received_at=200 + i,
+                sender_name=sender,
+            )
+
+        results = await MessageRepository.get_all(mention_name="KE4RNY", watch_words=["{name}"])
+        assert sorted(r.text for r in results) == [
+            "Al: anyone hear KE4RNY Mobile?",
+            "KE4RNY Mobile: KE4RNY here",
+        ]

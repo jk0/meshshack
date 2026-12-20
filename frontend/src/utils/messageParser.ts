@@ -103,22 +103,32 @@ export function messageContainsMention(
 }
 
 /**
+ * The text without its "Sender: " label, so a mention test never matches the
+ * sender's own name (channel messages carry "Sender: text"). Same as the server.
+ */
+export function messageBody(msg: Pick<Message, 'text' | 'sender_name'>): string {
+  const sender = msg.sender_name;
+  if (sender && msg.text.startsWith(`${sender}: `)) return msg.text.slice(sender.length + 2);
+  return msg.text;
+}
+
+/**
  * Whether a message notifies under "Notify me of mentions and DMs": a mention
  * in any channel or room, or any direct message from a person. Repeaters and
  * outgoing messages never do. Mirrors the server's Web Push rule.
  */
 export function isMentionOrDirectMessage(
-  msg: Pick<Message, 'type' | 'conversation_key' | 'outgoing' | 'text'>,
+  msg: Pick<Message, 'type' | 'conversation_key' | 'outgoing' | 'text' | 'sender_name'>,
   contacts: readonly Pick<Contact, 'public_key' | 'type'>[],
   name: string | null,
   watchWords: readonly string[] = []
 ): boolean {
   if (msg.outgoing) return false;
-  if (msg.type === 'CHAN') return messageContainsMention(msg.text, name, watchWords);
+  if (msg.type === 'CHAN') return messageContainsMention(messageBody(msg), name, watchWords);
   const key = msg.conversation_key.toLowerCase();
   const contact = contacts.find((c) => c.public_key.toLowerCase() === key);
   if (contact?.type === CONTACT_TYPE_REPEATER) return false;
   if (contact?.type === CONTACT_TYPE_ROOM)
-    return messageContainsMention(msg.text, name, watchWords);
+    return messageContainsMention(messageBody(msg), name, watchWords);
   return true;
 }

@@ -1,3 +1,4 @@
+import { messageBody } from '../utils/messageParser';
 import type { ReadStatePayload } from '../wsEvents';
 import {
   useCallback,
@@ -217,7 +218,7 @@ export function useRealtimeAppState({
             msg,
             activeConversation: isForActiveConversation,
             isNewMessage,
-            hasMention: checkMention(msg.text),
+            hasMention: checkMention(messageBody(msg)),
           });
         }
 
