@@ -506,3 +506,73 @@ describe('useVisualizerData3D historical snapshots', () => {
     }
   });
 });
+
+describe('useVisualizerData3D repeater hints', () => {
+  it('waits for the heard-direct list before drawing packets already received', async () => {
+    const near = '1092190000000000000000000000000000000000000000000000000000000000';
+    const far = '1034843c00000000000000000000000000000000000000000000000000000000';
+    packetFixtures.set('hint-wait', {
+      payloadType: PayloadType.TextMessage,
+      messageHash: 'hint-wait',
+      pathBytes: ['10'],
+      srcHash: 'aaaaaaaaaaaa',
+      dstHash: 'ffffffffffff',
+      advertPubkey: null,
+      groupTextSender: null,
+      anonRequestPubkey: null,
+    });
+    const options = {
+      packets: [createPacket('hint-wait')],
+      contacts: [
+        createContact('aaaaaaaaaaaa'.padEnd(64, '0'), 'Alice'),
+        createContact(near, 'Near', CONTACT_TYPE_REPEATER),
+        createContact(far, 'Far', CONTACT_TYPE_REPEATER),
+      ],
+      config: createConfig('ffffffffffff'.padEnd(64, '0')),
+      showAmbiguousPaths: true,
+      showAmbiguousNodes: false,
+      useAdvertPathHints: true,
+      collapseLikelyKnownSiblingRepeaters: false,
+      splitAmbiguousByTraffic: false,
+      chargeStrength: -200,
+      letEmDrift: false,
+      particleSpeedMultiplier: 1,
+      observationWindowSec: 15,
+      pruneStaleNodes: false,
+      pruneStaleMinutes: 5,
+    };
+    const hints: ContactAdvertPathSummary[] = [
+      {
+        public_key: near,
+        paths: [
+          {
+            path: '',
+            path_len: 0,
+            next_hop: null,
+            first_seen: 1_699_990_000,
+            last_seen: 1_699_999_000,
+            heard_count: 50,
+          },
+        ],
+      },
+    ];
+
+    const { result, rerender } = renderHook(
+      (props: Parameters<typeof useVisualizerData3D>[0]) => useVisualizerData3D(props),
+      {
+        initialProps: {
+          ...options,
+          repeaterAdvertPaths: null as ContactAdvertPathSummary[] | null,
+        },
+      }
+    );
+    expect(result.current.stats.processed).toBe(0);
+    expect(Array.from(result.current.nodes.keys())).toEqual(['self']);
+
+    rerender({ ...options, repeaterAdvertPaths: hints });
+
+    await waitFor(() => expect(result.current.stats.processed).toBe(1));
+    expect(result.current.nodes.has('109219000000')).toBe(true);
+    expect(result.current.nodes.has('?10')).toBe(false);
+  });
+});

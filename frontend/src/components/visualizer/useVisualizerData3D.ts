@@ -47,7 +47,8 @@ export interface UseVisualizerData3DOptions {
   historical?: boolean;
   contacts: Contact[];
   config: RadioConfig | null;
-  repeaterAdvertPaths: ContactAdvertPathSummary[];
+  /** null while still loading: packets wait so short hops can be resolved. */
+  repeaterAdvertPaths: ContactAdvertPathSummary[] | null;
   showAmbiguousPaths: boolean;
   showAmbiguousNodes: boolean;
   useAdvertPathHints: boolean;
@@ -141,7 +142,7 @@ export function useVisualizerData3D({
       buildPacketNetworkContext({
         contacts,
         config,
-        repeaterAdvertPaths,
+        repeaterAdvertPaths: repeaterAdvertPaths ?? [],
         splitAmbiguousByTraffic,
         useAdvertPathHints,
       }),
@@ -382,7 +383,10 @@ export function useVisualizerData3D({
     }
   }, []);
 
+  const hintsLoading = repeaterAdvertPaths === null;
+
   useEffect(() => {
+    if (hintsLoading) return;
     if (snapshot) {
       if (ingestedSnapshotRef.current === snapshot) return;
       ingestedSnapshotRef.current = snapshot;
@@ -479,6 +483,7 @@ export function useVisualizerData3D({
       }));
     }
   }, [
+    hintsLoading,
     packets,
     snapshot,
     packetNetworkContext,

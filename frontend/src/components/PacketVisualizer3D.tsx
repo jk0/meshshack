@@ -9,6 +9,9 @@ import { prefersReducedMotion } from './visualizer/shared';
 import { useVisualizerData3D } from './visualizer/useVisualizerData3D';
 import { useVisualizer3DScene } from './visualizer/useVisualizer3DScene';
 
+const ADVERT_PATH_REFRESH_MS = 5 * 60 * 1000;
+const ADVERT_PATH_RETRY_MS = 30 * 1000;
+
 interface PacketVisualizer3DProps {
   packets: RawPacket[];
   /** Show `packets` as one static snapshot instead of a live stream. */
@@ -51,7 +54,11 @@ export function PacketVisualizer3D({
   const [autoOrbit, setAutoOrbit] = useState(savedSettings.autoOrbit);
   const [pruneStaleNodes, setPruneStaleNodes] = useState(savedSettings.pruneStaleNodes);
   const [pruneStaleMinutes, setPruneStaleMinutes] = useState(savedSettings.pruneStaleMinutes);
-  const [repeaterAdvertPaths, setRepeaterAdvertPaths] = useState<ContactAdvertPathSummary[]>([]);
+  // null until the first load finishes: the graph waits for it, since these
+  // say which repeaters this radio hears directly.
+  const [repeaterAdvertPaths, setRepeaterAdvertPaths] = useState<ContactAdvertPathSummary[] | null>(
+    null
+  );
 
   useEffect(() => {
     saveVisualizerSettings({
@@ -89,7 +96,10 @@ export function PacketVisualizer3D({
   useEffect(() => {
     let cancelled = false;
 
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     async function loadRepeaterAdvertPaths() {
+      let delayMs = ADVERT_PATH_REFRESH_MS;
       try {
         const data = await api.getRepeaterAdvertPaths(10);
         if (!cancelled) {
@@ -98,14 +108,20 @@ export function PacketVisualizer3D({
       } catch (error) {
         if (!cancelled) {
           console.debug('Failed to load repeater advert path hints', error);
-          setRepeaterAdvertPaths([]);
+          // Keep what we had; draw without hints rather than wait forever.
+          setRepeaterAdvertPaths((prev) => prev ?? []);
+          delayMs = ADVERT_PATH_RETRY_MS;
         }
+      }
+      if (!cancelled) {
+        timer = setTimeout(loadRepeaterAdvertPaths, delayMs);
       }
     }
 
     loadRepeaterAdvertPaths();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [contacts.length]);
 
