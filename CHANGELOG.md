@@ -1,3 +1,8 @@
+## [3.31.0+jk0.4] - 2026-12-20
+
+* Feature: the mention switch is now "Notify me of mentions and DMs" (Settings > Radio-App Management, under Watch Words). Besides mentions in any channel, it covers every DM from a person and mentions in rooms, without turning on each conversation's bell. Repeaters are left out
+* Feature: open tabs show a desktop notification for the same messages, muted channels included. Turning the switch on asks the browser for notification permission
+
 ## [3.31.0+jk0.3] - 2026-12-20
 
 * Feature: Web Push for mentions in any channel. A new switch under Watch Words sends a push notification when a channel message contains @[your name] or a watch word, also in channels without push turned on and in muted ones, so no external notification app is needed
