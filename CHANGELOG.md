@@ -1,3 +1,7 @@
+## [3.31.0+jk0.6] - 2026-12-20
+
+* Bugfix: room notifications name the room. The title is the room ("New post in <room>" on the desktop) and the text starts with the author, instead of "Message from <author>" with no room
+
 ## [3.31.0+jk0.5] - 2026-12-20
 
 * Feature: rooms have the notification bell, like channels and DMs, for desktop notifications and Web Push of every post. Posts arrive only while RemoteTerm is logged in to the room
