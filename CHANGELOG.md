@@ -1,3 +1,11 @@
+## [3.31.0+jk0.5] - 2026-12-20
+
+* Feature: rooms have the notification bell, like channels and DMs, for desktop notifications and Web Push of every post. Posts arrive only while RemoteTerm is logged in to the room
+* Bugfix: every Web Push notification alerts. Pushes in one conversation replaced each other silently, so on macOS Safari only the first one showed a banner
+* Bugfix: mentions ignore the sender's own name, so a message from "KE4RNY Mobile" no longer counts as mentioning KE4RNY. Applies to badges, Mentions, Apprise, Web Push and desktop notifications
+* Bugfix: while RemoteTerm restarts behind a proxy or tunnel, errors read "It may be restarting; try again in a moment" instead of showing the proxy's error page
+* Change: the watch word and keyword help no longer suggests {name} Mobile; {name} alone already catches it
+
 ## [3.31.0+jk0.4] - 2026-12-20
 
 * Feature: the mention switch is now "Notify me of mentions and DMs" (Settings > Radio-App Management, under Watch Words). Besides mentions in any channel, it covers every DM from a person and mentions in rooms, without turning on each conversation's bell. Repeaters are left out
