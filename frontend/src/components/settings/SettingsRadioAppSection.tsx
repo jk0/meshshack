@@ -173,16 +173,27 @@ export function SettingsRadioAppSection({
       <label className="flex items-start gap-3 cursor-pointer">
         <Checkbox
           checked={appSettings.push_mentions === true}
-          onCheckedChange={(checked) => void onSaveAppSettings({ push_mentions: checked === true })}
-          aria-label="Push notifications for mentions in any channel"
+          onCheckedChange={(checked) => {
+            const on = checked === true;
+            // An open tab can show these too, once the browser allows it.
+            if (on && typeof window !== 'undefined' && 'Notification' in window) {
+              if (window.Notification.permission === 'default') {
+                void window.Notification.requestPermission();
+              }
+            }
+            void onSaveAppSettings({ push_mentions: on });
+          }}
+          aria-label="Notify me of mentions and DMs"
           className="mt-0.5"
         />
         <div>
-          <span className="text-sm">Push notifications for mentions in any channel</span>
+          <span className="text-sm">Notify me of mentions and DMs</span>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Send a Web Push notification when a channel message contains @[your name] or a watch
-            word, even in channels without push turned on, muted ones included. Subscribe this
-            browser under Local Configuration &gt; Web Push Notifications.
+            Notify for every direct message from a person, and for any message containing @[your
+            name] or a watch word in any channel or room, muted channels included. No need to turn
+            on each conversation&apos;s bell. Phones and closed browsers get a Web Push (subscribe
+            under Local Configuration &gt; Web Push Notifications); an open tab shows a desktop
+            notification once this browser allows notifications.
           </p>
         </div>
       </label>

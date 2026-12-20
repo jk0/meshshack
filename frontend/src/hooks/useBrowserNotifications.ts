@@ -225,12 +225,19 @@ export function useBrowserNotifications() {
   );
 
   const notifyIncomingMessage = useCallback(
-    (message: Message) => {
+    (message: Message, options?: { always?: boolean }) => {
       const conversationKey = getMessageConversationNotificationKey(message);
+      // Read the live permission too: it can be granted outside this hook
+      // (the "Notify me of mentions and DMs" switch asks for it).
+      const granted =
+        permission === 'granted' ||
+        (typeof window !== 'undefined' &&
+          'Notification' in window &&
+          window.Notification.permission === 'granted');
       if (
-        permission !== 'granted' ||
+        !granted ||
         !conversationKey ||
-        enabledByConversation[conversationKey] !== true ||
+        (enabledByConversation[conversationKey] !== true && options?.always !== true) ||
         !shouldShowDesktopNotification()
       ) {
         return;

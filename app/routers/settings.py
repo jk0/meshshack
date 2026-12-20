@@ -134,7 +134,7 @@ class AppSettingsUpdate(BaseModel):
     )
     push_mentions: bool | None = Field(
         default=None,
-        description="Web Push for channel messages that mention this radio, in any channel",
+        description="Notify of any DM, and of mentions in any channel or room",
     )
     backup_keep: int | None = Field(
         default=None,

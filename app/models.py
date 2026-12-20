@@ -1080,8 +1080,9 @@ class AppSettings(BaseModel):
     push_mentions: bool = Field(
         default=False,
         description=(
-            "Web Push for channel messages that mention this radio (@[name] or a watch word), "
-            "in any channel, besides the push-enabled conversations"
+            "Notify (Web Push and open tabs) of any DM from a person, and of messages that "
+            "mention this radio (@[name] or a watch word) in any channel or room, besides the "
+            "conversations with notifications turned on"
         ),
     )
     backup_keep: int = Field(

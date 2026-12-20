@@ -222,7 +222,32 @@ describe('useRealtimeAppState', () => {
       isNewMessage: true,
       hasMention: true,
     });
-    expect(args.notifyIncomingMessage).toHaveBeenCalledWith(incomingDm);
+    expect(args.notifyIncomingMessage).toHaveBeenCalledWith(incomingDm, { always: false });
+  });
+
+  it('notifies a mention in a muted channel when mentions and DMs always notify', () => {
+    const mutedKey = publicChannel.key;
+    const mention = {
+      ...incomingDm,
+      type: 'CHAN' as const,
+      conversation_key: mutedKey,
+      text: 'Al: @[Me] hi',
+    };
+    const plain = { ...mention, id: 99, text: 'Al: hi' };
+    const { args } = createRealtimeArgs({
+      channelsRef: { current: [{ ...publicChannel, muted: true }] },
+      observeMessage: vi.fn(() => ({ added: true, activeConversation: false })),
+      isMentionOrDm: vi.fn((msg: Message) => msg.text.includes('@[Me]')),
+    });
+    const { result } = renderHook(() => useRealtimeAppState(args));
+
+    act(() => {
+      result.current.onMessage?.(plain);
+      result.current.onMessage?.(mention);
+    });
+
+    expect(args.notifyIncomingMessage).toHaveBeenCalledTimes(1);
+    expect(args.notifyIncomingMessage).toHaveBeenCalledWith(mention, { always: true });
   });
 
   it('deleting the active contact clears it and marks fallback recovery pending', () => {

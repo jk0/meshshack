@@ -1,3 +1,6 @@
+import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from '../types';
+import type { Contact, Message } from '../types';
+
 /**
  * Parse sender from channel message text.
  * Channel messages have format "sender: message".
@@ -97,4 +100,25 @@ export function messageContainsMention(
       .trim();
     return word.length > 0 && lowered.includes(word.toLowerCase());
   });
+}
+
+/**
+ * Whether a message notifies under "Notify me of mentions and DMs": a mention
+ * in any channel or room, or any direct message from a person. Repeaters and
+ * outgoing messages never do. Mirrors the server's Web Push rule.
+ */
+export function isMentionOrDirectMessage(
+  msg: Pick<Message, 'type' | 'conversation_key' | 'outgoing' | 'text'>,
+  contacts: readonly Pick<Contact, 'public_key' | 'type'>[],
+  name: string | null,
+  watchWords: readonly string[] = []
+): boolean {
+  if (msg.outgoing) return false;
+  if (msg.type === 'CHAN') return messageContainsMention(msg.text, name, watchWords);
+  const key = msg.conversation_key.toLowerCase();
+  const contact = contacts.find((c) => c.public_key.toLowerCase() === key);
+  if (contact?.type === CONTACT_TYPE_REPEATER) return false;
+  if (contact?.type === CONTACT_TYPE_ROOM)
+    return messageContainsMention(msg.text, name, watchWords);
+  return true;
 }

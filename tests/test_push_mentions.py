@@ -68,3 +68,36 @@ async def test_muted_push_channel_still_pushes_a_mention(test_db):
         assert not await _dispatch("Al: hello all")
         await AppSettingsRepository.update(push_mentions=True)
         assert await _dispatch("Al: @[KE4RNY] ping")
+
+
+async def _dispatch_priv(key: str, text: str) -> bool:
+    manager = PushManager()
+    send = AsyncMock()
+    with (
+        patch("app.routers.messages.current_radio_name", return_value="KE4RNY"),
+        patch(
+            "app.push.manager.PushSubscriptionRepository.get_all",
+            new=AsyncMock(return_value=[SUB]),
+        ),
+        patch("app.push.manager.get_vapid_private_key", return_value="key"),
+        patch.object(manager, "_send_one", new=send),
+    ):
+        await manager.dispatch_message({"type": "PRIV", "conversation_key": key, "text": text})
+    return send.await_count > 0
+
+
+@pytest.mark.asyncio
+async def test_dms_from_people_push_but_repeaters_do_not(test_db):
+    from app.repository import ContactRepository
+
+    person, repeater, room = "aa" * 32, "bb" * 32, "cc" * 32
+    for key, kind in ((person, 1), (repeater, 2), (room, 3)):
+        await ContactRepository.upsert({"public_key": key, "name": key[:4], "type": kind})
+
+    assert not await _dispatch_priv(person, "hi")  # switch off
+    await AppSettingsRepository.update(push_mentions=True)
+    assert await _dispatch_priv(person, "hi")
+    assert await _dispatch_priv("dd" * 32, "hi")  # unknown sender: still a DM
+    assert not await _dispatch_priv(repeater, "hi")
+    assert not await _dispatch_priv(room, "Al: hello room")
+    assert await _dispatch_priv(room, "Al: @[KE4RNY] see this?")

@@ -127,6 +127,22 @@ describe('useBrowserNotifications', () => {
     });
   });
 
+  it('notifies a mention or DM without the conversation bell when asked to', () => {
+    const { result } = renderHook(() => useBrowserNotifications());
+
+    act(() => {
+      result.current.notifyIncomingMessage(incomingChannelMessage);
+      result.current.notifyIncomingMessage(incomingChannelMessage, { always: true });
+    });
+
+    expect(window.Notification).toHaveBeenCalledTimes(1);
+    expect(window.Notification).toHaveBeenCalledWith('New message in #flightless', {
+      body: 'hello room',
+      icon: './favicon-256x256.png',
+      tag: 'meshcore-message-42',
+    });
+  });
+
   it('notification click deep-links to the conversation hash', async () => {
     const focusSpy = vi.spyOn(window, 'focus').mockImplementation(() => {});
     const { result } = renderHook(() => useBrowserNotifications());

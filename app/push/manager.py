@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from pywebpush import WebPushException
 
+from app.models import CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM
 from app.push.send import send_push
 from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.channels import ChannelRepository
@@ -33,9 +34,12 @@ def _state_key_for_message(data: dict) -> str:
 
 
 async def _is_pushed_mention(data: dict) -> bool:
-    """A channel message that mentions this radio, with mention push turned on."""
-    if data.get("type") != "CHAN":
+    """With "Notify me of mentions and DMs" on: a mention of this radio in any
+    channel or room, or any direct message from a person (not a repeater)."""
+    msg_type = data.get("type")
+    if msg_type not in ("CHAN", "PRIV"):
         return False
+    from app.repository import ContactRepository
     from app.repository.messages import mention_terms_for
     from app.routers.messages import current_radio_name
 
@@ -46,6 +50,17 @@ async def _is_pushed_mention(data: dict) -> bool:
         return False
     if not settings.push_mentions:
         return False
+
+    if msg_type == "PRIV":
+        try:
+            contact = await ContactRepository.get_by_key(data.get("conversation_key") or "")
+        except Exception:
+            contact = None
+        if contact is not None and contact.type == CONTACT_TYPE_REPEATER:
+            return False
+        if contact is None or contact.type != CONTACT_TYPE_ROOM:
+            return True  # a DM
+
     text = (data.get("text") or "").lower()
     terms = mention_terms_for(current_radio_name(), settings.watch_words)
     return any(term.lower() in text for term in terms)

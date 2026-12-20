@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { messageContainsMention } from '../utils/messageParser';
+import { isMentionOrDirectMessage, messageContainsMention } from '../utils/messageParser';
 
 describe('messageContainsMention', () => {
   it('returns true when text contains mention of the name', () => {
@@ -75,5 +75,44 @@ describe('messageContainsMention {name} watch words', () => {
 
   it('skips {name} words while the name is unknown', () => {
     expect(messageContainsMention('Al: my Mobile', null, ['{name} Mobile'])).toBe(false);
+  });
+});
+
+describe('isMentionOrDirectMessage', () => {
+  const person = { public_key: 'aa'.repeat(32), type: 1 };
+  const repeater = { public_key: 'bb'.repeat(32), type: 2 };
+  const room = { public_key: 'cc'.repeat(32), type: 3 };
+  const contacts = [person, repeater, room];
+  const msg = (type: 'CHAN' | 'PRIV', key: string, text: string, outgoing = false) => ({
+    type,
+    conversation_key: key,
+    text,
+    outgoing,
+  });
+
+  it('counts every DM from a person, but not repeaters or my own messages', () => {
+    expect(isMentionOrDirectMessage(msg('PRIV', person.public_key, 'hi'), contacts, 'Me')).toBe(
+      true
+    );
+    expect(isMentionOrDirectMessage(msg('PRIV', 'dd'.repeat(32), 'hi'), contacts, 'Me')).toBe(true);
+    expect(isMentionOrDirectMessage(msg('PRIV', repeater.public_key, 'hi'), contacts, 'Me')).toBe(
+      false
+    );
+    expect(
+      isMentionOrDirectMessage(msg('PRIV', person.public_key, 'hi', true), contacts, 'Me')
+    ).toBe(false);
+  });
+
+  it('counts mentions only in channels and rooms', () => {
+    expect(isMentionOrDirectMessage(msg('CHAN', 'AB', 'Al: hi'), contacts, 'Me')).toBe(false);
+    expect(isMentionOrDirectMessage(msg('CHAN', 'AB', 'Al: @[Me] hi'), contacts, 'Me')).toBe(true);
+    expect(isMentionOrDirectMessage(msg('PRIV', room.public_key, 'Al: hi'), contacts, 'Me')).toBe(
+      false
+    );
+    expect(
+      isMentionOrDirectMessage(msg('PRIV', room.public_key, 'Al: Me Mobile?'), contacts, 'Me', [
+        '{name}',
+      ])
+    ).toBe(true);
   });
 });

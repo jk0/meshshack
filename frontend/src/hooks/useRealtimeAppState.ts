@@ -61,7 +61,9 @@ interface UseRealtimeAppStateArgs {
   applyRemoteRead?: (read: ReadStatePayload) => void;
   /** Remove a message deleted on the server. Optional so older callers keep working. */
   removeMessage?: (messageId: number) => void;
-  notifyIncomingMessage?: (msg: Message) => void;
+  notifyIncomingMessage?: (msg: Message, options?: { always?: boolean }) => void;
+  /** True for a message that notifies regardless of the conversation's own bell or mute. */
+  isMentionOrDm?: (msg: Message) => boolean;
   /** Buffer cap override. Defaults to the store's own cap; tests use it to force eviction. */
   maxRawPackets?: number;
 }
@@ -117,6 +119,7 @@ export function useRealtimeAppState({
   removeMessage,
   applyRemoteRead,
   notifyIncomingMessage,
+  isMentionOrDm,
   maxRawPackets = MAX_RAW_PACKETS,
 }: UseRealtimeAppStateArgs): UseWebSocketOptions {
   const mergeChannelIntoList = useCallback(
@@ -218,8 +221,9 @@ export function useRealtimeAppState({
           });
         }
 
-        if (!msg.outgoing && isNewMessage && !isMutedChannel) {
-          notifyIncomingMessage?.(msg);
+        if (!msg.outgoing && isNewMessage) {
+          const always = isMentionOrDm?.(msg) === true;
+          if (always || !isMutedChannel) notifyIncomingMessage?.(msg, { always });
         }
       },
       onContact: (contact: Contact) => {
@@ -316,6 +320,7 @@ export function useRealtimeAppState({
       setContacts,
       setHealth,
       notifyIncomingMessage,
+      isMentionOrDm,
     ]
   );
 }

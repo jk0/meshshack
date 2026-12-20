@@ -30,7 +30,7 @@ import type { SettingsSection } from './components/settings/settingsConstants';
 import type { MessageInputHandle } from './components/MessageInput';
 import { usePush } from './contexts/PushSubscriptionContext';
 import { sortRoomMessages } from './utils/roomMessageOrder';
-import { messageContainsMention } from './utils/messageParser';
+import { isMentionOrDirectMessage, messageContainsMention } from './utils/messageParser';
 import { getStateKey } from './utils/conversationState';
 import type {
   AppSettings,
@@ -254,6 +254,23 @@ export function App() {
     channelsRef.current = channels;
   }, [channels]);
 
+  // "Notify me of mentions and DMs": which messages notify without the
+  // conversation's own bell (same rule as the server's Web Push).
+  const contactsRef = useRef<Contact[]>([]);
+  useEffect(() => {
+    contactsRef.current = contacts;
+  }, [contacts]);
+  const pushMentionsRef = useRef(false);
+  useEffect(() => {
+    pushMentionsRef.current = appSettings?.push_mentions === true;
+  }, [appSettings?.push_mentions]);
+  const isMentionOrDm = useCallback(
+    (msg: Message) =>
+      pushMentionsRef.current &&
+      isMentionOrDirectMessage(msg, contactsRef.current, myNameRef.current, watchWordsRef.current),
+    []
+  );
+
   const handleToggleFavorite = useCallback(
     async (type: 'channel' | 'contact', id: string) => {
       // Optimistically toggle the favorite flag
@@ -462,6 +479,7 @@ export function App() {
     removeMessage,
     applyRemoteRead,
     notifyIncomingMessage,
+    isMentionOrDm,
   });
   // Block/unblock edits the open conversation in place (no reload) so the
   // reader keeps their scroll position; an unblock refetches in the background.
