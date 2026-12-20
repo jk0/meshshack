@@ -1,3 +1,7 @@
+## [3.31.0+jk0.8] - 2026-12-20
+
+* Bugfix: the mesh visualizer no longer shows a shared short hop next to your radio (e.g. "10 (?)") when the repeater you hear directly is known. It now waits for the list of repeaters heard directly before drawing, retries the list if it fails to load, and refreshes it every 5 minutes
+
 ## [3.31.0+jk0.7] - 2026-12-20
 
 * Feature: Basic auth locks out a client after 10 wrong passwords in 10 minutes, for 15 minutes. A good login clears the count, and a browser's first request without credentials does not count. Behind a proxy or tunnel on the same machine or network (cloudflared, Nginx, Caddy), the client is the address the proxy reports
