@@ -526,7 +526,9 @@ export function ConversationPane({
           onDismissUnreadMarker={
             activeConversation.type === 'channel' ? onDismissUnreadMarker : undefined
           }
-          onSenderClick={activeConversation.type === 'channel' ? onSenderClick : undefined}
+          onSenderClick={
+            activeConversation.type === 'channel' || activeContactIsRoom ? onSenderClick : undefined
+          }
           onChannelReferenceClick={onChannelReferenceClick}
           onLoadOlder={onLoadOlder}
           onResendChannelMessage={

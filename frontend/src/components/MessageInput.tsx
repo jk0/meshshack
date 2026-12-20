@@ -63,6 +63,8 @@ type LimitState = 'normal' | 'warning' | 'danger' | 'error';
 
 export interface MessageInputHandle {
   appendText: (text: string) => void;
+  /** Start the message with `@[name] `, once, keeping anything already typed. */
+  replyTo: (name: string) => void;
   focus: () => void;
 }
 
@@ -137,6 +139,20 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     appendText: (appendedText: string) => {
       setText((prev) => prev + appendedText);
       textareaRef.current?.focus();
+    },
+    replyTo: (name: string) => {
+      const mention = `@[${name}]`;
+      setText((prev) => {
+        if (prev.includes(mention)) return prev;
+        const rest = prev.trimStart();
+        return rest ? `${mention} ${rest}` : `${mention} `;
+      });
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        // Cursor to the end, after React puts the new text in.
+        requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+      }
     },
     focus: () => {
       textareaRef.current?.focus();

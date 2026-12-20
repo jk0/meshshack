@@ -66,7 +66,7 @@ function createArgs(overrides: Partial<Parameters<typeof useConversationActions>
     setContacts: vi.fn(),
     setChannels: vi.fn(),
     observeMessage: vi.fn(() => ({ added: true, activeConversation: true })),
-    messageInputRef: { current: { appendText: vi.fn(), focus: vi.fn() } },
+    messageInputRef: { current: { appendText: vi.fn(), replyTo: vi.fn(), focus: vi.fn() } },
     ...overrides,
   };
 }
@@ -174,7 +174,7 @@ describe('useConversationActions', () => {
       result.current.handleSenderClick('Alice');
     });
 
-    expect(args.messageInputRef.current?.appendText).toHaveBeenCalledWith('@[Alice] ');
+    expect(args.messageInputRef.current?.replyTo).toHaveBeenCalledWith('Alice');
   });
 
   it('appends a new-timestamp resend immediately for the active channel', async () => {

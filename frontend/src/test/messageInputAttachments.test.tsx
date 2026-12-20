@@ -1,7 +1,8 @@
+import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MessageInput } from '../components/MessageInput';
+import { MessageInput, type MessageInputHandle } from '../components/MessageInput';
 import { toast } from '../components/ui/sonner';
 import { api } from '../api';
 import { isInlineImageUrl, renderTextWithMentions } from '../components/MessageList';
@@ -128,5 +129,33 @@ describe('attachment links in messages', () => {
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(screen.getAllByRole('img')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'https://files.catbox.moe/x.pdf' })).toBeTruthy();
+  });
+});
+
+describe('MessageInput replyTo', () => {
+  it('starts the message with the mention once, keeping typed text', () => {
+    const ref = createRef<MessageInputHandle>();
+    render(
+      <MessageInput
+        ref={ref}
+        onSend={vi.fn()}
+        disabled={false}
+        conversationType="channel"
+        draftKey="channel-reply"
+        placeholder="Type a message..."
+      />
+    );
+    const input = screen.getByPlaceholderText('Type a message...') as HTMLTextAreaElement;
+
+    act(() => ref.current?.replyTo('Bob'));
+    expect(input.value).toBe('@[Bob] ');
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: '  see you there' } });
+    act(() => ref.current?.replyTo('Alice'));
+    expect(input.value).toBe('@[Alice] see you there');
+
+    act(() => ref.current?.replyTo('Alice'));
+    expect(input.value).toBe('@[Alice] see you there');
   });
 });

@@ -817,6 +817,8 @@ const MessageRow = memo(function MessageRow({
   const canClickSender =
     !msg.outgoing &&
     onSenderClick &&
+    // In a room, only a post whose author is named (not a key prefix).
+    (!isRoomServer || directSenderName !== null) &&
     displaySender !== 'Unknown' &&
     displaySender !== CORRUPT_SENDER_LABEL;
 
@@ -1054,7 +1056,7 @@ const MessageRow = memo(function MessageRow({
                   tabIndex={0}
                   onKeyDown={handleKeyboardActivate}
                   onClick={() => onSenderClick(displaySender)}
-                  title={`Mention ${displaySender}`}
+                  title={`Reply to ${displaySender}`}
                 >
                   {displaySender}
                 </span>

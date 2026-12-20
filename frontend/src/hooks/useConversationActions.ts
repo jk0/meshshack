@@ -190,7 +190,7 @@ export function useConversationActions({
 
   const handleSenderClick = useCallback(
     (sender: string) => {
-      messageInputRef.current?.appendText(`@[${sender}] `);
+      messageInputRef.current?.replyTo(sender);
     },
     [messageInputRef]
   );

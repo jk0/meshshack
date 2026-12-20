@@ -359,6 +359,60 @@ describe('MessageList channel sender rendering', () => {
     expect(screen.getByText('status update: ready')).toBeInTheDocument();
   });
 
+  it('lets a named room author be tapped to reply, but not a key prefix', async () => {
+    const roomKey = 'cd'.repeat(32);
+    const room: Contact = {
+      public_key: roomKey,
+      name: 'Ops Board',
+      type: CONTACT_TYPE_ROOM,
+      flags: 0,
+      direct_path: null,
+      direct_path_len: -1,
+      direct_path_hash_mode: -1,
+      last_advert: null,
+      lat: null,
+      lon: null,
+      last_seen: null,
+      on_radio: false,
+      favorite: false,
+      last_contacted: null,
+      last_read_at: null,
+      first_seen: null,
+    };
+    const onSenderClick = vi.fn();
+
+    await renderList(
+      <MessageList
+        messages={[
+          createMessage({
+            id: 1,
+            type: 'PRIV',
+            conversation_key: roomKey,
+            text: 'named post',
+            sender_name: 'Alice',
+            sender_key: '12'.repeat(32),
+          }),
+          createMessage({
+            id: 2,
+            type: 'PRIV',
+            conversation_key: roomKey,
+            text: 'unnamed post',
+            sender_name: null,
+            sender_key: '34'.repeat(32),
+            received_at: 1_700_000_900,
+          }),
+        ]}
+        contacts={[room]}
+        loading={false}
+        onSenderClick={onSenderClick}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Alice' }));
+    expect(onSenderClick).toHaveBeenCalledWith('Alice');
+    expect(screen.queryByRole('button', { name: '34343434' })).not.toBeInTheDocument();
+  });
+
   it('gives clickable sender avatars an accessible label', async () => {
     await renderList(
       <MessageList
