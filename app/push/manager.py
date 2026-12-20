@@ -32,6 +32,25 @@ def _state_key_for_message(data: dict) -> str:
     return f"channel-{conversation_key}"
 
 
+async def _is_pushed_mention(data: dict) -> bool:
+    """A channel message that mentions this radio, with mention push turned on."""
+    if data.get("type") != "CHAN":
+        return False
+    from app.repository.messages import mention_terms_for
+    from app.routers.messages import current_radio_name
+
+    try:
+        settings = await AppSettingsRepository.get()
+    except Exception:
+        logger.debug("Push dispatch: failed to load settings", exc_info=True)
+        return False
+    if not settings.push_mentions:
+        return False
+    text = (data.get("text") or "").lower()
+    terms = mention_terms_for(current_radio_name(), settings.watch_words)
+    return any(term.lower() in text for term in terms)
+
+
 def _build_payload(data: dict) -> str:
     """Build the push notification JSON payload from a message event."""
     msg_type = data.get("type", "")
@@ -99,17 +118,19 @@ class PushManager:
             logger.debug("Push dispatch: failed to load push_conversations", exc_info=True)
             return
 
-        if state_key not in push_conversations:
-            return
-
-        # Skip muted channels
-        if data.get("type") == "CHAN" and data.get("conversation_key"):
+        wanted = state_key in push_conversations
+        if wanted and data.get("type") == "CHAN" and data.get("conversation_key"):
+            # Muted channels push only mentions
             try:
                 ch = await ChannelRepository.get_by_key(data["conversation_key"])
                 if ch and ch.muted:
-                    return
+                    wanted = False
             except Exception:
                 logger.debug("Push dispatch: failed to check channel mute state", exc_info=True)
+        # Outside the push list (or muted), a channel message that mentions this
+        # radio still gets through when mention push is on.
+        if not wanted and not await _is_pushed_mention(data):
+            return
 
         try:
             subs = await PushSubscriptionRepository.get_all()

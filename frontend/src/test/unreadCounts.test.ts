@@ -62,3 +62,18 @@ describe('messageContainsMention', () => {
     expect(messageContainsMention('@[Alice] and @[Bob] should see this', 'Charlie')).toBe(false);
   });
 });
+
+describe('messageContainsMention {name} watch words', () => {
+  it('replaces {name} with the radio name', () => {
+    const words = ['{name}', '{name} Mobile'];
+    expect(messageContainsMention('Al: KE4RNY around?', 'KE4RNY', words)).toBe(true);
+    expect(messageContainsMention('Al: heard ke4rny mobile', 'KE4RNY', ['{name} Mobile'])).toBe(
+      true
+    );
+    expect(messageContainsMention('Al: hello', 'KE4RNY', words)).toBe(false);
+  });
+
+  it('skips {name} words while the name is unknown', () => {
+    expect(messageContainsMention('Al: my Mobile', null, ['{name} Mobile'])).toBe(false);
+  });
+});

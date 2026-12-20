@@ -52,7 +52,9 @@ export function WatchWordsEditor({
       <h3 className="text-base font-semibold tracking-tight">Watch Words</h3>
       <p className="text-[0.8125rem] text-muted-foreground">
         Incoming messages containing any of these words or phrases (any case) count as mentions:
-        they light the mention badge, show in Mentions, and notify like an @mention of your name.
+        they light the mention badge, show in Mentions, and notify like an @mention of your name.{' '}
+        <code>{'{name}'}</code> stands for your radio&apos;s name: <code>{'{name}'}</code> catches
+        it without the @, and <code>{'{name} Mobile'}</code> catches your mobile.
       </p>
       {words.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Watch words">
@@ -85,7 +87,7 @@ export function WatchWordsEditor({
         <Input
           value={draft}
           maxLength={40}
-          placeholder="e.g. net check, your callsign"
+          placeholder="e.g. {name} Mobile, net check"
           aria-label="New watch word"
           disabled={saving || words.length >= MAX_WATCH_WORDS}
           onChange={(e) => setDraft(e.target.value)}

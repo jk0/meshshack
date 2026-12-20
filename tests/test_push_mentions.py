@@ -1,0 +1,70 @@
+"""Web Push for mentions: any channel, muted ones included, when turned on."""
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from app.push.manager import PushManager
+from app.repository import AppSettingsRepository
+
+CHAN = "AB" * 16
+SUB = {"id": "s1", "endpoint": "https://push.example/1", "p256dh": "k", "auth": "a"}
+
+
+async def _dispatch(text: str, *, name: str = "KE4RNY") -> bool:
+    manager = PushManager()
+    send = AsyncMock()
+    with (
+        patch("app.routers.messages.current_radio_name", return_value=name),
+        patch(
+            "app.push.manager.PushSubscriptionRepository.get_all",
+            new=AsyncMock(return_value=[SUB]),
+        ),
+        patch("app.push.manager.get_vapid_private_key", return_value="key"),
+        patch.object(manager, "_send_one", new=send),
+    ):
+        await manager.dispatch_message(
+            {"type": "CHAN", "conversation_key": CHAN, "text": text, "sender_name": "Al"}
+        )
+    return send.await_count > 0
+
+
+@pytest.mark.asyncio
+async def test_off_by_default(test_db):
+    assert not await _dispatch("Al: @[KE4RNY] you there?")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "sent"),
+    [
+        ("Al: @[KE4RNY] you there?", True),
+        ("Al: anyone hear ke4rny mobile?", True),
+        ("Al: KE4RNY around?", True),
+        ("Al: hello all", False),
+    ],
+)
+async def test_mentions_and_name_watch_words_push(test_db, text, sent):
+    await AppSettingsRepository.update(push_mentions=True, watch_words=["{name}", "{name} Mobile"])
+    assert await _dispatch(text) is sent
+
+
+@pytest.mark.asyncio
+async def test_name_watch_words_wait_for_the_radio_name(test_db):
+    await AppSettingsRepository.update(push_mentions=True, watch_words=["{name} Mobile"])
+    assert not await _dispatch("Al: my Mobile is charging", name="")
+
+
+@pytest.mark.asyncio
+async def test_muted_push_channel_still_pushes_a_mention(test_db):
+    from app.repository import ChannelRepository
+
+    await ChannelRepository.upsert(key=CHAN, name="#local")
+    await AppSettingsRepository.toggle_push_conversation(f"channel-{CHAN}")
+    with patch(
+        "app.push.manager.ChannelRepository.get_by_key",
+        new=AsyncMock(return_value=type("C", (), {"muted": True})()),
+    ):
+        assert not await _dispatch("Al: hello all")
+        await AppSettingsRepository.update(push_mentions=True)
+        assert await _dispatch("Al: @[KE4RNY] ping")

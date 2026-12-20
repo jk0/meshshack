@@ -17,6 +17,7 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "favorite_quiet_hours", "INTEGER NOT NULL DEFAULT 24"),
     ("app_settings", "backup_keep", "INTEGER NOT NULL DEFAULT 7"),
     ("app_settings", "quick_replies", "TEXT NOT NULL DEFAULT '[]'"),
+    ("app_settings", "push_mentions", "INTEGER NOT NULL DEFAULT 0"),
     # Set when a conversation was marked unread from one message: earlier rows
     # in that same second stay read. NULL means the whole-second cursor.
     ("channels", "unread_from_id", "INTEGER"),

@@ -88,5 +88,13 @@ export function messageContainsMention(
 ): boolean {
   const lowered = text.toLowerCase();
   if (name && lowered.includes(`@[${name.toLowerCase()}]`)) return true;
-  return watchWords.some((word) => word && lowered.includes(word.toLowerCase()));
+  return watchWords.some((raw) => {
+    // {name} is the radio's name; such a word waits until the name is known.
+    if (raw.includes('{name}') && !name) return false;
+    const word = raw
+      .split('{name}')
+      .join(name ?? '')
+      .trim();
+    return word.length > 0 && lowered.includes(word.toLowerCase());
+  });
 }

@@ -170,6 +170,23 @@ export function SettingsRadioAppSection({
         onSave={(watch_words) => onSaveAppSettings({ watch_words })}
       />
 
+      <label className="flex items-start gap-3 cursor-pointer">
+        <Checkbox
+          checked={appSettings.push_mentions === true}
+          onCheckedChange={(checked) => void onSaveAppSettings({ push_mentions: checked === true })}
+          aria-label="Push notifications for mentions in any channel"
+          className="mt-0.5"
+        />
+        <div>
+          <span className="text-sm">Push notifications for mentions in any channel</span>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Send a Web Push notification when a channel message contains @[your name] or a watch
+            word, even in channels without push turned on, muted ones included. Subscribe this
+            browser under Local Configuration &gt; Web Push Notifications.
+          </p>
+        </div>
+      </label>
+
       <Separator />
 
       <QuickRepliesEditor

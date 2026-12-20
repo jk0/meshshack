@@ -1077,6 +1077,13 @@ class AppSettings(BaseModel):
         default=24,
         description="Alert when a favorite contact has not been heard for this many hours (0 = off)",
     )
+    push_mentions: bool = Field(
+        default=False,
+        description=(
+            "Web Push for channel messages that mention this radio (@[name] or a watch word), "
+            "in any channel, besides the push-enabled conversations"
+        ),
+    )
     backup_keep: int = Field(
         default=7,
         description="Daily database backups to keep in data/backups (0 = no automatic backups)",

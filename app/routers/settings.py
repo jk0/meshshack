@@ -132,6 +132,10 @@ class AppSettingsUpdate(BaseModel):
         le=24 * 30,
         description="Alert when a favorite has not been heard for this many hours (0 = off)",
     )
+    push_mentions: bool | None = Field(
+        default=None,
+        description="Web Push for channel messages that mention this radio, in any channel",
+    )
     backup_keep: int | None = Field(
         default=None,
         ge=0,
@@ -380,6 +384,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["favorite_quiet_hours"] = update.favorite_quiet_hours
     if update.backup_keep is not None:
         kwargs["backup_keep"] = update.backup_keep
+    if update.push_mentions is not None:
+        kwargs["push_mentions"] = update.push_mentions
     if update.quick_replies is not None:
         kwargs["quick_replies"] = clean_quick_replies(update.quick_replies)
     if update.watch_words is not None:

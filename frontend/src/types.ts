@@ -399,6 +399,7 @@ export interface AppSettings {
   watch_words?: string[];
   favorite_quiet_hours?: number;
   backup_keep?: number;
+  push_mentions?: boolean;
   quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
@@ -429,6 +430,7 @@ export interface AppSettingsUpdate {
   watch_words?: string[];
   favorite_quiet_hours?: number;
   backup_keep?: number;
+  push_mentions?: boolean;
   quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;

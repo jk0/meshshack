@@ -14,11 +14,30 @@ from app.models import (
 )
 from app.repository.raw_packets import adjust_undecrypted_count
 
+RADIO_NAME_PLACEHOLDER = "{name}"
+
+
+def expand_name_placeholder(words: list[str] | None, name: str | None) -> list[str]:
+    """Words with {name} replaced by the radio's name.
+
+    A word that uses {name} is skipped while the name is unknown, so it never
+    turns into a bare suffix such as " Mobile".
+    """
+    expanded: list[str] = []
+    for word in words or []:
+        if RADIO_NAME_PLACEHOLDER in word:
+            if not name:
+                continue
+            word = word.replace(RADIO_NAME_PLACEHOLDER, name)
+        if word.strip():
+            expanded.append(word.strip())
+    return expanded
+
 
 def mention_terms_for(name: str | None, watch_words: list[str] | None) -> list[str]:
-    """What makes a message a mention: @[name], plus any watch words."""
+    """What makes a message a mention: @[name], plus any watch words ({name} = the radio's name)."""
     terms = [f"@[{name}]"] if name else []
-    return terms + [word for word in watch_words or [] if word]
+    return terms + expand_name_placeholder(watch_words, name)
 
 
 def mention_match_sql(column: str, terms: list[str]) -> tuple[str, list[str]]:
