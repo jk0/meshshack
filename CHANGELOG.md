@@ -1,3 +1,8 @@
+## [3.31.0+jk0.9] - 2026-12-20
+
+* Feature: attach a picture or any other file to a message with the paperclip (Photos, Camera or Files on a phone), by pasting, or by dropping it on the conversation. RemoteTerm uploads it to catbox.moe, where anyone with the link can open it, and adds the short link to the message. Image links from catbox.moe show as pictures in RemoteTerm; other apps see the link. Up to 95 MB
+* Feature: tapping a sender's name starts a reply with @[Name] ahead of anything already typed, once. Works in rooms too, for posts with a named author
+
 ## [3.31.0+jk0.8] - 2026-12-20
 
 * Bugfix: the mesh visualizer no longer shows a shared short hop next to your radio (e.g. "10 (?)") when the repeater you hear directly is known. It now waits for the list of repeaters heard directly before drawing, retries the list if it fails to load, and refreshes it every 5 minutes
