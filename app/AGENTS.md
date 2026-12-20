@@ -418,7 +418,7 @@ Note: MQTT, community MQTT, and bot configs were migrated to the `fanout_configs
 ## Security Posture (intentional)
 
 - No per-user authn/authz model; optionally, operators may enable app-wide HTTP Basic auth for both HTTP and WS entrypoints. A client with 10 wrong passwords in 10 minutes gets 429 for 15 minutes (`security._LoginLimiter`); requests without credentials don't count. The client is the connecting address, or, when that is loopback or private (a local proxy), `CF-Connecting-IP` or the last `X-Forwarded-For` entry.
-- Web Push and desktop notifications for a conversation with its bell on are throttled to one per 60 s; messages in between are summed up in one "N more new messages" notification when the minute ends. Mentions and DMs under "Notify me of mentions and DMs" are never held.
+- Web Push and desktop notifications for a conversation with its bell on are throttled to one per 60 s; messages in between are summed up in one "N more new messages" notification when the minute ends. Mentions and DMs under "Notify me of mentions and DMs" notify right away, up to 5 per conversation per minute; a flood beyond that is summed up the same way.
 - No wildcard CORS. `SameOriginMiddleware` rejects cross-origin unsafe HTTP methods and every cross-origin WebSocket handshake. A missing `Origin` is allowed. `MESHCORE_ALLOWED_ORIGINS` opts specific origins back in. `X-Forwarded-Host` counts only for loopback and single-label upstreams unless `MESHCORE_TRUST_FORWARDED_HOST=true`. `MESHCORE_ALLOWED_HOSTS`, when set, installs `AllowedHostsMiddleware` outermost: other `Host` values get 421, which stops DNS rebinding (where Origin and Host match).
 - Bot code executes user-provided Python via `exec()`.
 

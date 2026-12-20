@@ -181,3 +181,38 @@ async def test_busy_conversation_is_summed_up_but_mentions_are_not_held(test_db)
         await asyncio.sleep(0.3)
         assert delivered[-1]["body"] == "2 more new messages"
         assert delivered[-1]["title"] == "#local"
+
+
+@pytest.mark.asyncio
+async def test_a_flood_of_dms_is_summed_up_after_the_first_few(test_db):
+    import json
+
+    from app.push import manager as push_module
+
+    await AppSettingsRepository.update(push_mentions=True)
+    manager = PushManager()
+    delivered: list[dict] = []
+
+    async def deliver(payload: str) -> None:
+        delivered.append(json.loads(payload))
+
+    sender = "aa" * 32
+    with (
+        patch.object(manager, "_deliver", new=deliver),
+        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 0.2),
+    ):
+        for i in range(push_module.URGENT_PER_COOLDOWN + 2):
+            await manager.dispatch_message(
+                {
+                    "type": "PRIV",
+                    "conversation_key": sender,
+                    "sender_key": sender,
+                    "id": i,
+                    "sender_name": "Al",
+                    "text": f"spam {i}",
+                }
+            )
+        assert len(delivered) == push_module.URGENT_PER_COOLDOWN
+        await asyncio.sleep(0.3)
+        assert delivered[-1]["body"] == "2 more new messages"
+        assert delivered[-1]["title"] == "Message from Al"

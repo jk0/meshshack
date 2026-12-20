@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CONVERSATION_COOLDOWN_MS,
+  URGENT_PER_COOLDOWN,
   getNotificationEnableToastInfo,
   useBrowserNotifications,
 } from '../hooks/useBrowserNotifications';
@@ -197,6 +198,32 @@ describe('useBrowserNotifications', () => {
       expect(window.Notification).toHaveBeenLastCalledWith(
         'New message in #flightless',
         expect.objectContaining({ body: '2 more new messages' })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sums up a flood of mentions or DMs after the first few', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useBrowserNotifications());
+      act(() => {
+        for (let i = 0; i < URGENT_PER_COOLDOWN + 3; i++) {
+          result.current.notifyIncomingMessage(
+            { ...incomingChannelMessage, id: 100 + i },
+            { always: true }
+          );
+        }
+      });
+      expect(window.Notification).toHaveBeenCalledTimes(URGENT_PER_COOLDOWN);
+
+      act(() => {
+        vi.advanceTimersByTime(CONVERSATION_COOLDOWN_MS);
+      });
+      expect(window.Notification).toHaveBeenLastCalledWith(
+        'New message in #flightless',
+        expect.objectContaining({ body: '3 more new messages' })
       );
     } finally {
       vi.useRealTimers();

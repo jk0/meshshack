@@ -135,9 +135,11 @@ class _SendResult:
 
 # A conversation with push turned on notifies at most once per this many
 # seconds; messages in between are held and summed up in one notification
-# when it ends. Mentions and DMs ("Notify me of mentions and DMs") are never
-# held.
+# when it ends. Mentions and DMs ("Notify me of mentions and DMs") notify
+# right away, up to URGENT_PER_COOLDOWN per conversation in that time, so a
+# flood is summed up too.
 CONVERSATION_COOLDOWN_SECONDS = 60
+URGENT_PER_COOLDOWN = 5
 
 
 @dataclass
@@ -151,14 +153,29 @@ class _Held:
 class PushManager:
     def __init__(self) -> None:
         self._last_sent: dict[str, float] = {}
+        self._urgent_sent: dict[str, list[float]] = {}
         self._held: dict[str, _Held] = {}
 
-    def _hold(self, state_key: str, payload: str, now: float) -> bool:
+    def _hold(self, state_key: str, payload: str, now: float, *, urgent: bool = False) -> bool:
         """True when this message waits for the conversation's cooldown to end."""
-        last = self._last_sent.get(state_key)
-        if last is None or now - last >= CONVERSATION_COOLDOWN_SECONDS:
-            self._last_sent[state_key] = now
-            return False
+        if urgent:
+            recent = [
+                t
+                for t in self._urgent_sent.get(state_key, [])
+                if now - t < CONVERSATION_COOLDOWN_SECONDS
+            ]
+            if len(recent) < URGENT_PER_COOLDOWN:
+                recent.append(now)
+                self._urgent_sent[state_key] = recent
+                self._last_sent[state_key] = now
+                return False
+            self._urgent_sent[state_key] = recent
+            last = recent[0]
+        else:
+            last = self._last_sent.get(state_key)
+            if last is None or now - last >= CONVERSATION_COOLDOWN_SECONDS:
+                self._last_sent[state_key] = now
+                return False
         held = self._held.setdefault(state_key, _Held())
         held.count += 1
         info = json.loads(payload)
@@ -225,7 +242,7 @@ class PushManager:
             except Exception:
                 logger.debug("Push dispatch: failed to look up room name", exc_info=True)
         payload = _build_payload(data, room_name)
-        if not urgent and self._hold(state_key, payload, asyncio.get_running_loop().time()):
+        if self._hold(state_key, payload, asyncio.get_running_loop().time(), urgent=urgent):
             return
         await self._deliver(payload)
 

@@ -153,9 +153,12 @@ export function getNotificationEnableToastInfo(
 /**
  * A conversation with its bell on notifies at most once per this many ms;
  * messages in between are summed up in one notification when it ends.
- * Mentions and DMs (`always`) are never held. Same as the server's Web Push.
+ * Mentions and DMs (`always`) notify right away, up to URGENT_PER_COOLDOWN per
+ * conversation in that time, so a flood is summed up too. Same as the
+ * server's Web Push.
  */
 export const CONVERSATION_COOLDOWN_MS = 60_000;
+export const URGENT_PER_COOLDOWN = 5;
 
 interface HeldNotifications {
   count: number;
@@ -165,6 +168,7 @@ interface HeldNotifications {
 
 export function useBrowserNotifications() {
   const lastShownRef = useRef<Map<string, number>>(new Map());
+  const urgentShownRef = useRef<Map<string, number[]>>(new Map());
   const heldRef = useRef<Map<string, HeldNotifications>>(new Map());
   const [permission, setPermission] = useState<NotificationPermissionState>(getInitialPermission);
   const [enabledByConversation, setEnabledByConversation] =
@@ -273,8 +277,18 @@ export function useBrowserNotifications() {
 
       const title = buildNotificationTitle(message, options?.roomName);
       const now = Date.now();
-      const last = lastShownRef.current.get(conversationKey);
-      if (options?.always !== true && last !== undefined && now - last < CONVERSATION_COOLDOWN_MS) {
+      let last = lastShownRef.current.get(conversationKey);
+      let hold = last !== undefined && now - last < CONVERSATION_COOLDOWN_MS;
+      if (options?.always === true) {
+        const recent = (urgentShownRef.current.get(conversationKey) ?? []).filter(
+          (t) => now - t < CONVERSATION_COOLDOWN_MS
+        );
+        hold = recent.length >= URGENT_PER_COOLDOWN;
+        if (!hold) recent.push(now);
+        urgentShownRef.current.set(conversationKey, recent);
+        last = recent[0];
+      }
+      if (hold && last !== undefined) {
         const held = heldRef.current.get(conversationKey);
         if (held) {
           held.count += 1;
