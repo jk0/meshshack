@@ -76,7 +76,20 @@ function getMessageConversationNotificationKey(message: Message): string | null 
   return null;
 }
 
-function buildNotificationTitle(message: Message): string {
+/** A room server post: stored under the room, written by someone else. */
+export function isRoomPost(message: Pick<Message, 'type' | 'sender_key' | 'conversation_key'>) {
+  const sender = (message.sender_key ?? '').toLowerCase();
+  const room = message.conversation_key.toLowerCase();
+  return (
+    message.type === 'PRIV' &&
+    sender.length > 0 &&
+    !room.startsWith(sender) &&
+    !sender.startsWith(room)
+  );
+}
+
+function buildNotificationTitle(message: Message, roomServerName?: string | null): string {
+  if (isRoomPost(message)) return `New post in ${roomServerName || 'a room'}`;
   if (message.type === 'PRIV') {
     return message.sender_name
       ? `New message from ${message.sender_name}`
@@ -225,7 +238,7 @@ export function useBrowserNotifications() {
   );
 
   const notifyIncomingMessage = useCallback(
-    (message: Message, options?: { always?: boolean }) => {
+    (message: Message, options?: { always?: boolean; roomName?: string | null }) => {
       const conversationKey = getMessageConversationNotificationKey(message);
       // Read the live permission too: it can be granted outside this hook
       // (the "Notify me of mentions and DMs" switch asks for it).
@@ -243,11 +256,18 @@ export function useBrowserNotifications() {
         return;
       }
 
-      const notification = new window.Notification(buildNotificationTitle(message), {
-        body: message.text,
-        icon: NOTIFICATION_ICON_PATH,
-        tag: `meshcore-message-${message.id}`,
-      });
+      const body =
+        isRoomPost(message) && message.sender_name
+          ? `${message.sender_name}: ${message.text}`
+          : message.text;
+      const notification = new window.Notification(
+        buildNotificationTitle(message, options?.roomName),
+        {
+          body,
+          icon: NOTIFICATION_ICON_PATH,
+          tag: `meshcore-message-${message.id}`,
+        }
+      );
 
       notification.onclick = () => {
         const hash = buildMessageNotificationHash(message);

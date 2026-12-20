@@ -115,3 +115,39 @@ def test_each_message_gets_its_own_tag():
     second = json.loads(_build_payload({"type": "CHAN", "conversation_key": CHAN, "id": 2}))
     assert first["tag"] != second["tag"]
     assert first["tag"].startswith(f"meshcore-channel-{CHAN}")
+
+
+def test_room_post_names_the_room_and_the_author():
+    import json
+
+    from app.push.manager import _build_payload
+
+    room, author = "cc" * 32, "49" * 32
+    post = json.loads(
+        _build_payload(
+            {
+                "type": "PRIV",
+                "conversation_key": room,
+                "sender_key": author,
+                "sender_name": "KE4RNY Mobile",
+                "text": "hello room",
+                "id": 5,
+            },
+            room_name="SW_Wisc Room",
+        )
+    )
+    assert post["title"] == "SW_Wisc Room"
+    assert post["body"] == "KE4RNY Mobile: hello room"
+
+    dm = json.loads(
+        _build_payload(
+            {
+                "type": "PRIV",
+                "conversation_key": author,
+                "sender_key": author,
+                "sender_name": "Al",
+                "text": "hi",
+            }
+        )
+    )
+    assert dm["title"] == "Message from Al"

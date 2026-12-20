@@ -264,6 +264,10 @@ export function App() {
   useEffect(() => {
     pushMentionsRef.current = appSettings?.push_mentions === true;
   }, [appSettings?.push_mentions]);
+  const conversationNameFor = useCallback((msg: Message) => {
+    const key = msg.conversation_key.toLowerCase();
+    return contactsRef.current.find((c) => c.public_key.toLowerCase() === key)?.name ?? null;
+  }, []);
   const isMentionOrDm = useCallback(
     (msg: Message) =>
       pushMentionsRef.current &&
@@ -480,6 +484,7 @@ export function App() {
     applyRemoteRead,
     notifyIncomingMessage,
     isMentionOrDm,
+    conversationNameFor,
   });
   // Block/unblock edits the open conversation in place (no reload) so the
   // reader keeps their scroll position; an unblock refetches in the background.

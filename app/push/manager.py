@@ -66,14 +66,29 @@ async def _is_pushed_mention(data: dict) -> bool:
     return any(term.lower() in text for term in terms)
 
 
-def _build_payload(data: dict) -> str:
+def is_room_post(data: dict) -> bool:
+    """A room server post: stored under the room, written by someone else."""
+    sender_key = (data.get("sender_key") or "").lower()
+    conversation_key = (data.get("conversation_key") or "").lower()
+    return (
+        data.get("type") == "PRIV"
+        and bool(sender_key)
+        and not conversation_key.startswith(sender_key)
+        and not sender_key.startswith(conversation_key)
+    )
+
+
+def _build_payload(data: dict, room_name: str | None = None) -> str:
     """Build the push notification JSON payload from a message event."""
     msg_type = data.get("type", "")
     text = data.get("text", "")
     sender_name = data.get("sender_name") or ""
     channel_name = data.get("channel_name") or ""
 
-    if msg_type == "PRIV":
+    if is_room_post(data):
+        title = room_name or "Room post"
+        body = f"{sender_name}: {text}" if sender_name else text
+    elif msg_type == "PRIV":
         title = f"Message from {sender_name}" if sender_name else "New direct message"
         body = text
     else:
@@ -156,7 +171,16 @@ class PushManager:
         if not subs:
             return
 
-        payload = _build_payload(data)
+        room_name = None
+        if is_room_post(data):
+            try:
+                from app.repository import ContactRepository
+
+                room = await ContactRepository.get_by_key(data.get("conversation_key") or "")
+                room_name = room.name if room else None
+            except Exception:
+                logger.debug("Push dispatch: failed to look up room name", exc_info=True)
+        payload = _build_payload(data, room_name)
         vapid_key = get_vapid_private_key()
         if not vapid_key:
             logger.debug("Push dispatch: no VAPID key configured, skipping")

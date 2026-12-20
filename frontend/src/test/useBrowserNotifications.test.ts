@@ -143,6 +143,28 @@ describe('useBrowserNotifications', () => {
     });
   });
 
+  it('names the room and the author for a room post', () => {
+    const { result } = renderHook(() => useBrowserNotifications());
+    const post: Message = {
+      ...incomingChannelMessage,
+      type: 'PRIV',
+      conversation_key: 'cc'.repeat(32),
+      sender_key: '49'.repeat(32),
+      sender_name: 'KE4RNY Mobile',
+      channel_name: null,
+    };
+
+    act(() => {
+      result.current.notifyIncomingMessage(post, { always: true, roomName: 'SW_Wisc Room' });
+    });
+
+    expect(window.Notification).toHaveBeenCalledWith('New post in SW_Wisc Room', {
+      body: 'KE4RNY Mobile: hello room',
+      icon: './favicon-256x256.png',
+      tag: 'meshcore-message-42',
+    });
+  });
+
   it('notification click deep-links to the conversation hash', async () => {
     const focusSpy = vi.spyOn(window, 'focus').mockImplementation(() => {});
     const { result } = renderHook(() => useBrowserNotifications());
