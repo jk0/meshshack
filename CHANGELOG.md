@@ -1,3 +1,18 @@
+## [3.31.0+jk0.1] - 2026-12-19
+
+Fork release, based on upstream 3.31.0. Upstream's 3.31.0 fixes were already in the fork.
+
+* Feature: scheduled messages. The clock button beside the message box sends the typed message later, once or every day or week. RemoteTerm sends it, so the browser can be closed. Scheduled messages show above the box with a cancel button; one that cannot go out within 15 minutes of its time is skipped with a notice instead of sent late
+* Feature: quick replies. Save messages in Settings > Radio & App, then pick one from the button beside the message box
+* Feature: daily database backups in a backups folder next to the database, keeping the last 7 (adjustable, 0 turns them off). Settings > Database has Back up now and downloads
+* Feature: Apprise integrations (ntfy, Pushover and others) can also send monitor alerts: a repeater relaying much less than usual, or a favorite gone quiet or on a new route. Tick Send monitor alerts in the integration
+* Feature: repeater relay health shows a repeater's daily share over the last two weeks when you select it
+* Feature: Settings > Statistics lists the nodes heard directly, with advert count, distance and best signal
+* Feature: channel info shows the busiest hours over 30 days and the most active people, you included
+* Feature: the room clock warning opens the room console with clock sync ready to send
+* Feature: optional MESHCORE_ALLOWED_HOSTS lists the host names RemoteTerm answers to; requests addressed to any other name are refused, which blocks DNS rebinding. Loopback always works
+* Change: the meshcore library's send_login_sync advice no longer fills the log, and the repeated-line notice no longer assumes a serial port
+
 ## [3.30.0+jk0.6] - 2026-12-19
 
 * Bugfix: mark unread from here leaves earlier messages in that same second read, and other open tabs stay unread too
