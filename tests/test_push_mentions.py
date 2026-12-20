@@ -1,5 +1,6 @@
 """Web Push for mentions: any channel, muted ones included, when turned on."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -151,3 +152,32 @@ def test_room_post_names_the_room_and_the_author():
         )
     )
     assert dm["title"] == "Message from Al"
+
+
+@pytest.mark.asyncio
+async def test_busy_conversation_is_summed_up_but_mentions_are_not_held(test_db):
+    import json
+
+    from app.push import manager as push_module
+
+    await AppSettingsRepository.toggle_push_conversation(f"channel-{CHAN}")
+    await AppSettingsRepository.update(push_mentions=True, watch_words=["{name}"])
+    manager = PushManager()
+    delivered: list[dict] = []
+
+    async def deliver(payload: str) -> None:
+        delivered.append(json.loads(payload))
+
+    msg = {"type": "CHAN", "conversation_key": CHAN, "sender_name": "Al", "channel_name": "#local"}
+    with (
+        patch("app.routers.messages.current_radio_name", return_value="KE4RNY"),
+        patch.object(manager, "_deliver", new=deliver),
+        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 0.2),
+    ):
+        for i, text in enumerate(["Al: one", "Al: two", "Al: three", "Al: KE4RNY look"]):
+            await manager.dispatch_message({**msg, "id": i, "text": text})
+        assert [d["body"] for d in delivered] == ["Al: one", "Al: KE4RNY look"]
+
+        await asyncio.sleep(0.3)
+        assert delivered[-1]["body"] == "2 more new messages"
+        assert delivered[-1]["title"] == "#local"

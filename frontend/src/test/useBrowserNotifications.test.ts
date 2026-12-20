@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CONVERSATION_COOLDOWN_MS,
   getNotificationEnableToastInfo,
   useBrowserNotifications,
 } from '../hooks/useBrowserNotifications';
@@ -163,6 +164,43 @@ describe('useBrowserNotifications', () => {
       icon: './favicon-256x256.png',
       tag: 'meshcore-message-42',
     });
+  });
+
+  it('sums up a busy conversation but never holds a mention or DM', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useBrowserNotifications());
+      await act(async () => {
+        await result.current.toggleConversationNotifications(
+          'channel',
+          incomingChannelMessage.conversation_key,
+          '#flightless'
+        );
+      });
+      vi.mocked(window.Notification).mockClear();
+
+      act(() => {
+        result.current.notifyIncomingMessage(incomingChannelMessage);
+        result.current.notifyIncomingMessage({ ...incomingChannelMessage, id: 43 });
+        result.current.notifyIncomingMessage({ ...incomingChannelMessage, id: 44 });
+        result.current.notifyIncomingMessage(
+          { ...incomingChannelMessage, id: 45, text: '@[Me] look' },
+          { always: true }
+        );
+      });
+      expect(window.Notification).toHaveBeenCalledTimes(2);
+
+      act(() => {
+        vi.advanceTimersByTime(CONVERSATION_COOLDOWN_MS);
+      });
+      expect(window.Notification).toHaveBeenCalledTimes(3);
+      expect(window.Notification).toHaveBeenLastCalledWith(
+        'New message in #flightless',
+        expect.objectContaining({ body: '2 more new messages' })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('notification click deep-links to the conversation hash', async () => {

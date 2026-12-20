@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/ui/sonner';
 import type { Message } from '../types';
 import { getStateKey } from '../utils/conversationState';
@@ -150,7 +150,22 @@ export function getNotificationEnableToastInfo(
   return { level: 'success', title: 'Notifications enabled' };
 }
 
+/**
+ * A conversation with its bell on notifies at most once per this many ms;
+ * messages in between are summed up in one notification when it ends.
+ * Mentions and DMs (`always`) are never held. Same as the server's Web Push.
+ */
+export const CONVERSATION_COOLDOWN_MS = 60_000;
+
+interface HeldNotifications {
+  count: number;
+  title: string;
+  hash: string | null;
+}
+
 export function useBrowserNotifications() {
+  const lastShownRef = useRef<Map<string, number>>(new Map());
+  const heldRef = useRef<Map<string, HeldNotifications>>(new Map());
   const [permission, setPermission] = useState<NotificationPermissionState>(getInitialPermission);
   const [enabledByConversation, setEnabledByConversation] =
     useState<ConversationNotificationMap>(readStoredEnabledMap);
@@ -256,18 +271,58 @@ export function useBrowserNotifications() {
         return;
       }
 
+      const title = buildNotificationTitle(message, options?.roomName);
+      const now = Date.now();
+      const last = lastShownRef.current.get(conversationKey);
+      if (options?.always !== true && last !== undefined && now - last < CONVERSATION_COOLDOWN_MS) {
+        const held = heldRef.current.get(conversationKey);
+        if (held) {
+          held.count += 1;
+          held.title = title;
+          return;
+        }
+        heldRef.current.set(conversationKey, {
+          count: 1,
+          title,
+          hash: buildMessageNotificationHash(message),
+        });
+        setTimeout(
+          () => {
+            const done = heldRef.current.get(conversationKey);
+            heldRef.current.delete(conversationKey);
+            if (!done || !shouldShowDesktopNotification()) return;
+            lastShownRef.current.set(conversationKey, Date.now());
+            const summary = new window.Notification(done.title, {
+              body: `${done.count} more new ${done.count === 1 ? 'message' : 'messages'}`,
+              icon: NOTIFICATION_ICON_PATH,
+              tag: `meshcore-held-${conversationKey}-${Date.now()}`,
+            });
+            summary.onclick = () => {
+              if (done.hash) {
+                window.open(
+                  `${window.location.origin}${window.location.pathname}${done.hash}`,
+                  '_self'
+                );
+              }
+              window.focus();
+              summary.close();
+            };
+          },
+          CONVERSATION_COOLDOWN_MS - (now - last)
+        );
+        return;
+      }
+      lastShownRef.current.set(conversationKey, now);
+
       const body =
         isRoomPost(message) && message.sender_name
           ? `${message.sender_name}: ${message.text}`
           : message.text;
-      const notification = new window.Notification(
-        buildNotificationTitle(message, options?.roomName),
-        {
-          body,
-          icon: NOTIFICATION_ICON_PATH,
-          tag: `meshcore-message-${message.id}`,
-        }
-      );
+      const notification = new window.Notification(title, {
+        body,
+        icon: NOTIFICATION_ICON_PATH,
+        tag: `meshcore-message-${message.id}`,
+      });
 
       notification.onclick = () => {
         const hash = buildMessageNotificationHash(message);

@@ -133,7 +133,59 @@ class _SendResult:
     expired: bool = False
 
 
+# A conversation with push turned on notifies at most once per this many
+# seconds; messages in between are held and summed up in one notification
+# when it ends. Mentions and DMs ("Notify me of mentions and DMs") are never
+# held.
+CONVERSATION_COOLDOWN_SECONDS = 60
+
+
+@dataclass
+class _Held:
+    count: int = 0
+    title: str = ""
+    url_hash: str = ""
+    task: asyncio.Task | None = None
+
+
 class PushManager:
+    def __init__(self) -> None:
+        self._last_sent: dict[str, float] = {}
+        self._held: dict[str, _Held] = {}
+
+    def _hold(self, state_key: str, payload: str, now: float) -> bool:
+        """True when this message waits for the conversation's cooldown to end."""
+        last = self._last_sent.get(state_key)
+        if last is None or now - last >= CONVERSATION_COOLDOWN_SECONDS:
+            self._last_sent[state_key] = now
+            return False
+        held = self._held.setdefault(state_key, _Held())
+        held.count += 1
+        info = json.loads(payload)
+        held.title, held.url_hash = info.get("title", ""), info.get("url_hash", "")
+        if held.task is None:
+            delay = CONVERSATION_COOLDOWN_SECONDS - (now - last)
+            held.task = asyncio.create_task(self._flush_after(state_key, delay))
+        return True
+
+    async def _flush_after(self, state_key: str, delay: float) -> None:
+        await asyncio.sleep(delay)
+        held = self._held.pop(state_key, None)
+        if held is None or held.count == 0:
+            return
+        self._last_sent[state_key] = asyncio.get_running_loop().time()
+        noun = "message" if held.count == 1 else "messages"
+        await self._deliver(
+            json.dumps(
+                {
+                    "title": held.title,
+                    "body": f"{held.count} more new {noun}",
+                    "tag": f"meshcore-{state_key}-held-{int(self._last_sent[state_key])}",
+                    "url_hash": held.url_hash,
+                }
+            )
+        )
+
     async def dispatch_message(self, data: dict) -> None:
         """Send push notifications for a message event to all devices."""
         # Don't notify for messages the operator just sent themselves
@@ -159,16 +211,8 @@ class PushManager:
                 logger.debug("Push dispatch: failed to check channel mute state", exc_info=True)
         # Outside the push list (or muted), a channel message that mentions this
         # radio still gets through when mention push is on.
-        if not wanted and not await _is_pushed_mention(data):
-            return
-
-        try:
-            subs = await PushSubscriptionRepository.get_all()
-        except Exception:
-            logger.debug("Push dispatch: failed to load subscriptions", exc_info=True)
-            return
-
-        if not subs:
+        urgent = await _is_pushed_mention(data)
+        if not wanted and not urgent:
             return
 
         room_name = None
@@ -181,6 +225,21 @@ class PushManager:
             except Exception:
                 logger.debug("Push dispatch: failed to look up room name", exc_info=True)
         payload = _build_payload(data, room_name)
+        if not urgent and self._hold(state_key, payload, asyncio.get_running_loop().time()):
+            return
+        await self._deliver(payload)
+
+    async def _deliver(self, payload: str) -> None:
+        """Send one notification payload to every subscribed device."""
+        try:
+            subs = await PushSubscriptionRepository.get_all()
+        except Exception:
+            logger.debug("Push dispatch: failed to load subscriptions", exc_info=True)
+            return
+
+        if not subs:
+            return
+
         vapid_key = get_vapid_private_key()
         if not vapid_key:
             logger.debug("Push dispatch: no VAPID key configured, skipping")
