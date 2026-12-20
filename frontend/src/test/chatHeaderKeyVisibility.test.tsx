@@ -206,7 +206,7 @@ describe('ChatHeader key visibility', () => {
     expect(screen.getByRole('checkbox', { name: /web push/i })).toBeInTheDocument();
   });
 
-  it('hides trace and notification controls for room-server contacts', () => {
+  it('hides trace controls but offers notifications for room-server contacts', () => {
     const pubKey = '41'.repeat(32);
     const contact: Contact = {
       public_key: pubKey,
@@ -234,7 +234,8 @@ describe('ChatHeader key visibility', () => {
 
     expect(screen.queryByRole('button', { name: 'Path Discovery' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Direct Trace' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Notification settings' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
+    expect(screen.getByText(/only while RemoteTerm is logged in to the room/)).toBeInTheDocument();
   });
 
   it('hides the delete button for the canonical Public channel', () => {
