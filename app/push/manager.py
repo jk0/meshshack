@@ -91,10 +91,10 @@ def _build_payload(data: dict) -> str:
         {
             "title": title,
             "body": body,
-            # Tag per conversation so different conversations coexist in the
-            # notification tray, while repeated messages in the same
-            # conversation replace each other.
-            "tag": f"meshcore-{state_key}",
+            # Tag per message: a notification that replaces one with the same
+            # tag arrives silently (Safari has no renotify), so a second
+            # message in a conversation showed no banner. The OS groups them.
+            "tag": f"meshcore-{state_key}-{data.get('id', '')}",
             "url_hash": url_hash,
         }
     )

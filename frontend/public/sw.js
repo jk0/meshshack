@@ -26,6 +26,7 @@ self.addEventListener("push", (event) => {
     icon: "./favicon-256x256.png",
     badge: "./favicon-96x96.png",
     tag: data.tag || "meshcore-push",
+    renotify: Boolean(data.tag),
     data: { url_hash: data.url_hash || "" },
   };
 

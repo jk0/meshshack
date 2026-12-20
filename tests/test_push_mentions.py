@@ -104,3 +104,14 @@ async def test_dms_from_people_push_but_repeaters_do_not(test_db):
     assert not await _dispatch_priv(repeater, "hi")
     assert not await _dispatch_priv(room, "Al: hello room")
     assert await _dispatch_priv(room, "Al: @[KE4RNY] see this?")
+
+
+def test_each_message_gets_its_own_tag():
+    import json
+
+    from app.push.manager import _build_payload
+
+    first = json.loads(_build_payload({"type": "CHAN", "conversation_key": CHAN, "id": 1}))
+    second = json.loads(_build_payload({"type": "CHAN", "conversation_key": CHAN, "id": 2}))
+    assert first["tag"] != second["tag"]
+    assert first["tag"].startswith(f"meshcore-channel-{CHAN}")
