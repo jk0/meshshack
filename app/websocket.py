@@ -124,11 +124,27 @@ ws_manager = WebSocketManager()
 _background_tasks: set[asyncio.Task] = set()
 
 
+def _background_task_done(task: asyncio.Task) -> None:
+    _background_tasks.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()  # retrieving it also stops asyncio's "never retrieved" warning
+    if exc is not None:
+        logger.error(
+            "Background task %s failed",
+            task.get_name(),
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
+
+
 def spawn_background(coro) -> asyncio.Task:
-    """create_task() that keeps the task alive until it finishes."""
+    """create_task() that keeps the task alive until it finishes and logs a failure."""
+    name = getattr(coro, "__qualname__", None)
     task = asyncio.create_task(coro)
+    if name and isinstance(task, asyncio.Task):
+        task.set_name(name)
     _background_tasks.add(task)
-    task.add_done_callback(_background_tasks.discard)
+    task.add_done_callback(_background_task_done)
     return task
 
 

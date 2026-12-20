@@ -341,6 +341,37 @@ class TestSpawnBackground:
         await asyncio.sleep(0)  # let the done-callback run
         assert task not in ws_module._background_tasks
 
+    @pytest.mark.asyncio
+    async def test_failure_is_logged_with_the_task_name(self, caplog):
+        from app import websocket as ws_module
+
+        async def send_to_ntfy():
+            raise RuntimeError("ntfy unreachable")
+
+        with caplog.at_level("ERROR", logger="app.websocket"):
+            task = ws_module.spawn_background(send_to_ntfy())
+            with pytest.raises(RuntimeError):
+                await task
+            await asyncio.sleep(0)
+
+        [record] = [r for r in caplog.records if "Background task" in r.getMessage()]
+        assert "send_to_ntfy" in record.getMessage()
+        assert record.exc_info and "ntfy unreachable" in str(record.exc_info[1])
+        assert task not in ws_module._background_tasks
+
+    @pytest.mark.asyncio
+    async def test_cancelled_task_is_not_logged(self, caplog):
+        from app import websocket as ws_module
+
+        with caplog.at_level("ERROR", logger="app.websocket"):
+            task = ws_module.spawn_background(asyncio.sleep(10))
+            await asyncio.sleep(0)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            await asyncio.sleep(0)
+        assert not [r for r in caplog.records if "Background task" in r.getMessage()]
+
 
 class TestSendsAreSerializedPerSocket:
     """#25: broadcasts and ping replies must not write one socket at the same time."""
