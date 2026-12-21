@@ -1,3 +1,4 @@
+import { prepareAttachment } from '../utils/prepareAttachment';
 import {
   useState,
   useCallback,
@@ -116,8 +117,8 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     const into = draftKeyRef.current;
     setUploading((n) => n + list.length);
     for (const file of list) {
-      api
-        .uploadAttachment(file)
+      prepareAttachment(file)
+        .then((ready) => api.uploadAttachment(ready))
         .then(({ url }) => {
           const add = (prev: string) => (prev.trim() ? `${prev.trimEnd()} ${url}` : url);
           if (draftKeyRef.current === into) {

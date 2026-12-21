@@ -252,6 +252,7 @@ High-level state is delegated to hooks:
 - `useAppShell`: app-shell view state (settings section, sidebar, cracker, new-message modal)
 - `useRadioControl`: radio config state, reconnect/reboot polling; writes health to `stores/healthStore.ts`
 - `useAppSettings`: settings CRUD, favorites, preferences migration
+- `utils/prepareAttachment.ts`: redraws pictures through a canvas before upload, dropping EXIF (location) and shrinking to 2560 px. A picture the browser cannot open is refused, never sent as is.
 - `useContactsAndChannels`: contact/channel lists, creation, deletion
 - `useConversationRouter`: URL hash → active conversation routing
 - `useConversationNavigation`: search target, conversation selection reset, and info-pane state

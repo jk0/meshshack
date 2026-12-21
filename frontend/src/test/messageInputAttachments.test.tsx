@@ -15,6 +15,11 @@ vi.mock('../api', () => ({
   api: { uploadAttachment: vi.fn() },
 }));
 
+// Redrawing pictures has its own tests; jsdom cannot do it.
+vi.mock('../utils/prepareAttachment', () => ({
+  prepareAttachment: vi.fn(async (file: File) => file),
+}));
+
 const upload = api.uploadAttachment as unknown as ReturnType<typeof vi.fn>;
 
 function renderInput(onSend = vi.fn().mockResolvedValue(undefined)) {
@@ -55,7 +60,7 @@ describe('MessageInput attachments', () => {
     const file = photo();
     fireEvent.change(picker, { target: { files: [file] } });
 
-    expect(upload).toHaveBeenCalledWith(file);
+    await waitFor(() => expect(upload).toHaveBeenCalledWith(file));
     expect(screen.getByRole('button', { name: 'Uploading attachment' })).toBeTruthy();
     expect(send.disabled).toBe(true);
 
