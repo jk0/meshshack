@@ -5,12 +5,13 @@ Off by default. While on, Web Push and the Apprise-based integrations ask
 ``QuietDigest``, which sends one summary when quiet hours end. Open tabs apply
 the same rule to desktop notifications (``frontend/src/utils/quietHours.ts``).
 
-What was held is kept in memory, so a restart during quiet hours loses the
-summary. The messages themselves are in the app either way.
+What was held is stored, one row per notifier, so a restart during quiet
+hours still sends the summary. The messages themselves are in the app either way.
 """
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Literal
@@ -23,6 +24,8 @@ logger = logging.getLogger(__name__)
 # How often a waiting digest looks again, so a changed or switched-off
 # schedule takes effect without waiting for the old end time.
 CHECK_SECONDS = 60
+# A stored summary older than this is dropped instead of sent.
+STALE_SECONDS = 86400
 MAX_NAMED_CONVERSATIONS = 3
 
 
@@ -126,27 +129,53 @@ async def _holds_message(data: dict) -> bool:
 
 
 class QuietDigest:
-    """Counts what was held and sends one summary when quiet hours end."""
+    """Counts what was held and sends one summary when quiet hours end.
 
-    def __init__(self, deliver: Callable[[str], Awaitable[None]]) -> None:
+    ``bucket`` names the stored row (Web Push, or one Apprise-family config).
+    Without one, the count stays in memory, which is what the tests use.
+    """
+
+    def __init__(
+        self, deliver: Callable[[str], Awaitable[None]], *, bucket: str | None = None
+    ) -> None:
         self._deliver = deliver
+        self._bucket = bucket
         self._counts: dict[str, int] = {}
         self._names: dict[str, str] = {}
         self._alerts: list[str] = []
         self._task: asyncio.Task | None = None
+        self._loaded = bucket is None
+        self._lock = asyncio.Lock()
 
-    def add_message(self, data: dict) -> None:
+    async def add_message(self, data: dict) -> None:
         key = f"{data.get('type')}-{data.get('conversation_key')}"
-        self._counts[key] = self._counts.get(key, 0) + 1
         name = data.get("channel_name") if data.get("type") == "CHAN" else data.get("sender_name")
-        self._names[key] = name or "a conversation"
-        self._start()
+        async with self._lock:
+            await self._load()
+            self._counts[key] = self._counts.get(key, 0) + 1
+            self._names[key] = name or "a conversation"
+            await self._save()
+            self._arm()
 
-    def add_alert(self, message: str) -> None:
-        self._alerts.append(message)
-        self._start()
+    async def add_alert(self, message: str) -> None:
+        async with self._lock:
+            await self._load()
+            self._alerts.append(message)
+            await self._save()
+            self._arm()
 
-    def _start(self) -> None:
+    async def restore(self) -> None:
+        """Load what was held before a restart. It is sent once quiet hours have ended.
+
+        Sending happens in the background, so a slow service does not hold up the start.
+        """
+        async with self._lock:
+            await self._load()
+            if self._counts or self._alerts:
+                self._arm()
+
+    def _arm(self) -> None:
+        """Start the wait. Call while holding ``_lock``; the wait itself does not."""
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._wait_and_send())
 
@@ -165,18 +194,82 @@ class QuietDigest:
         lines.extend(self._alerts)
         return "\n".join(lines)
 
+    async def _load(self) -> None:
+        if self._loaded or not self._bucket:
+            return
+        try:
+            from app.repository.quiet_digest import QuietDigestRepository
+
+            payload = await QuietDigestRepository.load(self._bucket)
+        except Exception:
+            logger.warning("Quiet hours: could not load the stored summary", exc_info=True)
+            return
+        # After days off, or a notifier switched back on, it is no longer news.
+        if not payload or time.time() - payload.get("at", 0) > STALE_SECONDS:
+            self._loaded = True
+            return
+        try:
+            counts = payload.get("counts")
+            names = payload.get("names")
+            alerts = payload.get("alerts")
+            if isinstance(counts, dict):
+                self._counts = {str(key): int(value) for key, value in counts.items()}
+            if isinstance(names, dict):
+                self._names = {str(key): str(value) for key, value in names.items()}
+            if isinstance(alerts, list):
+                self._alerts = [str(item) for item in alerts]
+        except (TypeError, ValueError):
+            logger.warning("Quiet hours: stored summary could not be read", exc_info=True)
+            return
+        self._loaded = True
+
+    async def _save(self) -> None:
+        if not self._bucket or not self._loaded:
+            return
+        try:
+            from app.repository.quiet_digest import QuietDigestRepository
+
+            if self._counts or self._alerts:
+                await QuietDigestRepository.save(
+                    self._bucket,
+                    {
+                        "at": time.time(),
+                        "counts": self._counts,
+                        "names": self._names,
+                        "alerts": self._alerts,
+                    },
+                )
+            else:
+                await QuietDigestRepository.delete(self._bucket)
+        except Exception:
+            logger.warning("Quiet hours: could not store the summary", exc_info=True)
+
+    async def _finish(self) -> None:
+        """Send what was held, then forget it. A message held during the send starts another."""
+        async with self._lock:
+            text = self.summary()
+            self._counts, self._names, self._alerts = {}, {}, []
+        try:
+            if text:
+                await self._deliver(text)
+        except Exception:
+            logger.warning("Quiet hours: could not send the summary", exc_info=True)
+        async with self._lock:
+            # Only now, so that stopping during the send does not lose it.
+            await self._save()
+            if self._task is asyncio.current_task():
+                self._task = None
+            if self._counts or self._alerts:
+                self._arm()
+
     async def _wait_and_send(self) -> None:
-        while True:
+        while await quiet_now():
             await asyncio.sleep(CHECK_SECONDS)
-            if not await quiet_now():
-                break
-        text = self.summary()
-        self._counts, self._names, self._alerts = {}, {}, []
-        # Anything held from here on starts a new digest.
-        self._task = None
-        await self._deliver(text)
+        await self._finish()
 
     async def stop(self) -> None:
+        """Cancel the wait. The stored summary stays, and is read again at the next start."""
+        self._loaded = self._bucket is None
         task, self._task = self._task, None
         if task is None:
             return

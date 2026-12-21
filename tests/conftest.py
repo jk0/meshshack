@@ -9,14 +9,16 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.database import Database
-
 # Use an isolated file-backed SQLite DB for tests that import app.main/TestClient.
 # This must be set before app.config/app.database are imported, otherwise the global
 # Database instance will bind to the default runtime DB (data/meshcore.db).
 _TEST_DB_DIR = Path(tempfile.mkdtemp(prefix="meshcore-pytest-"))
 _TEST_DB_PATH = _TEST_DB_DIR / "meshcore.db"
-os.environ.setdefault("MESHCORE_DATABASE_PATH", str(_TEST_DB_PATH))
+# Parallel workers inherit the path set by the main process, and need one each.
+if "PYTEST_XDIST_WORKER" in os.environ or "MESHCORE_DATABASE_PATH" not in os.environ:
+    os.environ["MESHCORE_DATABASE_PATH"] = str(_TEST_DB_PATH)
+
+from app.database import Database  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -51,6 +53,7 @@ async def test_db():
         heard_channels,
         messages,
         push_subscriptions,
+        quiet_digest,
         raw_packets,
         report,
         saved_messages,
@@ -75,6 +78,7 @@ async def test_db():
         fanout_repo,
         telemetry_history,
         push_subscriptions,
+        quiet_digest,
         scheduled_messages,
         report,
         saved_messages,

@@ -89,6 +89,13 @@ _FORK_TABLES: tuple[str, ...] = (
         updated_at INTEGER NOT NULL
     )
     """,
+    # Quiet-hours morning summary, one row per notifier, so a restart can still send it.
+    """
+    CREATE TABLE IF NOT EXISTS quiet_digest (
+        bucket TEXT PRIMARY KEY,
+        payload TEXT NOT NULL
+    )
+    """,
 )
 
 

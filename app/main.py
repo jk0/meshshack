@@ -126,6 +126,13 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.warning("Failed to initialize VAPID keys for Web Push", exc_info=True)
 
+    try:
+        from app.push.manager import push_manager
+
+        await push_manager.restore_quiet()
+    except Exception:
+        logger.exception("Failed to restore the quiet-hours summary")
+
     # Ensure default channels exist in the database even before the radio
     # connects. Without this, a fresh or disconnected instance would return
     # zero channels from GET /channels until the first successful radio sync.

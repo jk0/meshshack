@@ -139,7 +139,7 @@ class PushManager:
         self._last_sent: dict[str, float] = {}
         self._urgent_sent: dict[str, list[float]] = {}
         self._held: dict[str, _Held] = {}
-        self._quiet = QuietDigest(self._deliver_quiet_summary)
+        self._quiet = QuietDigest(self._deliver_quiet_summary, bucket="push")
 
     def _hold(self, state_key: str, payload: str, now: float, *, urgent: bool = False) -> bool:
         """True when this message waits for the conversation's cooldown to end."""
@@ -229,12 +229,18 @@ class PushManager:
             except Exception:
                 logger.debug("Push dispatch: failed to look up room name", exc_info=True)
         if await holds_message(data):
-            self._quiet.add_message({**data, "sender_name": room_name or data.get("sender_name")})
+            await self._quiet.add_message(
+                {**data, "sender_name": room_name or data.get("sender_name")}
+            )
             return
         payload = _build_payload(data, room_name)
         if self._hold(state_key, payload, asyncio.get_running_loop().time(), urgent=urgent):
             return
         await self._deliver(payload)
+
+    async def restore_quiet(self) -> None:
+        """Send a summary left over from before the last restart, once quiet hours have ended."""
+        await self._quiet.restore()
 
     async def _deliver_quiet_summary(self, text: str) -> None:
         await self.send_notice("While it was quiet", text)
@@ -242,7 +248,7 @@ class PushManager:
     async def send_alert(self, title: str, body: str, *, urgent: bool) -> None:
         """Send an area alert. One that can wait is held during quiet hours."""
         if not urgent and await quiet_now():
-            self._quiet.add_alert(body)
+            await self._quiet.add_alert(body)
             return
         await self.send_notice(title, body)
 

@@ -10,6 +10,8 @@ from app.fanout.apprise_mod import AppriseModule
 from app.models import ContactUpsert, QuietHours
 from app.push.manager import PushManager
 from app.repository import AppSettingsRepository, ContactRepository
+from app.repository.fanout import FanoutConfigRepository
+from app.repository.quiet_digest import QuietDigestRepository
 from app.services import quiet_hours
 from app.services.quiet_hours import QuietDigest, holds_message, is_quiet
 
@@ -153,12 +155,73 @@ async def test_summary_names_the_busiest_conversations():
     digest = QuietDigest(AsyncMock())
     for name, count in (("#a", 1), ("#b", 3), ("#c", 2), ("#d", 1)):
         for _ in range(count):
-            digest.add_message({"type": "CHAN", "conversation_key": name, "channel_name": name})
+            await digest.add_message(
+                {"type": "CHAN", "conversation_key": name, "channel_name": name}
+            )
     assert digest.summary() == "7 messages during quiet hours, in #b, #c, #a and 1 more"
     await digest.stop()
 
 
 @pytest.mark.asyncio
+async def test_a_restart_still_sends_what_was_held(test_db, always_quiet):
+    await _quiet()
+    held = QuietDigest(AsyncMock(), bucket="push")
+    await held.add_message({"type": "CHAN", "conversation_key": "k", "channel_name": "#local"})
+    await held.add_alert("Ridge is low")
+    await held.stop()
+
+    waiting = QuietDigest(AsyncMock(), bucket="push")
+    await waiting.restore()
+    waiting._deliver.assert_not_awaited()
+    assert "1 message during quiet hours, in #local" in waiting.summary()
+    await waiting.stop()
+
+    await AppSettingsRepository.update(quiet_hours=QuietHours().model_dump())
+    deliver = AsyncMock()
+    restarted = QuietDigest(deliver, bucket="push")
+    await restarted.restore()
+    await restarted._task
+    deliver.assert_awaited_once()
+    text = deliver.await_args.args[0]
+    assert "1 message during quiet hours, in #local" in text
+    assert "Ridge is low" in text
+
+    again = QuietDigest(AsyncMock(), bucket="push")
+    await again.restore()
+    assert again._task is None
+
+
+async def test_stopping_during_the_send_keeps_the_summary(test_db):
+    sending = asyncio.Event()
+
+    async def deliver(text):
+        sending.set()
+        await asyncio.Event().wait()
+
+    digest = QuietDigest(deliver, bucket="push")
+    await digest.add_alert("Ridge is low")
+    await asyncio.wait_for(sending.wait(), 5)
+    await digest.stop()
+
+    digest._deliver = AsyncMock()
+    await digest.restore()
+    await digest._task
+    digest._deliver.assert_awaited_once_with("Ridge is low")
+
+
+async def test_an_old_or_deleted_summary_is_not_sent(test_db, always_quiet):
+    await _quiet()
+    held = QuietDigest(AsyncMock(), bucket="apprise:x")
+    await held.add_alert("Ridge is low")
+    await held.stop()
+    with patch.object(quiet_hours, "STALE_SECONDS", -1):
+        late = QuietDigest(AsyncMock(), bucket="apprise:x")
+        await late.restore()
+        assert late._task is None
+    await FanoutConfigRepository.delete("x")
+    assert await QuietDigestRepository.load("apprise:x") is None
+
+
 async def test_settings_endpoint_checks_the_schedule(test_db, client):
     good = {"enabled": True, "start": "23:00", "end": "06:30", "timezone": "America/New_York"}
     response = await client.patch("/api/settings", json={"quiet_hours": good})

@@ -10,9 +10,7 @@ connected to by that same address, so a second DNS answer cannot change it.
 """
 
 import asyncio
-import ipaddress
 import logging
-import socket
 import time
 from collections import OrderedDict
 from html.parser import HTMLParser
@@ -21,6 +19,8 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
+
+from app.public_address import NotPublic, resolve_public_address
 
 logger = logging.getLogger(__name__)
 
@@ -58,21 +58,11 @@ _slots = asyncio.Semaphore(4)
 
 
 async def _public_address(host: str, port: int) -> str:
-    """An IPv4 address of ``host``, refused if any of them is not on the public internet."""
+    """A public address of ``host``, refused if any of them is not public."""
     try:
-        found = await asyncio.get_running_loop().getaddrinfo(
-            host, port, family=socket.AF_INET, type=socket.SOCK_STREAM
-        )
-    except (OSError, UnicodeError) as exc:
-        raise _Refused("unknown host") from exc
-    addresses = [str(entry[4][0]) for entry in found]
-    for address in addresses:
-        ip = ipaddress.ip_address(address)
-        if not ip.is_global or ip.is_multicast:
-            raise _Refused("not a public address")
-    if not addresses:
-        raise _Refused("unknown host")
-    return addresses[0]
+        return await resolve_public_address(host, port)
+    except NotPublic as exc:
+        raise _Refused(exc.reason) from exc
 
 
 async def _fetch_page(client: httpx.AsyncClient, url: str) -> tuple[str, str]:

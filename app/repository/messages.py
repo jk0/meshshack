@@ -50,6 +50,50 @@ def message_body(text: str | None, sender_name: str | None) -> str:
     return text
 
 
+def _channel_reaction_body(message: Message) -> str:
+    """Channel text a MeshCore One reaction hashes: the body, without "Name: "."""
+    if message.sender_name:
+        return message_body(message.text, message.sender_name)
+    head, sep, tail = (message.text or "").partition(": ")
+    if sep and 0 < len(head) < 50 and ":" not in head:
+        return tail
+    return message.text or ""
+
+
+def _channel_sender_name(message: Message) -> str:
+    if message.sender_name:
+        return message.sender_name
+    head, sep, _tail = (message.text or "").partition(": ")
+    if sep and 0 < len(head) < 50 and ":" not in head:
+        return head
+    return ""
+
+
+def _vote_names_message(
+    message: Message, sender: str | None, own_key: str | None, *, in_room: bool
+) -> bool:
+    """Whether a MeshCore One vote is aimed at this message's sender.
+
+    A channel vote names that sender. A room vote carries their pubkey prefix.
+    A direct-message vote names nobody, and does not attach to a room post.
+    ``in_room``: the vote's hash is the one for room posts.
+    """
+    if message.type == "CHAN":
+        name = _channel_sender_name(message)
+        return bool(name) and sender == name
+    if sender is None or not in_room:
+        return sender is None and not in_room
+    # Own posts in a room are stored like direct messages, without a sender key.
+    if message.txt_type == 2:
+        key = message.sender_key
+    else:
+        key = own_key if message.outgoing else None
+    if not key:
+        return False
+    prefix, key = sender.lower(), key.lower()
+    return key.startswith(prefix) or prefix.startswith(key)
+
+
 def message_body_sql(alias: str) -> str:
     """SQL for message_body() on the messages row `alias`."""
     return (
@@ -738,30 +782,75 @@ class MessageRepository:
         return MessageRepository._row_to_message(row)
 
     @staticmethod
-    async def get_reactions(message: Message, target_hash: str) -> list[MessageReaction]:
-        """MeshCore Open reactions (``r:<hash>:<index>``) to a message, oldest first."""
+    async def get_reactions(
+        message: Message, target_hash: str, own_key: str | None = None
+    ) -> list[MessageReaction]:
+        """Reactions to a message, oldest first, for counting poll votes.
+
+        MeshCore Open reactions (``r:<hash>:<index>``) are the ones stored
+        after this message. A MeshCore One quick-emoji reaction counts too,
+        wherever it sits in the conversation, when its hash and sender name
+        this message. The mesh can deliver the vote first. ``own_key`` is this
+        radio's public key, which votes on its own room posts name.
+        """
+        from app.services.message_reactions import (
+            meshcore_one_hash,
+            meshcore_one_untimed_hash,
+            parse_poll_vote,
+        )
+
+        def vote(row, index: int) -> MessageReaction:
+            outgoing = bool(row["outgoing"])
+            # A name can gain a key once its owner advertises, so channels go by name.
+            voter = row["sender_name"] if message.type == "CHAN" else row["sender_key"]
+            return MessageReaction(
+                voter="me" if outgoing else f"n:{voter or ''}",
+                outgoing=outgoing,
+                index=index,
+            )
+
         pattern = re.compile(rf"(?:^|\s)r:{re.escape(target_hash)}:([0-9a-f]{{2}})$")
+        found: list[tuple[int, MessageReaction]] = []
         async with db.readonly() as conn:
             async with conn.execute(
-                "SELECT text, outgoing, sender_key, sender_name FROM messages "
+                "SELECT id, text, outgoing, sender_key, sender_name FROM messages "
                 "WHERE type = ? AND conversation_key = ? AND id > ? AND text LIKE ? ORDER BY id",
                 (message.type, message.conversation_key, message.id, f"%r:{target_hash}:__"),
             ) as cursor:
                 rows = await cursor.fetchall()
-        reactions = []
         for row in rows:
             if match := pattern.search(row["text"]):
-                outgoing = bool(row["outgoing"])
-                # A name can gain a key once its owner advertises, so channels go by name.
-                voter = row["sender_name"] if message.type == "CHAN" else row["sender_key"]
-                reactions.append(
-                    MessageReaction(
-                        voter="me" if outgoing else f"n:{voter or ''}",
-                        outgoing=outgoing,
-                        index=int(match.group(1), 16),
-                    )
-                )
-        return reactions
+                found.append((row["id"], vote(row, int(match.group(1), 16))))
+
+        digests = []
+        if message.txt_type != 2 and message.sender_timestamp is not None:
+            text = _channel_reaction_body(message) if message.type == "CHAN" else message.text
+            digests.append((meshcore_one_hash(text, message.sender_timestamp), False))
+        if message.txt_type == 2 or (message.type == "PRIV" and message.outgoing):
+            digests.append((meshcore_one_untimed_hash(message.text), True))
+        for digest, in_room in digests:
+            async with db.readonly() as conn:
+                async with conn.execute(
+                    "SELECT id, text, outgoing, sender_key, sender_name FROM messages "
+                    "WHERE type = ? AND conversation_key = ? AND id != ? AND text LIKE ?",
+                    (message.type, message.conversation_key, message.id, f"%\n{digest}%"),
+                ) as cursor:
+                    rows = await cursor.fetchall()
+            for row in rows:
+                body = row["text"]
+                if message.type == "CHAN":
+                    body = message_body(body, row["sender_name"])
+                parsed = parse_poll_vote(body)
+                if parsed is None:
+                    continue
+                index, found_digest, sender = parsed
+                if found_digest != digest or not _vote_names_message(
+                    message, sender, own_key, in_room=in_room
+                ):
+                    continue
+                found.append((row["id"], vote(row, index)))
+        found.sort(key=lambda item: item[0])
+        return [item[1] for item in found]
 
     @staticmethod
     async def delete_by_id(message_id: int) -> None:

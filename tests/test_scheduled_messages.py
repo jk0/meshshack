@@ -173,6 +173,32 @@ async def test_waits_until_the_contact_is_heard(test_db):
     assert await ScheduledMessageRepository.list_all() == []
 
 
+async def test_heard_in_the_same_second_is_sent(test_db):
+    await _wait_for(NOW - 100)
+    with patch.object(sched, "_send", new=AsyncMock()) as send:
+        await sched.run_heard(NOW)
+    send.assert_awaited_once()
+    assert await ScheduledMessageRepository.list_all() == []
+
+
+async def test_a_failed_send_is_reported_when_the_wait_ends(test_db):
+    await _wait_for(NOW - 10)
+    with (
+        patch.object(
+            sched,
+            "_send",
+            new=AsyncMock(side_effect=HTTPException(status_code=503, detail="Radio not connected")),
+        ) as send,
+        patch("app.websocket.broadcast_error") as error,
+    ):
+        await sched.run_heard(NOW)
+        send.assert_awaited_once()
+        error.assert_not_called()
+        await sched.run_heard(NOW + 1000)
+    assert error.call_args.args == ("Message to Bo was not sent", "Radio not connected")
+    assert await ScheduledMessageRepository.list_all() == []
+
+
 async def test_gives_up_on_a_contact_never_heard(test_db):
     await _wait_for(None)
     with (

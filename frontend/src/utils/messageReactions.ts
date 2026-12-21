@@ -1,11 +1,13 @@
 import type { Message } from '../types';
+import { meshcoreOneHash, meshcoreOneUntimedHash } from './meshcoreOneHash';
+import { messageBody, parseSenderFromText } from './messageParser';
 import {
   messageReactionHash,
+  parseMeshCoreOneReaction,
   parseReaction,
   splitReplyMention,
   type ParsedReaction,
 } from './meshcoreOpenPayloads';
-import { parseSenderFromText } from './messageParser';
 
 export interface ReactionCount {
   emoji: string;
@@ -27,21 +29,100 @@ function messageContent(message: Message): string {
 }
 
 function readReaction(content: string): ParsedReaction | null {
-  return parseReaction(content) ?? parseReaction(splitReplyMention(content)?.body ?? '');
+  return (
+    parseReaction(content) ??
+    parseReaction(splitReplyMention(content)?.body ?? '') ??
+    parseMeshCoreOneReaction(content) ??
+    parseMeshCoreOneReaction(splitReplyMention(content)?.body ?? '')
+  );
+}
+
+/** MeshCore Open hashes are 4 hex chars. MeshCore One hashes are 8 Crockford chars. */
+function isOpenReaction(reaction: ParsedReaction): boolean {
+  return reaction.targetHash.length === 4;
+}
+
+function channelParts(message: Message): { body: string; sender: string } {
+  if (message.sender_name) return { body: messageBody(message), sender: message.sender_name };
+  const parsed = parseSenderFromText(message.text);
+  return { body: parsed.content, sender: parsed.sender ?? '' };
 }
 
 /**
- * Match MeshCore Open reactions to the messages they answer, among the messages
- * loaded (oldest first). The hash is short, so the latest earlier match wins.
- * A reaction to a message that is not loaded matches nothing.
+ * What a MeshCore One reaction would hash this message as.
+ * A channel hash is the body (after "Name: ") plus the sender timestamp.
+ * A room post has no sender clock. A direct message hashes its text.
+ */
+function oneIdentities(message: Message): { hash: string; key: string }[] {
+  if (message.txt_type === 2) {
+    const sender = (message.sender_key ?? '').toLowerCase();
+    return sender ? [{ hash: meshcoreOneUntimedHash(message.text), key: `room:${sender}` }] : [];
+  }
+  const found: { hash: string; key: string }[] = [];
+  if (message.type === 'PRIV' && message.outgoing) {
+    // Could be a post in a room: own posts are stored like direct messages.
+    found.push({ hash: meshcoreOneUntimedHash(message.text), key: 'own' });
+  }
+  if (message.sender_timestamp == null) return found;
+  if (message.type === 'CHAN') {
+    const { body, sender } = channelParts(message);
+    found.push({ hash: meshcoreOneHash(body, message.sender_timestamp), key: `chan:${sender}` });
+  } else {
+    found.push({ hash: meshcoreOneHash(message.text, message.sender_timestamp), key: 'dm' });
+  }
+  return found;
+}
+
+function oneSenderMatches(
+  reaction: ParsedReaction,
+  message: Message,
+  key: string,
+  radioKey: string | undefined
+): boolean {
+  const wanted = reaction.targetSender;
+  if (message.type === 'CHAN') {
+    return !!wanted && wanted === channelParts(message).sender;
+  }
+  // A direct-message reaction carries no sender, and does not attach to a room post.
+  if (key === 'dm') return !wanted;
+  const sender = key === 'own' ? radioKey : message.sender_key;
+  if (!wanted || !sender) return false;
+  const prefix = wanted.toLowerCase();
+  const full = sender.toLowerCase();
+  return full.startsWith(prefix) || prefix.startsWith(full);
+}
+
+/**
+ * Match reactions to the messages they answer, among the messages loaded
+ * (oldest first).
+ *
+ * MeshCore Open's hash is 16 bits, so the latest earlier match wins, and a
+ * reaction to a message that is not loaded matches nothing.
+ *
+ * MeshCore One's hash is the message text. The same hash and sender keep the
+ * newest stored copy, including when the reaction was stored first.
  */
 export function linkReactions(
   messages: Message[],
   radioName: string | undefined,
-  otherName: string | null
+  otherName: string | null,
+  radioKey?: string
 ): LinkedReactions {
   const reactions = messages.map((message) => readReaction(messageContent(message)));
   if (!reactions.some(Boolean)) return NONE;
+
+  const oneByHash = new Map<string, Map<string, Message>>();
+  if (reactions.some((reaction) => reaction && !isOpenReaction(reaction))) {
+    messages.forEach((message, i) => {
+      if (reactions[i]) return;
+      for (const identity of oneIdentities(message)) {
+        const copies = oneByHash.get(identity.hash) ?? new Map<string, Message>();
+        const current = copies.get(identity.key);
+        if (!current || message.id >= current.id) copies.set(identity.key, message);
+        oneByHash.set(identity.hash, copies);
+      }
+    });
+  }
 
   const byHash = new Map<string, Message>();
   const counts = new Map<number, ReactionCount[]>();
@@ -53,7 +134,18 @@ export function linkReactions(
       if (hash) byHash.set(hash, message);
       return;
     }
-    const target = byHash.get(reaction.targetHash);
+    let target: Message | undefined;
+    if (isOpenReaction(reaction)) {
+      target = byHash.get(reaction.targetHash);
+    } else {
+      const copies = oneByHash.get(reaction.targetHash);
+      if (copies) {
+        for (const [key, candidate] of copies) {
+          if (!oneSenderMatches(reaction, candidate, key, radioKey)) continue;
+          if (!target || candidate.id >= target.id) target = candidate;
+        }
+      }
+    }
     if (!target) return;
     targets.set(message.id, { id: target.id, text: messageContent(target) });
     const list = counts.get(target.id) ?? [];

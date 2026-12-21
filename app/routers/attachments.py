@@ -6,7 +6,10 @@ browser cannot load one straight into the chat. The server fetches it instead
 
 Pictures on a host of the operator's own go through the server too, but only
 from the origins its uploads ended up on, so a link in a message cannot make
-the server fetch from anywhere else.
+the server fetch from anywhere else. A returned link is kept when it is on
+that upload address (a file server on this network is fine) or on a public
+address. Anything else is refused. A public one is fetched at the address it
+resolved to, and a private one only while it is still the upload address.
 """
 
 import asyncio
@@ -22,6 +25,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.models import FileHost
+from app.public_address import NotPublic, UnknownHost, resolve_public_address
 from app.repository import AppSettingsRepository
 
 logger = logging.getLogger(__name__)
@@ -115,6 +119,32 @@ async def _file_host() -> FileHost:
     return (await AppSettingsRepository.get()).file_host
 
 
+def _port(url: httpx.URL) -> int | None:
+    try:
+        if url.port is not None:
+            return url.port
+    except ValueError:
+        return None
+    if url.scheme == "https":
+        return 443
+    if url.scheme == "http":
+        return 80
+    return None
+
+
+async def _on_public_address(url: str) -> bool:
+    """True when every address of this link's host is on the public internet."""
+    parsed = httpx.URL(url)
+    port = _port(parsed)
+    if not parsed.host or port is None:
+        return False
+    try:
+        await resolve_public_address(parsed.host, port)
+    except NotPublic:
+        return False
+    return True
+
+
 async def _remember_origin(url: str) -> None:
     """Pictures from where uploads end up show in the chat, also after a change of host."""
     host = await _file_host()
@@ -185,6 +215,13 @@ async def upload_attachment(
             status_code=502, detail=f"The link from {name} is too long for a mesh message"
         )
     if host.upload_url:
+        # The file is already stored. A link that is neither this host nor a
+        # public address must not go into the mesh message, or into the list
+        # of places pictures are fetched from.
+        if _origin(url) != _origin(host.upload_url) and not await _on_public_address(url):
+            raise HTTPException(
+                status_code=502, detail=f"The link from {name} is not on a public address"
+            )
         await _remember_origin(url)
     return AttachmentUpload(url=url, size=size)
 
@@ -280,12 +317,41 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
     return bytes(body), media_type
 
 
+async def _hosted_request(url: str) -> tuple[httpx.URL, dict[str, str], dict[str, str]]:
+    """Where to fetch a picture, and the name to keep on the Host header.
+
+    The current upload address is used as written, so a file server on this
+    network still works. Any other remembered origin has to be public, and
+    the connection goes to the address that was just checked.
+    """
+    parsed = httpx.URL(url)
+    host = await _file_host()
+    if host.upload_url and _origin(url) == _origin(host.upload_url):
+        return parsed, {}, {}
+    port = _port(parsed)
+    if not parsed.host or port is None:
+        raise NotPublic("bad host")
+    address = await resolve_public_address(parsed.host, port)
+    # netloc keeps a port that is not the usual one.
+    return (
+        parsed.copy_with(host=address),
+        {"Host": parsed.netloc.decode("ascii")},
+        {"sni_hostname": parsed.raw_host.decode("ascii")},
+    )
+
+
 async def _fetch_hosted_picture(url: str) -> tuple[bytes, str] | None:
     """The picture at a link on the operator's own host, or None when it is not one."""
+    target, headers, extensions = await _hosted_request(url)
     async with httpx.AsyncClient(
-        timeout=_FETCH_TIMEOUT, headers={"User-Agent": "RemoteTerm"}
+        timeout=_FETCH_TIMEOUT,
+        headers={"User-Agent": "RemoteTerm"},
+        trust_env=False,  # a proxy would connect on its own terms
+        follow_redirects=False,
     ) as client:
-        async with client.stream("GET", url) as raw:  # redirects are not followed
+        async with client.stream(
+            "GET", target, headers=headers, extensions=extensions or None
+        ) as raw:
             if raw.status_code >= 500:
                 raw.raise_for_status()
             media_type = raw.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -301,7 +367,8 @@ async def _fetch_hosted_picture(url: str) -> tuple[bytes, str] | None:
 
 async def _fetch_and_keep(key: str) -> tuple[bytes, str] | None:
     """``key`` is a qu.ax file id, or a link on the operator's own host."""
-    picture = await (_fetch_hosted_picture(key) if "/" in key else _fetch_picture(key))
+    # NotPublic is left to the caller: a refused address is not cached as "not a picture".
+    picture = await (_fetch_picture(key) if "/" not in key else _fetch_hosted_picture(key))
     _pictures.put(key, picture)
     return picture
 
@@ -351,6 +418,10 @@ async def _picture_response(file_id: str) -> Response:
             fetch.add_done_callback(lambda _: _fetching.pop(file_id, None))
         try:
             picture = await asyncio.shield(fetch)
+        except UnknownHost:
+            raise HTTPException(status_code=502, detail="Could not find the file host") from None
+        except NotPublic:
+            raise HTTPException(status_code=404, detail="Not on your file host") from None
         except httpx.HTTPError as exc:
             logger.info("Could not fetch %s: %s", file_id, exc)
             raise HTTPException(

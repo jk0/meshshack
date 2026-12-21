@@ -66,3 +66,79 @@ async def test_reactions_to_one_message(test_db, client):
     ]
     bad = await client.get(f"/api/messages/{poll}/reactions", params={"target": "%"})
     assert bad.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_meshcore_one_votes_count(test_db, client):
+    from app.services.message_reactions import meshcore_one_hash, meshcore_one_untimed_hash
+
+    assert meshcore_one_hash("Hello", 1704067200) == "b45pc4ek"
+    assert meshcore_one_untimed_hash("hello") == "skqbfac5"
+
+    body = "📊 Lunch?"
+    digest = meshcore_one_hash(body, 200)
+    await _message(f"Al: 👍@[Me]\n{digest}", 199, sender_name="Al")  # the mesh delivered it first
+    poll = await _message(f"Me: {body}", 200, sender_name="Me", outgoing=True)
+    await _message(f"Bo: 👍@[Other]\n{digest}", 201, sender_name="Bo")
+    await _message(f"Cy: 🦎@[Me]\n{digest}", 202, sender_name="Cy")
+    await _message("Di: ❤@[Me]\n" + digest.upper(), 203, sender_name="Di")
+
+    response = await client.get(f"/api/messages/{poll}/reactions", params={"target": "0000"})
+    assert response.json() == [
+        {"voter": "n:Al", "outgoing": False, "index": 0},
+        {"voter": "n:Di", "outgoing": False, "index": 1},
+    ]
+
+    room_key, sender_key = "ab" * 32, "cd" * 32
+    room = await _message(
+        "hello",
+        300,
+        msg_type="PRIV",
+        conversation_key=room_key,
+        txt_type=2,
+        sender_key=sender_key,
+        sender_name="Al",
+    )
+    room_digest = meshcore_one_untimed_hash("hello")
+    await _message(
+        f"@[{sender_key[:8]}]👍\n{room_digest}",
+        301,
+        msg_type="PRIV",
+        conversation_key=room_key,
+        sender_key="ee" * 32,
+        sender_name="Bo",
+    )
+    # A direct-message reaction has no sender, so it is not a vote on the room post.
+    await _message(
+        f"👍\n{room_digest}",
+        302,
+        msg_type="PRIV",
+        conversation_key=room_key,
+        sender_name="Cy",
+    )
+    votes = await MessageRepository.get_reactions(await MessageRepository.get_by_id(room), "0000")
+    assert [vote.model_dump() for vote in votes] == [
+        {"voter": "n:" + "ee" * 32, "outgoing": False, "index": 0}
+    ]
+
+    # Own posts in a room are stored like direct messages, without a sender key.
+    mine = await _message(
+        "hello", 303, msg_type="PRIV", conversation_key=room_key, sender_name=None, outgoing=True
+    )
+    post = await MessageRepository.get_by_id(mine)
+    assert len(await MessageRepository.get_reactions(post, "0000", sender_key)) == 1
+    assert await MessageRepository.get_reactions(post, "0000", "12" * 32) == []
+
+    direct = await _message("ping", 400, msg_type="PRIV", conversation_key="ff" * 32)
+    direct_digest = meshcore_one_hash("ping", 400)
+    await _message(
+        f"👍\n{direct_digest}",
+        401,
+        msg_type="PRIV",
+        conversation_key="ff" * 32,
+        sender_key="11" * 32,
+    )
+    votes = await MessageRepository.get_reactions(await MessageRepository.get_by_id(direct), "0000")
+    assert [vote.model_dump() for vote in votes] == [
+        {"voter": "n:" + "11" * 32, "outgoing": False, "index": 0}
+    ]

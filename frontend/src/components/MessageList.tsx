@@ -1499,8 +1499,8 @@ export const MessageList = memo(function MessageList({
   const linked = useMemo(() => {
     const direct = sortedMessages.find((msg) => msg.type === 'PRIV');
     const otherName = direct ? (getDmContact(direct, contactLookup)?.name ?? null) : null;
-    return linkReactions(sortedMessages, radioName, otherName);
-  }, [sortedMessages, contactLookup, radioName]);
+    return linkReactions(sortedMessages, radioName, otherName, config?.public_key);
+  }, [sortedMessages, contactLookup, radioName, config?.public_key]);
 
   // Read during render on purpose: Virtua consumes `shift` in the same render that
   // changes the item count. The ref is only written after commit, so a discarded

@@ -60,6 +60,9 @@ describe('polls', () => {
     expect(getReactions).toHaveBeenCalledTimes(2);
     act(() => noteReaction('Bo: r:0a1b:01'));
     expect(await screen.findByRole('button', { name: 'Pizza: 2 votes' })).toBeInTheDocument();
+
+    act(() => noteReaction('Cy: @[Al]❤️\nb45pc4ek'));
+    await waitFor(() => expect(getReactions).toHaveBeenCalledTimes(4));
   });
 
   it('are written from the + menu and held to one message', () => {

@@ -209,7 +209,10 @@ class AppriseModule(FanoutModule):
 
     def __init__(self, config_id: str, config: dict, *, name: str = "") -> None:
         super().__init__(config_id, config, name=name)
-        self._quiet = QuietDigest(self._deliver_quiet_summary)
+        self._quiet = QuietDigest(self._deliver_quiet_summary, bucket=f"apprise:{config_id}")
+
+    async def start(self) -> None:
+        await self._quiet.restore()
 
     async def stop(self) -> None:
         await self._quiet.stop()
@@ -253,7 +256,7 @@ class AppriseModule(FanoutModule):
 
         if self._follows_quiet_hours and await holds_message(data):
             if not data.get("outgoing"):
-                self._quiet.add_message(data)
+                await self._quiet.add_message(data)
             return
 
         preserve_identity = self.config.get("preserve_identity", True)
@@ -311,7 +314,7 @@ class AppriseModule(FanoutModule):
         info = data.get("level") == "info"
         can_wait = data.get("can_wait", not info)
         if can_wait and self._follows_quiet_hours and await quiet_now():
-            self._quiet.add_alert(message)
+            await self._quiet.add_alert(message)
             return
         prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "
         await self._deliver(

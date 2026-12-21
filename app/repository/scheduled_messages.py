@@ -124,3 +124,13 @@ class ScheduledMessageRepository:
                 (next_at, error, sent_at, schedule_id),
             ):
                 pass
+
+    @staticmethod
+    async def note_error(schedule_id: int, error: str) -> None:
+        """Remember why a waiting message could not be sent, without moving its deadline."""
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE scheduled_messages SET last_error = ? WHERE id = ?",
+                (error, schedule_id),
+            ):
+                pass

@@ -21,6 +21,7 @@
  */
 
 import type { Message } from '../types';
+import { normalizeCrockfordHash } from './meshcoreOneHash';
 import { messageBody, parseSenderFromText } from './messageParser';
 
 // --- Emoji table (order must match meshcore-open exactly for index compat) ---
@@ -130,13 +131,10 @@ export function parseReaction(text: string): ParsedReaction | null {
 //
 // A newer MC1 build swaps the first line to "@[{targetSenderName}]{emoji}", so
 // both orders are accepted. <hash> is 8 Crockford Base32 chars (SHA-256 of the
-// target text + its sender timestamp, first 5 bytes) — like the meshcore-open
-// hash it is not resolved back to the target message here. There is no wire
-// representation for removing a reaction.
-
-// Crockford Base32 is case-insensitive and normalizes I/L -> 1 and O -> 0, so
-// every letter but U can appear in a received hash.
-const MC1_HASH_PATTERN = /^[0-9a-tv-z]{8}$/i;
+// target text + its sender timestamp, first 5 bytes). linkReactions matches it
+// to the loaded message. There is no wire representation for removing a reaction.
+// Crockford is case-insensitive and folds I/L to 1 and O to 0, so a received
+// hash is stored in that canonical form. Every letter but U can appear.
 
 // The first line is the emoji plus, on a channel reaction, the target's name in
 // either order. MC1 only checks that the emoji segment is non-empty and starts
@@ -145,15 +143,15 @@ const MC1_HEAD_PATTERN = /^(?:([^@[\]]+)(?:@\[([^\]]+)\])?|@\[([^\]]+)\](.+))$/;
 const EMOJI_START = /^\p{Extended_Pictographic}/u;
 
 /**
- * Parse a MeshCore One reaction payload. Returns the emoji, the (unresolved)
- * target-message hash and, for channel reactions, the target sender's name;
- * null when the text is not a MeshCore One reaction.
+ * Parse a MeshCore One reaction payload. Returns the emoji, the target-message
+ * hash and, for channel reactions, the target sender's name; null when the
+ * text is not a MeshCore One reaction.
  */
 export function parseMeshCoreOneReaction(text: string): ParsedReaction | null {
   const lines = text.trim().split('\n');
   if (lines.length !== 2) return null;
-  const hash = lines[1].trim();
-  if (!MC1_HASH_PATTERN.test(hash)) return null;
+  const hash = normalizeCrockfordHash(lines[1]);
+  if (!hash) return null;
   const head = MC1_HEAD_PATTERN.exec(lines[0].trim());
   if (!head) return null;
   const emoji = (head[1] ?? head[4]).trim();

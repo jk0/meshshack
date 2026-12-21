@@ -34,6 +34,20 @@ MISSED_AFTER_SECONDS = 15 * 60
 # A contact heard this recently is still likely to be in reach.
 HEARD_WITHIN_SECONDS = 15 * 60
 REPEAT_SECONDS = {"daily": 86400, "weekly": 7 * 86400}
+_ERROR_LIMIT = 300
+
+
+def _error_text(exc: Exception) -> str:
+    """A short reason a send failed, for the toast when the wait runs out."""
+    if isinstance(exc, HTTPException):
+        detail = exc.detail
+        text = detail if isinstance(detail, str) else str(detail)
+    else:
+        text = str(exc) or type(exc).__name__
+    text = " ".join(text.split())
+    if len(text) <= _ERROR_LIMIT:
+        return text
+    return f"{text[: _ERROR_LIMIT - 1].rstrip()}…"
 
 
 def next_occurrence(schedule: ScheduledMessage, now: int) -> int | None:
@@ -111,16 +125,22 @@ async def run_heard(now: int | None = None) -> None:
     for schedule, heard_at in await ScheduledMessageRepository.get_waiting():
         if now >= schedule.next_at:
             name = await _target_name(schedule)
+            # The deadline is checked before another try, so this is the error
+            # from the previous attempt, when there was one.
+            reason = schedule.last_error or "Not heard in time"
             await ScheduledMessageRepository.delete(schedule.id)
-            broadcast_error(f"Message to {name} was not sent", "Not heard in time")
+            broadcast_error(f"Message to {name} was not sent", reason)
             continue
-        if heard_at <= schedule.created_at or now - heard_at > HEARD_WITHIN_SECONDS:
+        # Heard in the same second the wait was created still counts.
+        # An older last_seen is from before the message was waiting.
+        if heard_at < schedule.created_at or now - heard_at > HEARD_WITHIN_SECONDS:
             continue
         try:
             await _send(schedule)
         except Exception as exc:  # radio away: try again while the contact is near
-            detail = exc.detail if isinstance(exc, HTTPException) else exc
+            detail = _error_text(exc)
             logger.info("Message %d for a heard contact not sent yet: %s", schedule.id, detail)
+            await ScheduledMessageRepository.note_error(schedule.id, detail)
             continue
         await ScheduledMessageRepository.delete(schedule.id)
 

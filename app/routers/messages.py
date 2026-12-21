@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.event_handlers import track_pending_ack
+from app.keystore import get_public_key
 from app.models import (
     Message,
     MessageReaction,
@@ -239,7 +240,10 @@ async def get_message_reactions(
     message = await MessageRepository.get_by_id(message_id)
     if message is None:
         raise HTTPException(status_code=404, detail="Message not found")
-    return await MessageRepository.get_reactions(message, target)
+    own_key = get_public_key()
+    return await MessageRepository.get_reactions(
+        message, target, own_key.hex() if own_key else None
+    )
 
 
 @router.post("/direct", response_model=Message)

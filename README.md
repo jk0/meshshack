@@ -41,7 +41,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Find every message that mentions you in one Mentions list, even after many newer messages arrive.
 - Save a message (right-click it, or press and hold) and find it again under Tools > Saved Messages, in every browser.
 - Add your location to a message (the + beside the message box). It is an OpenStreetMap link, which RemoteTerm shows as a small map. Nothing is sent until you press Send.
-- Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in RemoteTerm or MeshCore Open. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
+- Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in RemoteTerm, MeshCore Open or MeshCore One. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
 - Show the title and description of linked web pages (**Link Previews** in Settings > Local Configuration). Off by default: your server fetches the page, so whoever runs that site sees its address.
 - Read messages offline. Over HTTPS, the browser keeps the newest messages of your favorite and recent conversations on the device and shows them when RemoteTerm can't be reached. To remove them, clear the site's data in the browser.
 - See which open and hashtag channels are in the air (**Channels heard** in Settings > Statistics), and add one with a click. Hashtag names are found by trying common words, names mentioned in messages, and any you enter. Nothing is sent over the radio.

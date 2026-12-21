@@ -3,8 +3,10 @@
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import httpx
 import pytest
 
+from app.public_address import UnknownHost
 from app.repository import AppSettingsRepository
 from app.routers import attachments
 
@@ -74,6 +76,101 @@ async def test_uploads_there_and_shows_its_pictures(test_db, client, host, reply
     assert host["gets"] == [("/a1.png", None)]
     page = await client.get("/api/attachments/hosted", params={"url": f"{host['url']}/page"})
     assert page.status_code == 404
+
+
+async def test_a_private_link_from_the_host_is_refused(test_db, client, host):
+    host["reply"] = "http://127.0.0.1:1/a.png"
+    await _use(client, host)
+    response = await client.post("/api/attachments?filename=a.png", content=PNG)
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The link from 127.0.0.1 is not on a public address"
+    assert (await AppSettingsRepository.get()).file_host.origins == []
+    got = await client.get("/api/attachments/hosted", params={"url": "http://127.0.0.1:1/a.png"})
+    assert got.status_code == 404
+    assert host["gets"] == []
+
+
+async def test_a_lan_host_is_not_fetched_after_switching_away(test_db, client, host):
+    link = f"{host['url']}/a.png"
+    host["reply"] = link
+    await _use(client, host)
+    assert (await client.post("/api/attachments?filename=a.png", content=PNG)).status_code == 200
+    await client.patch("/api/settings", json={"file_host": {}})
+    shown = await client.get("/api/attachments/hosted", params={"url": link})
+    assert shown.status_code == 404
+    assert host["gets"] == []
+
+
+async def test_a_public_link_is_fetched_at_the_address_it_resolved_to(
+    test_db, client, host, monkeypatch
+):
+    seen: dict = {}
+
+    class Stream:
+        status_code = 200
+        headers = {"content-type": "image/png"}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def raise_for_status(self):
+            return None
+
+        async def aiter_bytes(self):
+            yield PNG
+
+    class Client:
+        def __init__(self, **kwargs):
+            seen["trust_env"] = kwargs.get("trust_env")
+            seen["follow_redirects"] = kwargs.get("follow_redirects")
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, headers=None, extensions=None):
+            seen["url"] = httpx.URL(url)
+            seen["headers"] = headers or {}
+            seen["extensions"] = extensions
+            return Stream()
+
+    async def resolve(name, port):
+        seen["resolved"] = (name, port)
+        return "93.184.216.34"
+
+    monkeypatch.setattr(attachments, "resolve_public_address", resolve)
+    monkeypatch.setattr(attachments.httpx, "AsyncClient", Client)
+    host["reply"] = "https://cdn.example:8443/a.png"
+    await _use(client, host)
+    uploaded = await client.post("/api/attachments?filename=a.png", content=PNG)
+    assert uploaded.status_code == 200
+    assert seen["resolved"] == ("cdn.example", 8443)
+    assert (await AppSettingsRepository.get()).file_host.origins == ["https://cdn.example:8443"]
+
+    await client.patch("/api/settings", json={"file_host": {}})
+    shown = await client.get(
+        "/api/attachments/hosted", params={"url": "https://cdn.example:8443/a.png"}
+    )
+    assert shown.status_code == 200
+    assert shown.content == PNG
+    assert seen["url"].host == "93.184.216.34"
+    assert seen["headers"]["Host"] == "cdn.example:8443"
+    assert seen["extensions"]["sni_hostname"] == "cdn.example"
+    assert seen["trust_env"] is False
+    assert seen["follow_redirects"] is False
+
+    # A DNS failure is worth another try; it does not mean the link is not ours.
+    async def lost(name, port):
+        raise UnknownHost()
+
+    monkeypatch.setattr(attachments, "resolve_public_address", lost)
+    link = "https://cdn.example:8443/b.png"
+    assert (await client.get("/api/attachments/hosted", params={"url": link})).status_code == 502
 
 
 async def test_other_places_are_never_fetched(test_db, client, host):

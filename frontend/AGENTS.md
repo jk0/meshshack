@@ -255,7 +255,7 @@ High-level state is delegated to hooks:
 - `useRadioControl`: radio config state, reconnect/reboot polling; writes health to `stores/healthStore.ts`
 - `useAppSettings`: settings CRUD, favorites, preferences migration
 - `utils/prepareAttachment.ts`: redraws pictures through a canvas before upload, dropping EXIF (location) and shrinking to 2560 px. A picture the browser cannot open is refused, never sent as is. MP4/QuickTime files go through `utils/cleanVideo.ts`, which blanks tags, times and GPS tracks in place without re-encoding, and refuses what it cannot parse.
-- `utils/poll.ts`, `PollCard`, `PollDialog`: a poll is plain text (`📊 question`, then `emoji label` lines); a vote is a MeshCore Open reaction, counted by `messageReactionHash`. On channels that hash leaves out the stored `Name: ` prefix. `stores/reactionStore.ts` tells an open poll to refetch.
+- `utils/poll.ts`, `PollCard`, `PollDialog`: a poll is plain text (`📊 question`, then `emoji label` lines); a vote is a MeshCore Open reaction, counted by `messageReactionHash`, or a MeshCore One one (`utils/meshcoreOneHash.ts`, matched by the server). On channels that hash leaves out the stored `Name: ` prefix. `stores/reactionStore.ts` tells an open poll to refetch.
 - `utils/location.ts`, `LocationMiniMap`: a location is an `osm.org/?mlat=&mlon=` link, drawn as a map in the chat.
 - `LinkPreviewCard`: title and description under a message's first link, only with `remoteterm-link-previews` on.
 - `useContactsAndChannels`: contact/channel lists, creation, deletion

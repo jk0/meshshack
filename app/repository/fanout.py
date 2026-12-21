@@ -141,6 +141,10 @@ class FanoutConfigRepository:
         async with db.tx() as conn:
             async with conn.execute("DELETE FROM fanout_configs WHERE id = ?", (config_id,)):
                 pass
+            async with conn.execute(
+                "DELETE FROM quiet_digest WHERE bucket = ?", (f"apprise:{config_id}",)
+            ):
+                pass
         _configs_cache.pop(config_id, None)
 
     @staticmethod

@@ -1,3 +1,11 @@
+## [3.31.0+jk0.15] - 2026-12-21
+
+* Bugfix: a file host that answers with a link on another private address is refused, and a private host is not fetched after you switch away from it. A picture on a public host is fetched at the address that host resolves to
+* Bugfix: a link preview works when a public site only has an IPv6 address
+* Bugfix: MeshCore One reactions show on the message they answer, your own room posts included, and one of the six quick emoji counts as a vote on a poll
+* Bugfix: a message waiting for someone who was heard, but that could not be sent, says why when the wait runs out
+* Bugfix: the quiet-hours morning summary is kept across a restart, and dropped when it is more than a day old
+
 ## [3.31.0+jk0.14] - 2026-12-21
 
 * Feature: a list of the open and hashtag channels your radio heard in the last 7 days, in Settings > Statistics > Channels heard, with message counts and an Add button for the ones you do not have. Hashtag names are found by trying common words, names mentioned in messages, and any name you enter. Private channels are not listed, and nothing is sent over the radio

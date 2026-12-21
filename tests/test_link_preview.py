@@ -87,6 +87,39 @@ async def test_refuses_private_addresses(web, address):
     assert requests == []
 
 
+async def test_uses_a_public_ipv6_address(web):
+    get, hosts, pages, requests = web
+    hosts["v6.example"] = "2606:4700:4700::1111"
+    pages["v6.example/a"] = _html(PAGE)
+    assert (await get("https://v6.example/a")).status_code == 200
+    assert requests[0].url.host == "2606:4700:4700::1111"
+    assert requests[0].extensions["sni_hostname"] == "v6.example"
+
+    hosts["both.example"] = "2606:4700:4700::1111 93.184.216.34"
+    pages["both.example/a"] = _html(PAGE)
+    assert (await get("https://both.example/a")).status_code == 200
+    assert requests[1].url.host == "93.184.216.34"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "::ffff:127.0.0.1",
+        "::ffff:8.8.8.8",
+        "fe80::1",
+        "fd00::1",
+        "::1",
+        "ff02::1",
+        "64:ff9b::a00:1",
+    ],
+)
+async def test_refuses_ipv6_that_is_not_a_public_address(web, address):
+    get, hosts, _, requests = web
+    hosts["inside.example"] = address
+    assert (await get("http://inside.example/")).status_code == 404
+    assert requests == []
+
+
 async def test_checks_every_redirect(web):
     get, hosts, pages, requests = web
     hosts["router.lan"] = "192.168.1.1"
