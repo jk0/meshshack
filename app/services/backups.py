@@ -70,11 +70,15 @@ async def create_backup(now: float | None = None) -> BackupFile:
     partial = final.with_suffix(".db.partial")
     target = await aiosqlite.connect(partial)
     try:
-        async with db.readonly() as source:
-            await source.backup(target)
-    finally:
-        await target.close()
-    partial.replace(final)
+        try:
+            async with db.readonly() as source:
+                await source.backup(target)
+        finally:
+            await target.close()
+        partial.replace(final)
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
     stat = final.stat()
     logger.info("Database backed up to %s (%d bytes)", final, stat.st_size)
     return BackupFile(final.name, stat.st_size, int(stat.st_mtime))

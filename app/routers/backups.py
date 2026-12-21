@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app.services.backups import BackupFile, backup_path, create_backup, list_backups
+from app.repository import AppSettingsRepository
+from app.services.backups import BackupFile, backup_path, create_backup, list_backups, prune_backups
 
 router = APIRouter(prefix="/backups", tags=["backups"])
 
@@ -29,9 +30,13 @@ async def get_backups() -> list[BackupEntry]:
 async def post_backup() -> BackupEntry:
     """Take a backup now. It counts toward the kept number like a daily one."""
     try:
-        return _entry(await create_backup())
+        made = await create_backup()
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    keep = (await AppSettingsRepository.get()).backup_keep
+    if keep > 0:
+        prune_backups(keep)
+    return _entry(made)
 
 
 @router.get("/{name}")
