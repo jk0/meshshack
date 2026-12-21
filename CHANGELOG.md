@@ -1,3 +1,24 @@
+## [3.31.0+jk0.13] - 2026-12-21
+
+* Feature: weather and emergency alerts for chosen US counties (Settings > Radio-App Management, off by default): National Weather Service warnings, AMBER alerts, evacuations and other emergencies, plus earthquakes and strong space weather if wanted. They go to your notifications and, if you choose one, to a channel, each once. Keep phone alerts or a weather radio too
+* Feature: quiet hours (off by default) hold notifications overnight, with exceptions for DMs, mentions and favorites, and send one summary in the morning
+* Feature: hold a direct message until the person is next heard, for up to 7 days (the clock beside the message box)
+* Feature: reply from a notification. Its Reply button opens the chat with the message quoted. Safari has no such button, so there the open chat offers the reply
+* Feature: no Web Push for a conversation you are reading right now, on any device
+* Feature: reactions show on the message they answer, with a count and who sent them, and the reaction leads back to the message. A reaction that cannot be sent says so
+* Feature: save messages to find again, under Saved Messages
+* Feature: polls. Votes are ordinary reactions, so apps that support those can vote too
+* Feature: share your location from the "+" beside the message box; shared locations show on a small map
+* Feature: previews of linked pages (off by default), fetched by the server
+* Feature: read recent conversations while the server cannot be reached
+* Feature: a mesh report in Settings > Statistics, and an optional daily or weekly summary notification
+* Feature: a battery forecast for repeaters, with an alert when a tracked one has about 3 days left
+* Feature: attachments can go to a file host of your own instead of qu.ax
+* Feature: attached files that are not pictures show as a card with their name and size
+* Privacy: photos are redrawn before upload, which removes hidden details such as where they were taken and shrinks large ones. MP4 and QuickTime videos have the place and time they were filmed blanked
+* Bugfix: a setting changed in one browser shows in the others at once
+* Bugfix: closing a chat while a picture loads no longer leaves others waiting for that picture
+
 ## [3.31.0+jk0.12] - 2026-12-21
 
 * Bugfix: pictures attached to messages now show in the chat on iPhone and iPad

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models import (
     CONTACT_TYPE_REPEATER,
+    HIDDEN_SECRET,
     MAX_SEND_GAP_SECONDS,
     AppSettings,
     AreaAlertSettings,
@@ -419,8 +420,16 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         _require_timezone(quiet.timezone)
         kwargs["quiet_hours"] = quiet.model_dump()
     if update.file_host is not None:
-        origins = (await AppSettingsRepository.get()).file_host.origins
-        kwargs["file_host"] = update.file_host.model_copy(update={"origins": origins}).model_dump()
+        stored = (await AppSettingsRepository.get()).file_host
+        host = update.file_host.model_copy(update={"origins": stored.origins})
+        if host.authorization == HIDDEN_SECRET:
+            if host.upload_url and stored.upload_url and host.upload_url != stored.upload_url:
+                raise HTTPException(
+                    status_code=400, detail="Enter the authorization again for the new address"
+                )
+            # Going to qu.ax forgets it, so it cannot end up at another address later.
+            host.authorization = stored.authorization if host.upload_url else ""
+        kwargs["file_host"] = host.model_dump()
     if update.area_alerts is not None:
         before = (await AppSettingsRepository.get()).area_alerts
         since = before.since if before.enabled else int(time.time())

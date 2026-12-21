@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_serializer
 
 from app.path_utils import normalize_contact_route, normalize_route_override
 
@@ -1067,6 +1067,10 @@ class DigestSettings(BaseModel):
     timezone: str = Field(default="UTC", max_length=64, description="IANA time zone of `time`")
 
 
+# Stands in for a stored secret; sent back unchanged, it keeps what is stored.
+HIDDEN_SECRET = "********"
+
+
 class FileHost(BaseModel):
     """Where attachments go: qu.ax, or a host of the operator's own."""
 
@@ -1089,6 +1093,11 @@ class FileHost(BaseModel):
         default_factory=list,
         description="Set by the server: where uploads ended up, whose pictures show in the chat",
     )
+
+    @field_serializer("authorization", when_used="json")
+    def _hide_authorization(self, value: str) -> str:
+        """Never sent to a browser, which also keeps settings for reading offline."""
+        return HIDDEN_SECRET if value else ""
 
 
 class AreaCounty(BaseModel):

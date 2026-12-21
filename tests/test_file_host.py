@@ -116,3 +116,20 @@ async def test_a_bad_upload_address_is_refused(test_db, client):
     for url in ("ftp://a.example", "javascript:1", "https://user:pw@a.example/", "http://a:b/"):
         response = await client.patch("/api/settings", json={"file_host": {"upload_url": url}})
         assert response.status_code == 422, url
+
+
+async def test_the_token_never_leaves_the_server(test_db, client, host):
+    host["reply"] = f"{host['url']}/a.png"
+    assert (await _use(client, host))["authorization"] == "********"
+    assert "tok" not in (await client.get("/api/settings")).text
+
+    # Saving the form with the hidden value keeps the real one.
+    await _use(client, host, field="g", authorization="********")
+    await client.post("/api/attachments?filename=a.png", content=PNG)
+    assert host["authorization"] == "tok"
+
+    # It is not handed to another address, not even by way of qu.ax.
+    moved = {"upload_url": "https://other.example/", "authorization": "********"}
+    assert (await client.patch("/api/settings", json={"file_host": moved})).status_code == 400
+    await client.patch("/api/settings", json={"file_host": {"authorization": "********"}})
+    assert (await AppSettingsRepository.get()).file_host.authorization == ""

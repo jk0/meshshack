@@ -1,5 +1,6 @@
 """No push for a conversation someone is reading."""
 
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -56,3 +57,11 @@ def test_nonsense_is_ignored(manager):
     for data in ("x", "[]", "1", '{"type":"other"}', '{"type":"viewing","conversation":5}'):
         _note_viewing(AsyncMock(), data)
     assert manager._viewing == {}
+
+
+async def test_a_long_notice_fits_in_a_push():
+    push = PushManager()
+    with patch.object(push, "_deliver", new=AsyncMock()) as deliver:
+        await push.send_notice("While it was quiet", "⚠️ Wind Advisory. " * 200)
+    assert len(deliver.await_args.args[0].encode()) < 3900
+    assert json.loads(deliver.await_args.args[0])["body"].endswith("…")

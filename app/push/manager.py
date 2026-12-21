@@ -24,6 +24,8 @@ from app.websocket import ws_manager
 logger = logging.getLogger(__name__)
 
 _SEND_TIMEOUT = 15  # seconds per push send
+# Push services refuse a message over about 4 KB.
+MAX_NOTICE_CHARS = 900
 
 
 def _state_key_for_message(data: dict) -> str:
@@ -246,6 +248,8 @@ class PushManager:
 
     async def send_notice(self, title: str, body: str, *, url_hash: str = "") -> None:
         """Send a notification that is not about one message."""
+        if len(body) > MAX_NOTICE_CHARS:
+            body = f"{body[: MAX_NOTICE_CHARS - 1].rstrip()}…"
         payload = {
             "title": title,
             "body": body,
