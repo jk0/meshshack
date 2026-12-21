@@ -34,6 +34,7 @@ import { formatHopCounts, formatPathHopWidths, type SenderInfo } from '../utils/
 import { getDirectContactRoute } from '../utils/pathUtils';
 import { ContactAvatar } from './ContactAvatar';
 import { PathModal } from './PathModal';
+import { ImageViewer } from './ImageViewer';
 import { RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { toast } from './ui/sonner';
 import { handleKeyboardActivate } from '../utils/a11y';
@@ -104,13 +105,7 @@ function GifPayload({ gifId, rawText }: { gifId: string; rawText: string }) {
   }
   const url = giphyUrlForId(gifId);
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-block"
-      title="Open GIF on Giphy"
-    >
+    <ImageViewer url={url} src={url} alt="GIF" className="inline-block">
       <img
         src={url}
         alt="GIF"
@@ -118,7 +113,7 @@ function GifPayload({ gifId, rawText }: { gifId: string; rawText: string }) {
         onError={() => setFailed(true)}
         className="max-w-[240px] max-h-[240px] rounded-md"
       />
-    </a>
+    </ImageViewer>
   );
 }
 
@@ -338,14 +333,14 @@ function Attachment({ url, src }: { url: string; src: string }) {
     <>
       <MessageLink url={url} />
       {isPicture && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit">
+        <ImageViewer url={url} src={src} alt="Attached image" className="block my-1 w-fit">
           <img
             src={src}
             alt="Attached image"
             onError={showFile}
             className="max-h-64 max-w-full rounded-md border border-border object-contain"
           />
-        </a>
+        </ImageViewer>
       )}
     </>
   );

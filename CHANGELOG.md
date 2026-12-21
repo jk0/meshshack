@@ -1,3 +1,7 @@
+## [Unreleased]
+
+* Feature: tapping a picture or GIF in a chat shows it full size over a darkened page. Tap anywhere or press Escape to close it; Cmd/Ctrl-click still opens the link
+
 ## [3.31.0+jk0.16] - 2026-12-21
 
 * Feature: a poll shows who voted for what, and votes no longer fill the chat as separate messages. A vote of yours that was not delivered still shows, so you can send it again
