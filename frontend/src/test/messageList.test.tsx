@@ -7,6 +7,7 @@ import { isPrependOf, MessageList } from '../components/MessageList';
 import { PathHopWidthProvider, SHOW_PATH_HOP_WIDTH_KEY } from '../contexts/PathHopWidthContext';
 import { RENDER_RICH_PAYLOADS_KEY, RichPayloadProvider } from '../contexts/RichPayloadContext';
 import { resetDmDeliveryState, setDmDelivery, syncDmRetries } from '../stores/dmDeliveryStore';
+import { encodeReaction, messageReactionHash } from '../utils/meshcoreOpenPayloads';
 import { CONTACT_TYPE_ROOM, type Contact, type Message } from '../types';
 
 // Passthrough spy: each call is one MessageRow render, which the render-count test counts.
@@ -532,6 +533,32 @@ describe('MessageList channel sender rendering', () => {
       expect(screen.getByRole('menu', { name: 'Message actions' })).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'React' })).not.toBeInTheDocument();
     });
+  });
+
+  it('shows reactions on the message they answer, and each one leads back to it', async () => {
+    localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
+    try {
+      const hello = createMessage({ id: 7, text: 'Alice: hello net', sender_name: 'Alice' });
+      const reaction = createMessage({
+        id: 8,
+        text: `Bob: ${encodeReaction('👍', messageReactionHash(hello)!)}`,
+        sender_name: 'Bob',
+        received_at: hello.received_at + 5,
+      });
+      await renderList(
+        <RichPayloadProvider>
+          <MessageList messages={[hello, reaction]} contacts={[]} loading={false} />
+        </RichPayloadProvider>
+      );
+      expect(screen.getByRole('listitem', { name: '👍 from Bob' })).toHaveTextContent('1');
+
+      const row = document.querySelector('[data-message-id="7"]')!;
+      const before = row.outerHTML;
+      fireEvent.click(screen.getByRole('button', { name: /reacted to “hello net”/ }));
+      expect(document.querySelector('[data-message-id="7"]')!.outerHTML).not.toBe(before);
+    } finally {
+      localStorage.removeItem(RENDER_RICH_PAYLOADS_KEY);
+    }
   });
 
   describe('message menu', () => {

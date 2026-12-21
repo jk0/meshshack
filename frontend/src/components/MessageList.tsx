@@ -52,6 +52,7 @@ import { PollCard } from './PollCard';
 import { attachmentPictureSrc } from '../utils/attachmentLink';
 import { findPreviewLink, LinkPreviewCard } from './LinkPreviewCard';
 import { parseLocationLink } from '../utils/location';
+import { linkReactions, type ReactionCount } from '../utils/messageReactions';
 import { parsePoll } from '../utils/poll';
 import { MessageListSkeleton } from './LoadingSkeletons';
 
@@ -120,9 +121,8 @@ function GifPayload({ gifId, rawText }: { gifId: string; rawText: string }) {
   );
 }
 
-// Renders a reaction generically (emoji + "reacted"); the target message is not
-// resolved (see issues #291 and #354). MeshCore One reactions name the target's
-// sender, so show that when it is there.
+// A reaction whose message is not loaded (see issues #291 and #354). MeshCore
+// One reactions name the target's sender, so show that when it is there.
 function ReactionPayload({ emoji, targetSender }: { emoji: string; targetSender?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -131,6 +131,55 @@ function ReactionPayload({ emoji, targetSender }: { emoji: string; targetSender?
         {targetSender ? `reacted to ${targetSender}` : 'reacted'}
       </span>
     </span>
+  );
+}
+
+/** A reaction whose message is loaded: says which, and goes to it. */
+function LinkedReaction({
+  emoji,
+  targetText,
+  onOpen,
+}: {
+  emoji: string;
+  targetText: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title="Go to the message"
+      onClick={onOpen}
+      className="inline-flex max-w-full items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="text-xl leading-none">{emoji}</span>
+      <span className="max-w-[14rem] truncate text-xs italic text-muted-foreground hover:underline">
+        reacted to “{targetText}”
+      </span>
+    </button>
+  );
+}
+
+/** The reactions a message got, with who sent them on hover. */
+function ReactionCounts({ reactions }: { reactions: string }) {
+  return (
+    <ul aria-label="Reactions" className="mt-1 flex flex-wrap gap-1 whitespace-normal">
+      {(JSON.parse(reactions) as ReactionCount[]).map(({ emoji, names }) => (
+        <li
+          key={emoji}
+          title={names.join(', ')}
+          aria-label={`${emoji} from ${names.join(', ')}`}
+          className={cn(
+            'flex items-center gap-1 rounded-full border bg-background/60 px-2 py-0.5 text-xs',
+            names.includes('You') ? 'border-primary' : 'border-border'
+          )}
+        >
+          <span aria-hidden="true">{emoji}</span>
+          <span aria-hidden="true" className="tabular-nums text-muted-foreground">
+            {names.length}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -143,7 +192,10 @@ async function sendReaction(
 ): Promise<void> {
   const hash = messageReactionHash(message, radioName);
   const payload = hash && encodeReaction(emoji, hash);
-  if (!payload) return;
+  if (!payload) {
+    toast.error('This message cannot be reacted to');
+    return;
+  }
   try {
     await onSendReaction(payload);
   } catch (err) {
@@ -717,6 +769,12 @@ interface MessageRowProps {
   radioName?: string;
   renderRichPayloads: boolean;
   linkPreviews: boolean;
+  /** Its reactions as JSON (ReactionCount[]). */
+  reactions?: string;
+  /** For a reaction: the message it answers, when loaded. */
+  reactionTargetId?: number;
+  reactionTargetText?: string;
+  onJumpToMessage: (messageId: number) => void;
   selfSenderInfo: SenderInfo;
   canResendChannel: boolean;
   onSelectPath: (path: SelectedPath) => void;
@@ -814,6 +872,10 @@ const MessageRow = memo(function MessageRow({
   radioName,
   renderRichPayloads,
   linkPreviews,
+  reactions,
+  reactionTargetId,
+  reactionTargetText,
+  onJumpToMessage,
   selfSenderInfo,
   canResendChannel,
   onSelectPath,
@@ -935,6 +997,14 @@ const MessageRow = memo(function MessageRow({
       messageId={msg.id}
       reactionHash={pollHash}
       onVote={canReact ? (emoji) => sendReaction(msg, emoji, radioName, onSendReaction) : undefined}
+    />
+  );
+  const reactionBody = splitReplyMention(content)?.body ?? content;
+  const linkedReaction = renderRichPayloads && reactionTargetId !== undefined && (
+    <LinkedReaction
+      emoji={parseReaction(reactionBody)?.emoji ?? ''}
+      targetText={reactionTargetText ?? ''}
+      onOpen={() => onJumpToMessage(reactionTargetId)}
     />
   );
   const previewLink = linkPreviews ? findPreviewLink(content) : null;
@@ -1151,6 +1221,7 @@ const MessageRow = memo(function MessageRow({
           )}
           <div className="break-words whitespace-pre-wrap">
             {pollCard ||
+              linkedReaction ||
               (renderRichPayloads &&
                 renderMeshcoreOpenPayload(content, radioName, onChannelReferenceClick)) ||
               content.split('\n').map((line, i, arr) => (
@@ -1159,6 +1230,9 @@ const MessageRow = memo(function MessageRow({
                   {i < arr.length - 1 && <br />}
                 </span>
               ))}
+            {reactions && renderRichPayloads && !pollCard && (
+              <ReactionCounts reactions={reactions} />
+            )}
             {previewLink && <LinkPreviewCard url={previewLink} />}
             {!showAvatar && (
               <>
@@ -1408,6 +1482,12 @@ export const MessageList = memo(function MessageList({
     });
   }, [sortedMessages, contactLookup]);
 
+  const linked = useMemo(() => {
+    const direct = sortedMessages.find((msg) => msg.type === 'PRIV');
+    const otherName = direct ? (getDmContact(direct, contactLookup)?.name ?? null) : null;
+    return linkReactions(sortedMessages, radioName, otherName);
+  }, [sortedMessages, contactLookup, radioName]);
+
   // Read during render on purpose: Virtua consumes `shift` in the same render that
   // changes the item count. The ref is only written after commit, so a discarded
   // or repeated render (StrictMode) sees the same answer.
@@ -1428,6 +1508,17 @@ export const MessageList = memo(function MessageList({
   );
   const scrollToEnd = useCallback(
     (last: number) => scrollToIndex(last, 'end', BOTTOM_PADDING),
+    [scrollToIndex]
+  );
+
+  const jumpToMessage = useCallback(
+    (messageId: number) => {
+      const index = sortedMessagesRef.current.findIndex((msg) => msg.id === messageId);
+      if (index < 0) return;
+      atBottomRef.current = false;
+      scrollToIndex(index, 'center');
+      setHighlightedMessageId(messageId);
+    },
     [scrollToIndex]
   );
 
@@ -1751,6 +1842,10 @@ export const MessageList = memo(function MessageList({
               radioName={radioName}
               renderRichPayloads={renderRichPayloads}
               linkPreviews={linkPreviews}
+              reactions={linked.byMessage.get(msg.id)}
+              reactionTargetId={linked.targets.get(msg.id)?.id}
+              reactionTargetText={linked.targets.get(msg.id)?.text}
+              onJumpToMessage={jumpToMessage}
               selfSenderInfo={selfSenderInfo}
               canResendChannel={!!onResendChannelMessage}
               onSelectPath={setSelectedPath}

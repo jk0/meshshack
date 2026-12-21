@@ -295,6 +295,29 @@ async def test_concurrent_requests_share_one_fetch(monkeypatch):
     attachments._pictures.clear()
 
 
+async def test_the_first_reader_leaving_does_not_strand_the_others(monkeypatch):
+    attachments._pictures.clear()
+    release = asyncio.Event()
+
+    async def slow_fetch(file_id):
+        await release.wait()
+        return (_PNG, "image/png")
+
+    monkeypatch.setattr(attachments, "_fetch_picture", slow_fetch)
+    first = asyncio.create_task(attachments.get_picture("Leave1"))
+    await asyncio.sleep(0)
+    second = asyncio.create_task(attachments.get_picture("Leave1"))
+    await asyncio.sleep(0)
+    first.cancel()
+    await asyncio.sleep(0)
+    release.set()
+
+    assert (await asyncio.wait_for(second, 1)).body == _PNG
+    assert first.cancelled()
+    assert attachments._fetching == {}
+    attachments._pictures.clear()
+
+
 def test_the_cache_drops_the_oldest_past_its_size():
     cache = attachments._PictureCache(max_bytes=10)
     cache.put("a", (b"12345", "image/png"))

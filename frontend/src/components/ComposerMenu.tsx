@@ -100,7 +100,12 @@ export function ComposerMenu({
             onClick={pick(onAttach)}
           >
             <Paperclip className="h-4 w-4" aria-hidden="true" />
-            Attach a file
+            <span>
+              Attach a file
+              <span className="block text-xs text-muted-foreground">
+                Uploaded to qu.ax; anyone with the link can open it
+              </span>
+            </span>
           </button>
           {canShareLocation() && (
             <button

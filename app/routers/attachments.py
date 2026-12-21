@@ -148,7 +148,7 @@ class _PictureCache:
 
 
 _pictures = _PictureCache(PICTURE_CACHE_BYTES)
-_fetching: dict[str, asyncio.Future[tuple[bytes, str] | None]] = {}
+_fetching: dict[str, asyncio.Task[tuple[bytes, str] | None]] = {}
 
 
 # "name - 217.26 KB" on the share page of a file that is not a picture.
@@ -204,6 +204,12 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
     return bytes(body), media_type
 
 
+async def _fetch_and_keep(file_id: str) -> tuple[bytes, str] | None:
+    picture = await _fetch_picture(file_id)
+    _pictures.put(file_id, picture)
+    return picture
+
+
 @router.get("/qu.ax/{file_id}/info", response_model=AttachmentInfo)
 async def get_file_info(file_id: str) -> AttachmentInfo:
     """Name and size of a qu.ax file that is not a picture."""
@@ -230,24 +236,17 @@ async def get_picture(file_id: str) -> Response:
 
     cached, picture = _pictures.get(file_id)
     if not cached:
-        pending = _fetching.get(file_id)
-        if pending is None:
-            pending = asyncio.get_running_loop().create_future()
-            _fetching[file_id] = pending
-            try:
-                result = await _fetch_picture(file_id)
-            except httpx.HTTPError as exc:
-                logger.info("Could not fetch qu.ax/%s: %s", file_id, exc)
-                pending.set_exception(
-                    HTTPException(status_code=502, detail="Could not reach qu.ax")
-                )
-                pending.exception()  # the waiters, if any, re-raise it
-            else:
-                _pictures.put(file_id, result)
-                pending.set_result(result)
-            finally:
-                _fetching.pop(file_id, None)
-        picture = await pending
+        fetch = _fetching.get(file_id)
+        if fetch is None:
+            # A task of its own: whoever asked first may go away, the others still wait.
+            fetch = asyncio.create_task(_fetch_and_keep(file_id))
+            _fetching[file_id] = fetch
+            fetch.add_done_callback(lambda _: _fetching.pop(file_id, None))
+        try:
+            picture = await asyncio.shield(fetch)
+        except httpx.HTTPError as exc:
+            logger.info("Could not fetch qu.ax/%s: %s", file_id, exc)
+            raise HTTPException(status_code=502, detail="Could not reach qu.ax") from exc
 
     if not picture:
         raise HTTPException(status_code=404, detail="Not a picture")
