@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.18] - 2026-12-21
 
 * Bugfix: a message whose last emoji or accented letter was cut off by the sender's radio is shown, without that character, instead of not at all
 * Bugfix: a scheduled message, a message waiting for someone to be heard, or a weather alert is not sent again and again when the radio does not confirm it. It may already have gone out, so you are told instead
