@@ -23,6 +23,8 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     # JSON of app.models.DigestSettings; '{}' means its defaults (off).
     ("app_settings", "digest", "TEXT NOT NULL DEFAULT '{}'"),
     ("app_settings", "digest_last_sent", "INTEGER NOT NULL DEFAULT 0"),
+    # JSON of app.models.AreaAlertSettings; '{}' means its defaults (off).
+    ("app_settings", "area_alerts", "TEXT NOT NULL DEFAULT '{}'"),
     # Set when a conversation was marked unread from one message: earlier rows
     # in that same second stay read. NULL means the whole-second cursor.
     ("channels", "unread_from_id", "INTEGER"),
@@ -50,6 +52,20 @@ _FORK_TABLES: tuple[str, ...] = (
     CREATE TABLE IF NOT EXISTS saved_messages (
         message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
         saved_at INTEGER NOT NULL
+    )
+    """,
+    # channel_state: NULL (not for a channel), waiting, sent, missed or limited.
+    """
+    CREATE TABLE IF NOT EXISTS area_alerts (
+        key TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        text TEXT NOT NULL,
+        urgent INTEGER NOT NULL,
+        expires_at INTEGER,
+        found_at INTEGER NOT NULL,
+        announced INTEGER NOT NULL,
+        channel_state TEXT,
+        channel_sent_at INTEGER
     )
     """,
     # Display preferences the web app used to keep in each browser. A NULL

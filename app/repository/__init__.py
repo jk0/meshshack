@@ -1,3 +1,4 @@
+from app.repository.area_alerts import AreaAlertRepository
 from app.repository.channels import ChannelRepository
 from app.repository.contacts import (
     AmbiguousPublicKeyPrefixError,
@@ -16,6 +17,7 @@ from app.repository.telemetry_history import RepeaterTelemetryRepository
 from app.repository.ui_preferences import UiPreferenceRepository
 
 __all__ = [
+    "AreaAlertRepository",
     "AmbiguousPublicKeyPrefixError",
     "AppSettingsRepository",
     "ChannelRepository",

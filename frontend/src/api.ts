@@ -18,6 +18,8 @@ import type {
   FanoutConfig,
   HealthStatus,
   MaintenanceResult,
+  AreaAlertStatus,
+  AreaCounty,
   LinkPreview,
   MeshReport,
   Message,
@@ -609,6 +611,11 @@ export const api = {
     if (publicKey) params.set('public_key', publicKey);
     return fetchJson<{ days: RelayHistoryDay[] }>(`/statistics/repeater-health/history?${params}`);
   },
+  getAreaAlerts: () => fetchJson<AreaAlertStatus>('/area-alerts'),
+  getAreaCounties: (state: string) =>
+    fetchJson<AreaCounty[]>(`/area-alerts/counties?state=${state}`),
+  sendAreaAlertTest: (target: 'me' | 'channel') =>
+    fetchJson<{ status: string }>(`/area-alerts/test?target=${target}`, { method: 'POST' }),
   getMeshReport: (days: number) => fetchJson<MeshReport>(`/statistics/report?days=${days}`),
   sendMeshReport: (days: number) =>
     fetchJson<{ status: string }>(`/statistics/report/send?days=${days}`, { method: 'POST' }),

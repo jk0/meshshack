@@ -10,6 +10,7 @@ from app.models import (
     CONTACT_TYPE_REPEATER,
     MAX_SEND_GAP_SECONDS,
     AppSettings,
+    AreaAlertSettings,
     DigestSettings,
     QuietHours,
     TelemetryHistoryEntry,
@@ -153,6 +154,9 @@ class AppSettingsUpdate(BaseModel):
     )
     digest: DigestSettings | None = Field(
         default=None, description="Scheduled summary of the mesh; replaces the whole schedule"
+    )
+    area_alerts: AreaAlertSettings | None = Field(
+        default=None, description="Alerts for US counties; replaces all of its settings"
     )
     backup_keep: int | None = Field(
         default=None,
@@ -410,6 +414,10 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
             raise HTTPException(status_code=400, detail="Quiet hours need two different times")
         _require_timezone(quiet.timezone)
         kwargs["quiet_hours"] = quiet.model_dump()
+    if update.area_alerts is not None:
+        before = (await AppSettingsRepository.get()).area_alerts
+        since = before.since if before.enabled else int(time.time())
+        kwargs["area_alerts"] = update.area_alerts.model_copy(update={"since": since}).model_dump()
     if update.digest is not None:
         _require_timezone(update.digest.timezone)
         kwargs["digest"] = update.digest.model_dump()

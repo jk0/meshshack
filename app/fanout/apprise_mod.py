@@ -306,9 +306,11 @@ class AppriseModule(FanoutModule):
         message = str(data.get("message") or "").strip()
         if not urls or not urls.strip() or not message:
             return
-        # A digest ("info") comes at the time the user chose, quiet hours or not.
+        # A digest ("info") comes at the time the user chose, quiet hours or not,
+        # and so does an area alert to act on at once.
         info = data.get("level") == "info"
-        if not info and self._follows_quiet_hours and await quiet_now():
+        can_wait = data.get("can_wait", not info)
+        if can_wait and self._follows_quiet_hours and await quiet_now():
             self._quiet.add_alert(message)
             return
         prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "

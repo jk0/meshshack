@@ -1067,6 +1067,46 @@ class DigestSettings(BaseModel):
     timezone: str = Field(default="UTC", max_length=64, description="IANA time zone of `time`")
 
 
+class AreaCounty(BaseModel):
+    """A US county by its National Weather Service id, such as NCC119."""
+
+    id: str = Field(pattern=r"^[A-Z]{2}C[0-9]{3}$")
+    name: str = Field(max_length=80)
+
+
+class AreaAlertSettings(BaseModel):
+    """Official alerts for some US counties. Off unless turned on."""
+
+    enabled: bool = False
+    counties: list[AreaCounty] = Field(default_factory=list, max_length=25)
+    weather: Literal["off", "warnings", "watches", "all"] = Field(
+        default="warnings", description="Each level includes the ones before it"
+    )
+    emergencies: bool = Field(default=True, description="AMBER alerts, evacuations and the like")
+    earthquake_magnitude: float | None = Field(default=None, ge=2.5, le=9)
+    space_weather: bool = False
+    notify_me: bool = Field(default=True, description="Web Push and integrations with alerts on")
+    channel_key: str | None = Field(
+        default=None, pattern=r"^[0-9A-Fa-f]{32}$", description="Also post alerts to this channel"
+    )
+    since: int = Field(default=0, description="Set by the server when turned on")
+
+
+class AreaAlertRecord(BaseModel):
+    key: str
+    text: str
+    found_at: int
+    expires_at: int | None
+    announced: bool = Field(description="False when it was in force before alerts were turned on")
+    channel_state: Literal["waiting", "sent", "missed", "limited"] | None
+
+
+class AreaAlertStatus(BaseModel):
+    last_ok: int | None = Field(description="Last time every source answered")
+    error: str | None
+    recent: list[AreaAlertRecord]
+
+
 class ReportNode(BaseModel):
     public_key: str
     name: str
@@ -1189,6 +1229,10 @@ class AppSettings(BaseModel):
     digest: DigestSettings = Field(
         default_factory=DigestSettings,
         description="Scheduled summary of the mesh (off by default)",
+    )
+    area_alerts: AreaAlertSettings = Field(
+        default_factory=AreaAlertSettings,
+        description="Official alerts for chosen US counties (off by default)",
     )
     digest_last_sent: int = Field(default=0, description="When the digest last went out")
     backup_keep: int = Field(

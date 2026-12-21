@@ -60,6 +60,7 @@ from app.radio_sync import (
     stop_telemetry_collect,
 )
 from app.routers import (
+    area_alerts,
     attachments,
     backups,
     changelog,
@@ -83,6 +84,7 @@ from app.routers import (
     ws,
 )
 from app.security import add_optional_basic_auth_middleware, add_same_origin_middleware
+from app.services.area_alerts import area_alert_monitor
 from app.services.backups import backup_monitor
 from app.services.battery_forecast import battery_monitor
 from app.services.digest import digest_sender
@@ -136,6 +138,7 @@ async def lifespan(app: FastAPI):
     backup_monitor.start()
     scheduled_message_sender.start()
     digest_sender.start()
+    area_alert_monitor.start()
 
     # Always start connection monitor (even if initial connection failed)
     await radio_manager.start_connection_monitor()
@@ -171,6 +174,7 @@ async def lifespan(app: FastAPI):
     await backup_monitor.stop()
     await scheduled_message_sender.stop()
     await digest_sender.stop()
+    await area_alert_monitor.stop()
     await stop_periodic_advert()
     await stop_periodic_sync()
     await stop_telemetry_collect()
@@ -240,6 +244,7 @@ app.include_router(read_state.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
 app.include_router(statistics.router, prefix="/api")
 app.include_router(changelog.router, prefix="/api")
+app.include_router(area_alerts.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
 app.include_router(link_preview.router, prefix="/api")
 app.include_router(preferences.router, prefix="/api")

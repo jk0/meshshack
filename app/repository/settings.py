@@ -7,7 +7,13 @@ import aiosqlite
 from pydantic import BaseModel, ValidationError
 
 from app.database import db
-from app.models import DEFAULT_SEND_GAP_SECONDS, AppSettings, DigestSettings, QuietHours
+from app.models import (
+    DEFAULT_SEND_GAP_SECONDS,
+    AppSettings,
+    AreaAlertSettings,
+    DigestSettings,
+    QuietHours,
+)
 from app.path_utils import bucket_path_hash_widths, bucket_region_scope, parse_packet_envelope
 from app.telemetry_interval import DEFAULT_TELEMETRY_INTERVAL_HOURS
 
@@ -32,6 +38,7 @@ _JSON_COLUMNS = frozenset(
         "quick_replies",
         "quiet_hours",
         "digest",
+        "area_alerts",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -58,6 +65,7 @@ class SettingsUpdate(TypedDict, total=False):
     quiet_hours: dict[str, Any] | None
     digest: dict[str, Any] | None
     digest_last_sent: int | None
+    area_alerts: dict[str, Any] | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -156,6 +164,7 @@ class AppSettingsRepository:
             quick_replies=_json_column(row, "quick_replies", []),
             quiet_hours=_model_column(row, "quiet_hours", QuietHours),
             digest=_model_column(row, "digest", DigestSettings),
+            area_alerts=_model_column(row, "area_alerts", AreaAlertSettings),
             digest_last_sent=_number_column(row, "digest_last_sent", int, 0),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),
             tracked_telemetry_repeaters=_json_column(row, "tracked_telemetry_repeaters", []),

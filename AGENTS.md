@@ -389,6 +389,9 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/statistics/repeater-health` | Per-repeater share of channel traffic heard through it, last 6 hours against the 7 days before; `quiet` when it fell below half its usual share (stored paths only, no radio traffic) |
 | GET | `/api/statistics/repeater-health/history` | One repeater's daily relay share (`prefix`, optional `public_key`, `days` default 14), oldest first, for the health table's trend chart |
 | GET | `/api/statistics/heard-direct` | Nodes whose adverts reached this radio with no repeater between, in `days` (default 7): last heard, advert count, distance, best direct SNR |
+| GET | `/api/area-alerts` | Area alerts: last check, any feed error, recent alerts |
+| GET | `/api/area-alerts/counties` | Counties of a US state (`state`, two letters) |
+| POST | `/api/area-alerts/test` | Send a message marked TEST (`target` = `me` or `channel`) |
 | GET | `/api/statistics/report` | What happened and changed on the mesh over `days` (default 7) |
 | POST | `/api/statistics/report/send` | Send that report as the digest notification now |
 | GET | `/api/statistics/channel/{key}` | One channel over `days` (default 30): messages per local hour (`tz_offset_minutes`, minutes east of UTC) and the top senders, your own messages as `is_you` |

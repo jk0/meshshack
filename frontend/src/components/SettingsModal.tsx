@@ -272,6 +272,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 onToggleBlockedKey={onToggleBlockedKey}
                 onToggleBlockedName={onToggleBlockedName}
                 contacts={contacts}
+                channels={channels}
                 onBulkDeleteContacts={onBulkDeleteContacts}
                 trackedTelemetryRepeaters={trackedTelemetryRepeaters}
                 onToggleTrackedTelemetry={onToggleTrackedTelemetry}

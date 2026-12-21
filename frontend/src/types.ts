@@ -402,6 +402,7 @@ export interface AppSettings {
   push_mentions?: boolean;
   quiet_hours?: QuietHours;
   digest?: DigestSettings;
+  area_alerts?: AreaAlertSettings;
   quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
@@ -418,6 +419,39 @@ export interface AppSettings {
   reach_corescope_url: string;
   send_gap_seconds: number;
   room_keepalive_minutes: number;
+}
+
+export interface AreaCounty {
+  /** National Weather Service id, such as NCC119. */
+  id: string;
+  name: string;
+}
+
+/** Official alerts for chosen US counties; `since` is set by the server. */
+export interface AreaAlertSettings {
+  enabled: boolean;
+  counties: AreaCounty[];
+  weather: 'off' | 'warnings' | 'watches' | 'all';
+  emergencies: boolean;
+  earthquake_magnitude: number | null;
+  space_weather: boolean;
+  notify_me: boolean;
+  channel_key: string | null;
+  since: number;
+}
+
+export interface AreaAlertStatus {
+  last_ok: number | null;
+  error: string | null;
+  recent: {
+    key: string;
+    text: string;
+    found_at: number;
+    expires_at: number | null;
+    /** False when it was in force before alerts were turned on. */
+    announced: boolean;
+    channel_state: 'waiting' | 'sent' | 'missed' | 'limited' | null;
+  }[];
 }
 
 /** GET /link-preview: what a linked web page says about itself. */
@@ -505,6 +539,7 @@ export interface AppSettingsUpdate {
   push_mentions?: boolean;
   quiet_hours?: QuietHours;
   digest?: DigestSettings;
+  area_alerts?: AreaAlertSettings;
   quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;

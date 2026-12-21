@@ -11,6 +11,7 @@ import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
 import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
+import { AreaAlertsSetting } from './AreaAlertsSetting';
 import { DigestSetting } from './DigestSetting';
 import { QuietHoursSetting } from './QuietHoursSetting';
 import { QuickRepliesEditor } from './QuickRepliesEditor';
@@ -18,6 +19,7 @@ import { WatchWordsEditor } from './WatchWordsEditor';
 import type {
   AppSettings,
   AppSettingsUpdate,
+  Channel,
   Contact,
   TelemetryHistoryEntry,
   TelemetrySchedule,
@@ -40,6 +42,7 @@ export function SettingsRadioAppSection({
   onToggleBlockedKey,
   onToggleBlockedName,
   contacts = [],
+  channels = [],
   onBulkDeleteContacts,
   trackedTelemetryRepeaters = [],
   onToggleTrackedTelemetry,
@@ -54,6 +57,7 @@ export function SettingsRadioAppSection({
   onToggleBlockedKey?: (key: string) => void;
   onToggleBlockedName?: (name: string) => void;
   contacts?: Contact[];
+  channels?: Channel[];
   onBulkDeleteContacts?: (deletedKeys: string[]) => void;
   trackedTelemetryRepeaters?: string[];
   onToggleTrackedTelemetry?: (publicKey: string) => Promise<void>;
@@ -219,6 +223,14 @@ export function SettingsRadioAppSection({
       <QuickRepliesEditor
         replies={appSettings.quick_replies ?? []}
         onSave={(quick_replies) => onSaveAppSettings({ quick_replies })}
+      />
+
+      <Separator />
+
+      <AreaAlertsSetting
+        settings={appSettings.area_alerts}
+        channels={channels}
+        onSave={(area_alerts) => onSaveAppSettings({ area_alerts })}
       />
 
       <Separator />

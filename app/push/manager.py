@@ -18,7 +18,7 @@ from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.channels import ChannelRepository
 from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
-from app.services.quiet_hours import QuietDigest, holds_message, message_kind
+from app.services.quiet_hours import QuietDigest, holds_message, message_kind, quiet_now
 
 logger = logging.getLogger(__name__)
 
@@ -231,6 +231,13 @@ class PushManager:
 
     async def _deliver_quiet_summary(self, text: str) -> None:
         await self.send_notice("While it was quiet", text)
+
+    async def send_alert(self, title: str, body: str, *, urgent: bool) -> None:
+        """Send an area alert. One that can wait is held during quiet hours."""
+        if not urgent and await quiet_now():
+            self._quiet.add_alert(body)
+            return
+        await self.send_notice(title, body)
 
     async def send_notice(self, title: str, body: str, *, url_hash: str = "") -> None:
         """Send a notification that is not about one message."""
