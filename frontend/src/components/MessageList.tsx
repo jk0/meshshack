@@ -1010,6 +1010,7 @@ const MessageRow = memo(function MessageRow({
       poll={poll}
       messageId={msg.id}
       reactionHash={pollHash}
+      voters={reactions}
       onVote={canReact ? (emoji) => sendReaction(msg, emoji, radioName, onSendReaction) : undefined}
     />
   );
@@ -1465,17 +1466,51 @@ export const MessageList = memo(function MessageList({
   // Sort messages by received_at ascending (oldest first)
   // Note: Deduplication is handled by useConversationMessages.observeMessage()
   // and the database UNIQUE constraint on (type, conversation_key, text, sender_timestamp)
-  const sortedMessages = useMemo(
+  const loadedMessages = useMemo(
     () =>
       preSorted
         ? messages
         : [...messages].sort((a, b) => a.received_at - b.received_at || a.id - b.id),
     [messages, preSorted]
   );
+  const contactLookup = useMemo(() => buildContactLookup(contacts), [contacts]);
+
+  const linked = useMemo(() => {
+    const direct = loadedMessages.find((msg) => msg.type === 'PRIV');
+    const otherName = direct ? (getDmContact(direct, contactLookup)?.name ?? null) : null;
+    return linkReactions(loadedMessages, radioName, otherName, config?.public_key);
+  }, [loadedMessages, contactLookup, radioName, config?.public_key]);
+
+  // A vote shows in its poll, not as a message of its own. Except one of ours that
+  // has not been delivered: its row says so and can send it again. And one that a
+  // link or a search result led to.
+  const openedVoteRef = useRef<number | null>(null);
+  if (targetMessageId) openedVoteRef.current = targetMessageId;
+  const openedVote = openedVoteRef.current;
+  const foldedVotes = !renderRichPayloads
+    ? ''
+    : loadedMessages
+        .filter(
+          (msg) =>
+            linked.votes.has(msg.id) &&
+            msg.id !== openedVote &&
+            !(
+              msg.outgoing &&
+              msg.type === 'PRIV' &&
+              msg.acked === 0 &&
+              getDmContact(msg, contactLookup)?.type !== CONTACT_TYPE_ROOM
+            )
+        )
+        .map((msg) => msg.id)
+        .join();
+  const sortedMessages = useMemo(() => {
+    if (!foldedVotes) return loadedMessages;
+    const folded = new Set(foldedVotes.split(',').map(Number));
+    return loadedMessages.filter((msg) => !folded.has(msg.id));
+  }, [loadedMessages, foldedVotes]);
   const sortedMessagesRef = useRef(sortedMessages);
   sortedMessagesRef.current = sortedMessages;
 
-  const contactLookup = useMemo(() => buildContactLookup(contacts), [contacts]);
   const contactLookupRef = useRef(contactLookup);
   contactLookupRef.current = contactLookup;
   // Stable and read on click, so rows don't depend on the whole contact list.
@@ -1495,12 +1530,6 @@ export const MessageList = memo(function MessageList({
       return starts;
     });
   }, [sortedMessages, contactLookup]);
-
-  const linked = useMemo(() => {
-    const direct = sortedMessages.find((msg) => msg.type === 'PRIV');
-    const otherName = direct ? (getDmContact(direct, contactLookup)?.name ?? null) : null;
-    return linkReactions(sortedMessages, radioName, otherName, config?.public_key);
-  }, [sortedMessages, contactLookup, radioName, config?.public_key]);
 
   // Read during render on purpose: Virtua consumes `shift` in the same render that
   // changes the item count. The ref is only written after commit, so a discarded
@@ -1667,11 +1696,21 @@ export const MessageList = memo(function MessageList({
    */
   const unreadMarkerIndex = useMemo(() => {
     if (unreadMarkerMessageId == null) return -1;
-    return sortedMessages.findIndex((msg) => msg.id === unreadMarkerMessageId);
-  }, [sortedMessages, unreadMarkerMessageId]);
+    const index = sortedMessages.findIndex((msg) => msg.id === unreadMarkerMessageId);
+    if (index !== -1 || sortedMessages === loadedMessages) return index;
+    // Unread starts at a vote shown in its poll: mark the message after it.
+    const start = loadedMessages.findIndex((msg) => msg.id === unreadMarkerMessageId);
+    if (start === -1) return -1;
+    const shown = new Set(sortedMessages.map((msg) => msg.id));
+    const next = loadedMessages.slice(start).find((msg) => shown.has(msg.id));
+    return next ? sortedMessages.indexOf(next) : -1;
+  }, [sortedMessages, loadedMessages, unreadMarkerMessageId]);
 
   // Unread exists, but the message it starts at has not been loaded.
-  const boundaryOutsideWindow = unreadMarkerMessageId != null && unreadMarkerIndex === -1;
+  const boundaryOutsideWindow =
+    unreadMarkerMessageId != null &&
+    unreadMarkerIndex === -1 &&
+    !linked.votes.has(unreadMarkerMessageId);
 
   const syncJumpToUnreadVisibility = useCallback(() => {
     if (jumpToUnreadDismissed) {

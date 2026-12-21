@@ -561,6 +561,62 @@ describe('MessageList channel sender rendering', () => {
     }
   });
 
+  it('shows votes in the poll with who cast them, not as messages of their own', async () => {
+    localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
+    try {
+      const key = 'ab'.repeat(32);
+      const dm = (id: number, text: string, extra: Partial<Message> = {}) =>
+        createMessage({
+          id,
+          text,
+          type: 'PRIV',
+          conversation_key: key,
+          sender_timestamp: 1700000000 + id,
+          received_at: 1700000000 + id,
+          outgoing: true,
+          acked: 1,
+          ...extra,
+        });
+      const poll = dm(1, '📊 Lunch?\n👍 Tacos\n❤️ Pizza');
+      const vote = (emoji: string) => encodeReaction(emoji, messageReactionHash(poll)!)!;
+      const messages = [
+        poll,
+        dm(2, vote('👍')),
+        dm(3, vote('❤️')),
+        dm(4, vote('👍'), { outgoing: false, sender_name: 'Bo' }),
+        dm(5, vote('🔥')),
+        dm(6, 'see you there', { outgoing: false }),
+        dm(7, vote('👍'), { acked: 0 }),
+      ];
+      const list = (extra: Partial<Parameters<typeof MessageList>[0]> = {}) => (
+        <RichPayloadProvider>
+          <MessageList messages={messages} contacts={[]} loading={false} {...extra} />
+        </RichPayloadProvider>
+      );
+      const ids = () =>
+        [...document.querySelectorAll('[data-message-id]')].map((row) =>
+          Number(row.getAttribute('data-message-id'))
+        );
+      const { rerender, unmount } = await renderList(list({ unreadMarkerMessageId: 4 }));
+      // Not a vote (5), and a vote not delivered yet (7), stay.
+      expect(ids()).toEqual([1, 5, 6, 7]);
+      expect(screen.getByText('Bo, You')).toBeInTheDocument();
+      // Unread from the hidden vote on: the line is above the next message shown.
+      expect(screen.getByText('Unread messages')).toBeInTheDocument();
+
+      rerender(list({ targetMessageId: 3 }));
+      await settle();
+      expect(ids()).toContain(3);
+      unmount();
+
+      localStorage.removeItem(RENDER_RICH_PAYLOADS_KEY);
+      await renderList(list());
+      expect(ids()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    } finally {
+      localStorage.removeItem(RENDER_RICH_PAYLOADS_KEY);
+    }
+  });
+
   describe('message menu', () => {
     it('quotes, copies a link to, and marks unread from an incoming message', async () => {
       const onQuoteReply = vi.fn();

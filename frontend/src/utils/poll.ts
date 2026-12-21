@@ -49,6 +49,12 @@ export function parsePoll(text: string): Poll | null {
   return question && options.length >= 2 ? { question, options } : null;
 }
 
+/** The option a reaction votes for, or -1. Some apps send ❤️ without its variation mark. */
+export function pollOptionIndex(poll: Poll, emoji: string): number {
+  const plain = (value: string) => value.replace(/\uFE0F/g, '');
+  return poll.options.findIndex((option) => plain(option.emoji) === plain(emoji));
+}
+
 export interface PollTally {
   /** Votes per option, in option order. */
   counts: number[];

@@ -1,6 +1,7 @@
 import type { Message } from '../types';
 import { meshcoreOneHash, meshcoreOneUntimedHash } from './meshcoreOneHash';
 import { messageBody, parseSenderFromText } from './messageParser';
+import { parsePoll, pollOptionIndex } from './poll';
 import {
   messageReactionHash,
   parseMeshCoreOneReaction,
@@ -20,9 +21,11 @@ export interface LinkedReactions {
   byMessage: Map<number, string>;
   /** Reaction message id -> the message it answers. */
   targets: Map<number, { id: number; text: string }>;
+  /** Reaction messages that are votes: the poll shows them, so the chat need not. */
+  votes: Set<number>;
 }
 
-const NONE: LinkedReactions = { byMessage: new Map(), targets: new Map() };
+const NONE: LinkedReactions = { byMessage: new Map(), targets: new Map(), votes: new Set() };
 
 function messageContent(message: Message): string {
   return message.type === 'CHAN' ? parseSenderFromText(message.text).content : message.text;
@@ -127,6 +130,7 @@ export function linkReactions(
   const byHash = new Map<string, Message>();
   const counts = new Map<number, ReactionCount[]>();
   const targets: LinkedReactions['targets'] = new Map();
+  const votes = new Set<number>();
   messages.forEach((message, i) => {
     const reaction = reactions[i];
     if (!reaction) {
@@ -150,14 +154,28 @@ export function linkReactions(
     targets.set(message.id, { id: target.id, text: messageContent(target) });
     const list = counts.get(target.id) ?? [];
     counts.set(target.id, list);
-    let count = list.find((entry) => entry.emoji === reaction.emoji);
-    if (!count) list.push((count = { emoji: reaction.emoji, names: [] }));
     const name = message.outgoing ? 'You' : message.sender_name || otherName || 'Someone';
+    let emoji = reaction.emoji;
+    const poll = parsePoll(messageContent(target));
+    const choice = poll ? pollOptionIndex(poll, emoji) : -1;
+    if (poll && choice >= 0) {
+      votes.add(message.id);
+      emoji = poll.options[choice].emoji;
+      // Only the last vote counts.
+      for (const entry of list) {
+        if (pollOptionIndex(poll, entry.emoji) >= 0) {
+          entry.names = entry.names.filter((voter) => voter !== name);
+        }
+      }
+    }
+    let count = list.find((entry) => entry.emoji === emoji);
+    if (!count) list.push((count = { emoji, names: [] }));
     // Sent twice, or heard twice, it is still one person.
     if (!count.names.includes(name)) count.names.push(name);
   });
   return {
     byMessage: new Map([...counts].map(([id, list]) => [id, JSON.stringify(list)])),
     targets,
+    votes,
   };
 }

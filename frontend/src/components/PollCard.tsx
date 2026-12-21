@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart3, Check } from 'lucide-react';
 
 import { api } from '../api';
 import { useReactionsChanged } from '../stores/reactionStore';
 import type { MessageReaction } from '../types';
+import type { ReactionCount } from '../utils/messageReactions';
 import { tallyPoll, type Poll } from '../utils/poll';
 import { cn } from '@/lib/utils';
 
@@ -12,11 +13,14 @@ export function PollCard({
   poll,
   messageId,
   reactionHash,
+  voters,
   onVote,
 }: {
   poll: Poll;
   messageId: number;
   reactionHash: string;
+  /** Who chose what among the loaded messages, as `LinkedReactions.byMessage` has it. */
+  voters?: string;
   /** Sends the vote; absent where this radio cannot reply. */
   onVote?: (emoji: string) => Promise<void>;
 }) {
@@ -36,6 +40,7 @@ export function PollCard({
   useReactionsChanged(reactionHash, () => void load());
 
   const { counts, total, mine } = tallyPoll(poll, reactions);
+  const names = useMemo(() => (voters ? (JSON.parse(voters) as ReactionCount[]) : []), [voters]);
 
   const vote = async (index: number) => {
     if (!onVote || sending !== null || index === mine) return;
@@ -57,6 +62,7 @@ export function PollCard({
       <ul className="space-y-1">
         {poll.options.map((option, i) => {
           const share = total > 0 ? Math.round((100 * counts[i]) / total) : 0;
+          const chosenBy = names.find((entry) => entry.emoji === option.emoji)?.names ?? [];
           return (
             <li key={option.emoji}>
               <button
@@ -82,12 +88,17 @@ export function PollCard({
                 {mine === i && <Check className="relative h-3.5 w-3.5 text-primary" aria-hidden />}
                 <span className="relative tabular-nums text-muted-foreground">{counts[i]}</span>
               </button>
+              {chosenBy.length > 0 && (
+                <p className="break-words px-2 pt-0.5 text-[0.6875rem] text-muted-foreground">
+                  {chosenBy.join(', ')}
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
       <p className="mt-1.5 text-[0.6875rem] text-muted-foreground">
-        {total} {total === 1 ? 'vote' : 'votes'} heard. Each vote is sent as a reaction.
+        {total} {total === 1 ? 'vote' : 'votes'} heard. Only each person&apos;s last vote counts.
       </p>
     </div>
   );
