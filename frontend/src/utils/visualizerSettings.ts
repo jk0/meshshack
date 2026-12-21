@@ -1,5 +1,5 @@
 import { storeSet } from './syncedStorage';
-const VISUALIZER_SETTINGS_KEY = 'remoteterm-visualizer-settings';
+export const VISUALIZER_SETTINGS_KEY = 'remoteterm-visualizer-settings';
 
 export interface VisualizerSettings {
   showAmbiguousPaths: boolean;

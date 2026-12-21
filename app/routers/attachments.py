@@ -6,6 +6,7 @@ browser cannot load one straight into the chat. The server fetches it instead
 """
 
 import asyncio
+import html
 import logging
 import re
 import tempfile
@@ -150,6 +151,28 @@ _pictures = _PictureCache(PICTURE_CACHE_BYTES)
 _fetching: dict[str, asyncio.Future[tuple[bytes, str] | None]] = {}
 
 
+# "name - 217.26 KB" on the share page of a file that is not a picture.
+_SHARE_DESCRIPTION = re.compile(r'property="og:description" content="([^"]*)"')
+_NAME_AND_SIZE = re.compile(r"^(.+) - (\d[\d.,]* ?[KMGT]?i?B|\d+ bytes)$", re.IGNORECASE)
+_files: OrderedDict[str, "AttachmentInfo"] = OrderedDict()
+
+
+class AttachmentInfo(BaseModel):
+    name: str
+    size: str
+
+
+def _remember_file(file_id: str, page: str) -> None:
+    """Keep the name and size a share page gives for a file."""
+    described = _SHARE_DESCRIPTION.search(page)
+    parts = _NAME_AND_SIZE.match(html.unescape(described.group(1))) if described else None
+    if parts is None:
+        return
+    _files[file_id] = AttachmentInfo(name=parts.group(1)[:200], size=parts.group(2))
+    while len(_files) > 4096:
+        _files.popitem(last=False)
+
+
 async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
     """The picture behind qu.ax/<file_id>, or None when it is not one."""
     async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT, headers=_HEADERS) as client:
@@ -165,6 +188,7 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
         ext = found.group(1) if found else ""
         media_type = _PICTURE_TYPES.get(ext.lower())
         if media_type is None:
+            _remember_file(file_id, page.text)
             return None
 
         async with client.stream("GET", f"{QUAX}/x/{file_id}.{ext}") as raw:
@@ -178,6 +202,24 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
                 if len(body) > MAX_PICTURE_BYTES:
                     return None
     return bytes(body), media_type
+
+
+@router.get("/qu.ax/{file_id}/info", response_model=AttachmentInfo)
+async def get_file_info(file_id: str) -> AttachmentInfo:
+    """Name and size of a qu.ax file that is not a picture."""
+    if not FILE_ID.match(file_id):
+        raise HTTPException(status_code=404, detail="Not a qu.ax file")
+    if file_id not in _files:
+        try:
+            async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT, headers=_HEADERS) as client:
+                page = await client.get(f"{QUAX}/{file_id}")
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=502, detail="Could not reach qu.ax") from exc
+        if page.status_code == 200:
+            _remember_file(file_id, page.text)
+    if file_id not in _files:
+        raise HTTPException(status_code=404, detail="No details for this file")
+    return _files[file_id]
 
 
 @router.get("/qu.ax/{file_id}")

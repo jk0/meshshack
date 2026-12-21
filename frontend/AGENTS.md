@@ -100,6 +100,7 @@ frontend/src/
 │   ├── localLabel.ts              # Local label (text + color), server-synced
 │   ├── radioPresets.ts            # LoRa radio preset configurations
 │   ├── publicChannel.ts           # Public-channel resolution helpers for routing/hash defaults
+│   ├── livePreferences.ts         # Shows settings changed in another browser at once (usePreferenceSync)
 │   ├── syncedStorage.ts           # Server-synced preferences: storeSet/storeRemove, load before first render
 │   ├── fontScale.ts               # Relative font scale persistence/application (server-synced)
 │   ├── theme.ts                   # Theme switching helpers
@@ -119,6 +120,7 @@ frontend/src/
 │   ├── MessageInput.tsx
 │   ├── NewMessageModal.tsx
 │   ├── SearchView.tsx          # Full-text message search pane
+│   ├── SavedView.tsx           # Saved messages (#saved); rows shared with Mentions via MessageResultRow
 │   ├── MentionsView.tsx        # Mentions inbox: every incoming @[name] message, newest first
 │   ├── SettingsModal.tsx       # Layout shell — delegates to settings/ sections
 │   ├── SecurityWarningModal.tsx # Startup warning for trusted-network / bot execution posture
@@ -252,7 +254,10 @@ High-level state is delegated to hooks:
 - `useAppShell`: app-shell view state (settings section, sidebar, cracker, new-message modal)
 - `useRadioControl`: radio config state, reconnect/reboot polling; writes health to `stores/healthStore.ts`
 - `useAppSettings`: settings CRUD, favorites, preferences migration
-- `utils/prepareAttachment.ts`: redraws pictures through a canvas before upload, dropping EXIF (location) and shrinking to 2560 px. A picture the browser cannot open is refused, never sent as is.
+- `utils/prepareAttachment.ts`: redraws pictures through a canvas before upload, dropping EXIF (location) and shrinking to 2560 px. A picture the browser cannot open is refused, never sent as is. MP4/QuickTime files go through `utils/cleanVideo.ts`, which blanks tags, times and GPS tracks in place without re-encoding, and refuses what it cannot parse.
+- `utils/poll.ts`, `PollCard`, `PollDialog`: a poll is plain text (`📊 question`, then `emoji label` lines); a vote is a MeshCore Open reaction, counted by `messageReactionHash`. On channels that hash leaves out the stored `Name: ` prefix. `stores/reactionStore.ts` tells an open poll to refetch.
+- `utils/location.ts`, `LocationMiniMap`: a location is an `osm.org/?mlat=&mlon=` link, drawn as a map in the chat.
+- `LinkPreviewCard`: title and description under a message's first link, only with `remoteterm-link-previews` on.
 - `useContactsAndChannels`: contact/channel lists, creation, deletion
 - `useConversationRouter`: URL hash → active conversation routing
 - `useConversationNavigation`: search target, conversation selection reset, and info-pane state
@@ -340,7 +345,7 @@ The message list is windowed with Virtua's `Virtualizer` (scrolling the `Message
 - Auto reconnect (3s) with cleanup guard on unmount.
 - Heartbeat ping every 30s.
 - Incoming JSON is parsed through `wsEvents.ts`, which validates the top-level envelope and known event type strings, then casts payloads at the handler boundary. It does not schema-validate per-event payload shapes.
-- Event handlers: `health`, `message`, `contact`, `contact_resolved`, `channel`, `raw_packet`, `message_acked`, `message_deleted`, `read_state`, `dm_delivery`, `contact_deleted`, `channel_deleted`, `error`, `success`, `pong` (ignored).
+- Event handlers: `health`, `message`, `contact`, `contact_resolved`, `channel`, `raw_packet`, `message_acked`, `message_deleted`, `read_state`, `message_saved`, `dm_delivery`, `preferences`, `contact_deleted`, `channel_deleted`, `error`, `success`, `pong` (ignored).
 - For `raw_packet` events, use `observation_id` as event identity; `id` is a storage reference and may repeat.
 
 ## URL Hash Navigation (`utils/urlHash.ts`)
@@ -502,6 +507,10 @@ The `SearchView` component (`components/SearchView.tsx`) provides full-text sear
 - **Badge**: the sidebar row shows the number of conversations with an unread mention. Muted channels never set the flag, so their mentions are listed but never unread.
 - **Jump**: a click calls the same `handleNavigateToMessage` as search, so the target loads with `getMessagesAround()` and is highlighted.
 - **Refresh**: `checkMention` in `App.tsx` bumps `refreshNonce` on every live mention, and the view refetches the first page.
+
+## Offline Reading
+
+`public/sw.js` answers the page, build files and an allowlist of read-only API calls. The network comes first; a stored copy is used only when the server cannot be reached (network error, a proxy's 5xx page, or 12 s without an answer) and carries `X-RemoteTerm-Offline`, which `fetchJson` turns into `OfflineBanner` through `stores/offlineStore.ts`. Redirected and failed answers are never kept, so a login page cannot replace the app. `hooks/useOfflineCopies.ts` fetches favorites and recent conversations every 15 minutes at most while the app is visible. A new read-only endpoint is not available offline unless added to `DATA_PATHS`.
 
 ## Web Push Notifications
 

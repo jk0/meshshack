@@ -2,12 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, isAbortError } from '../api';
 import type { Channel, Contact, Message } from '../types';
 import { getStateKey } from '../utils/conversationState';
-import { formatShortAgo, formatTime } from '../utils/messageParser';
 import { ListSkeleton } from './LoadingSkeletons';
-import { renderTextWithMentions } from './MessageList';
+import { getMessageConversationName, MessageResultRow } from './MessageResultRow';
 import type { SearchNavigateTarget } from './SearchView';
 import { Button } from './ui/button';
-import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 50;
 
@@ -66,21 +64,7 @@ export function MentionsView({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const getConversationName = useCallback(
-    (msg: Message): string => {
-      if (msg.type === 'CHAN') {
-        const channel = channels.find(
-          (c) => c.key.toUpperCase() === msg.conversation_key.toUpperCase()
-        );
-        return channel?.name || msg.conversation_key.slice(0, 8);
-      }
-      const contact = contacts.find(
-        (c) => c.public_key.toLowerCase() === msg.conversation_key.toLowerCase()
-      );
-      return contact?.name || msg.conversation_key.slice(0, 12);
-    },
-    [contacts, channels]
-  );
+  const getConversationName = (msg: Message) => getMessageConversationName(msg, contacts, channels);
 
   // Unread until the conversation is opened: the mention flag clears locally
   // on open, and last_read_at covers mentions older than the last visit.
@@ -126,58 +110,17 @@ export function MentionsView({
 
         {results.map((msg) => {
           const unread = isUnread(msg);
-          const body =
-            msg.sender_name && msg.text.startsWith(`${msg.sender_name}: `)
-              ? msg.text.slice(msg.sender_name.length + 2)
-              : msg.text;
+          const conversationName = getConversationName(msg);
           return (
-            <div
+            <MessageResultRow
               key={msg.id}
-              className={cn(
-                'px-4 py-3 border-b border-border/50 border-l-2 cursor-pointer hover:bg-accent/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                unread ? 'border-l-badge-mention bg-badge-mention/5' : 'border-l-transparent'
-              )}
-              role="button"
-              tabIndex={0}
-              aria-label={`${unread ? 'Unread mention' : 'Mention'} in ${getConversationName(msg)}`}
-              onClick={() => open(msg)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  open(msg);
-                }
-              }}
-            >
-              <div className="flex items-baseline gap-2 mb-0.5">
-                <span className="text-[0.8125rem] font-semibold text-foreground truncate">
-                  {msg.sender_name || getConversationName(msg)}
-                </span>
-                {msg.sender_name && (
-                  <span className="text-[0.6875rem] text-muted-foreground truncate">
-                    in {getConversationName(msg)}
-                  </span>
-                )}
-                <span
-                  className="text-[0.6875rem] text-muted-foreground ml-auto flex-shrink-0"
-                  title={formatTime(msg.received_at)}
-                >
-                  {formatShortAgo(msg.received_at)}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  'break-words whitespace-pre-wrap line-clamp-3',
-                  !unread && 'text-foreground/80'
-                )}
-              >
-                {body.split('\n').map((line, i, arr) => (
-                  <span key={i}>
-                    {renderTextWithMentions(line, myName ?? undefined)}
-                    {i < arr.length - 1 && <br />}
-                  </span>
-                ))}
-              </div>
-            </div>
+              message={msg}
+              conversationName={conversationName}
+              myName={myName}
+              label={`${unread ? 'Unread mention' : 'Mention'} in ${conversationName}`}
+              highlighted={unread}
+              onOpen={() => open(msg)}
+            />
           );
         })}
 

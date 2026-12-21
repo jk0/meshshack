@@ -1,7 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { AtSign, Copy, Info, Link, MailOpen, Quote, Route, Send, Trash2 } from 'lucide-react';
+import {
+  AtSign,
+  Bookmark,
+  BookmarkX,
+  Copy,
+  Info,
+  Link,
+  MailOpen,
+  Quote,
+  Route,
+  Send,
+  Trash2,
+} from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { saveMessage, useSavedMessageIds } from '../stores/savedMessagesStore';
 import { messageLinkUrl } from '../utils/messageLink';
 import { QUICK_EMOJIS } from '../utils/meshcoreOpenPayloads';
 import { Button } from './ui/button';
@@ -151,6 +164,7 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
   };
 
   const target = state?.target ?? null;
+  const saved = useSavedMessageIds().has(target?.messageId ?? -1);
 
   return (
     <>
@@ -204,6 +218,12 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
             onSelect={run(() => copyText(messageLinkUrl(target.messageId), 'link'))}
           >
             Copy link
+          </MenuItem>
+          <MenuItem
+            icon={saved ? <BookmarkX className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+            onSelect={run(() => void saveMessage(target.messageId, !saved))}
+          >
+            {saved ? 'Remove from saved' : 'Save message'}
           </MenuItem>
           {target.onMarkUnread && (
             <MenuItem icon={<MailOpen className="h-4 w-4" />} onSelect={run(target.onMarkUnread)}>

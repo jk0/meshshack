@@ -33,6 +33,11 @@
       // React hooks consume the promises via window.__prefetch.
       var fetchJsonOrThrow = function(url) {
         return fetch(url).then(function(response) {
+          // A copy saved for offline reading; stores/offlineStore.ts shows it.
+          if (response.headers.get('X-RemoteTerm-Offline') === '1') {
+            window.__offline = true;
+            window.dispatchEvent(new Event('remoteterm-offline'));
+          }
           if (response.ok) {
             return response.json();
           }

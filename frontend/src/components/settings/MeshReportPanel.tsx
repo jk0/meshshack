@@ -1,0 +1,163 @@
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { api } from '../../api';
+import type { MeshReport, ReportNode } from '../../types';
+import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from '../../types';
+import { formatShortAgo } from '../../utils/messageParser';
+import { Button } from '../ui/button';
+
+const PERIODS = [
+  { days: 1, label: 'Day' },
+  { days: 7, label: 'Week' },
+  { days: 30, label: 'Month' },
+] as const;
+
+function hops(count: number): string {
+  if (count === 0) return 'direct';
+  return `${count} ${count === 1 ? 'hop' : 'hops'}`;
+}
+
+function kind(type: number): string {
+  if (type === CONTACT_TYPE_REPEATER) return 'repeater';
+  if (type === CONTACT_TYPE_ROOM) return 'room';
+  return '';
+}
+
+function Section({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}) {
+  return (
+    <div>
+      <h4 className="mb-1 text-sm font-medium">{title}</h4>
+      {children.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="space-y-0.5 text-sm">{children}</ul>
+      )}
+    </div>
+  );
+}
+
+function Row({ name, detail }: { name: string; detail: string }) {
+  return (
+    <li className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="flex-shrink-0 tabular-nums text-muted-foreground">{detail}</span>
+    </li>
+  );
+}
+
+function nodeRows(nodes: ReportNode[], total: number): ReactNode[] {
+  const rows: ReactNode[] = nodes.map((node) => (
+    <Row
+      key={node.public_key}
+      name={node.name}
+      detail={[
+        kind(node.type),
+        node.last_seen === null ? '' : `heard ${formatShortAgo(node.last_seen)}`,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+    />
+  ));
+  if (total > nodes.length) {
+    rows.push(
+      <li key="more" className="text-muted-foreground">
+        and {total - nodes.length} more
+      </li>
+    );
+  }
+  return rows;
+}
+
+/** What happened on the mesh lately, and what changed, as this radio heard it. */
+export function MeshReportPanel() {
+  const [days, setDays] = useState<number>(7);
+  const [report, setReport] = useState<MeshReport | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFailed(false);
+    api.getMeshReport(days).then(
+      (result) => !cancelled && setReport(result),
+      () => !cancelled && setFailed(true)
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [days]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1" role="group" aria-label="Period">
+        {PERIODS.map((period) => (
+          <Button
+            key={period.days}
+            type="button"
+            size="sm"
+            variant={days === period.days ? 'secondary' : 'ghost'}
+            aria-pressed={days === period.days}
+            onClick={() => setDays(period.days)}
+          >
+            {period.label}
+          </Button>
+        ))}
+      </div>
+      {failed ? (
+        <p className="text-sm text-muted-foreground">Could not load the report.</p>
+      ) : !report ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : (
+        <>
+          <div className="space-y-0.5 text-sm">
+            <p>
+              {report.channel_messages} channel messages ({report.channel_messages_before} in the
+              period before), {report.direct_messages} direct messages, {report.mentions} mentions.
+            </p>
+            {report.top_channels.length > 0 && (
+              <p className="text-muted-foreground">
+                Busiest: {report.top_channels.map((c) => `${c.name} (${c.count})`).join(', ')}
+              </p>
+            )}
+          </div>
+          <Section title={`New nodes (${report.new_count})`} empty="None.">
+            {nodeRows(report.new_nodes, report.new_count)}
+          </Section>
+          <Section title={`Gone quiet (${report.quiet_count})`} empty="None.">
+            {nodeRows(report.quiet_nodes, report.quiet_count)}
+          </Section>
+          <Section title="Route changes" empty="None.">
+            {report.route_changes.map((route) => (
+              <Row
+                key={route.public_key}
+                name={route.name}
+                detail={`${hops(route.before)} → ${hops(route.after)}`}
+              />
+            ))}
+          </Section>
+          <Section title="Repeaters carrying more or less" empty="None.">
+            {report.relay_changes.map((relay) => (
+              <Row
+                key={relay.public_key ?? relay.name}
+                name={relay.name}
+                detail={`${relay.before}% → ${relay.after}%`}
+              />
+            ))}
+          </Section>
+          <p className="text-xs text-muted-foreground">
+            Gone quiet means a node this radio heard often and has not heard for 3 days. Route
+            changes cover repeaters and favorites, by the fewest hops their adverts took. The last
+            list is the share of channel messages that reached this radio through each repeater.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

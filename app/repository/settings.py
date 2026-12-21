@@ -1,17 +1,19 @@
 import json
 import logging
 import time
-from typing import Any, TypedDict, Unpack
+from typing import Any, TypedDict, TypeVar, Unpack
 
 import aiosqlite
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.database import db
-from app.models import DEFAULT_SEND_GAP_SECONDS, AppSettings, QuietHours
+from app.models import DEFAULT_SEND_GAP_SECONDS, AppSettings, DigestSettings, QuietHours
 from app.path_utils import bucket_path_hash_widths, bucket_region_scope, parse_packet_envelope
 from app.telemetry_interval import DEFAULT_TELEMETRY_INTERVAL_HOURS
 
 logger = logging.getLogger(__name__)
+
+_Model = TypeVar("_Model", bound=BaseModel)
 
 SECONDS_1H = 3600
 SECONDS_24H = 86400
@@ -29,6 +31,7 @@ _JSON_COLUMNS = frozenset(
         "watch_words",
         "quick_replies",
         "quiet_hours",
+        "digest",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -53,6 +56,8 @@ class SettingsUpdate(TypedDict, total=False):
     push_mentions: bool | None
     quick_replies: list[str] | None
     quiet_hours: dict[str, Any] | None
+    digest: dict[str, Any] | None
+    digest_last_sent: int | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -99,12 +104,13 @@ def _number_column(row: Any, name: str, cast: type, default: Any) -> Any:
         return default
 
 
-def _quiet_hours(row: Any) -> QuietHours:
+def _model_column(row: Any, name: str, model: type[_Model]) -> _Model:
+    """A settings group stored as JSON; its defaults when it cannot be read."""
     try:
-        return QuietHours.model_validate(_json_column(row, "quiet_hours", {}))
+        return model.model_validate(_json_column(row, name, {}))
     except ValidationError as e:
-        logger.warning("Failed to read quiet hours, turning them off: %s", e)
-        return QuietHours()
+        logger.warning("Failed to read %s, using its defaults: %s", name, e)
+        return model()
 
 
 class AppSettingsRepository:
@@ -148,7 +154,9 @@ class AppSettingsRepository:
             backup_keep=_number_column(row, "backup_keep", int, 7),
             push_mentions=bool(_number_column(row, "push_mentions", int, 0)),
             quick_replies=_json_column(row, "quick_replies", []),
-            quiet_hours=_quiet_hours(row),
+            quiet_hours=_model_column(row, "quiet_hours", QuietHours),
+            digest=_model_column(row, "digest", DigestSettings),
+            digest_last_sent=_number_column(row, "digest_last_sent", int, 0),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),
             tracked_telemetry_repeaters=_json_column(row, "tracked_telemetry_repeaters", []),
             tracked_telemetry_contacts=_json_column(row, "tracked_telemetry_contacts", []),

@@ -16,9 +16,12 @@
  *
  * Received reactions are displayed generically: we decode the emoji from
  * <index> and show it, but we do NOT resolve <hash> back to the target message
- * (see issue #291). Sending is the other direction and does need the hash, so
+ * (see issue #291), except to count the votes on a poll (utils/poll.ts). Sending is the other direction and does need the hash, so
  * Dart's String.hashCode is ported below.
  */
+
+import type { Message } from '../types';
+import { messageBody, parseSenderFromText } from './messageParser';
 
 // --- Emoji table (order must match meshcore-open exactly for index compat) ---
 
@@ -159,6 +162,11 @@ export function parseMeshCoreOneReaction(text: string): ParsedReaction | null {
   return targetSender ? { emoji, targetHash: hash, targetSender } : { emoji, targetHash: hash };
 }
 
+/** The hash a reaction message points at, with or without a sender or reply prefix. */
+export function reactionTargetHash(text: string): string | null {
+  return /(?:^|\s)r:([0-9a-f]{4}):[0-9a-f]{2}$/.exec(text.trim())?.[1] ?? null;
+}
+
 // --- Reply-mention prefix (@[senderName] <payload>) ---
 
 // meshcore-open prefixes replies with "@[senderName] " before the message body
@@ -223,20 +231,31 @@ export function computeReactionHash(
 }
 
 /**
- * Encode a reaction payload ("r:<hash>:<index>") for a target message, or null
+ * The hash that reactions to a message carry. On a channel the sender's name is
+ * part of it, and the text counts without the "Name: " it is stored with.
+ */
+export function messageReactionHash(
+  message: Pick<Message, 'type' | 'text' | 'sender_name' | 'sender_timestamp'>,
+  radioName?: string
+): string | null {
+  if (message.sender_timestamp == null) return null;
+  if (message.type !== 'CHAN') {
+    return computeReactionHash(message.sender_timestamp, null, message.text);
+  }
+  const { sender, content } = parseSenderFromText(message.text);
+  const name = message.sender_name ?? sender ?? radioName ?? null;
+  const text = message.sender_name ? messageBody(message) : content;
+  return computeReactionHash(message.sender_timestamp, name, text);
+}
+
+/**
+ * Encode a reaction payload ("r:<hash>:<index>") for a message's reaction hash, or null
  * when the emoji is not in the shared table (so it has no wire index).
  */
-export function encodeReaction(
-  emoji: string,
-  timestampSeconds: number,
-  senderName: string | null,
-  text: string
-): string | null {
+export function encodeReaction(emoji: string, targetHash: string): string | null {
   const index = REACTION_EMOJIS.indexOf(emoji);
   if (index < 0) return null;
-  return `r:${computeReactionHash(timestampSeconds, senderName, text)}:${index
-    .toString(16)
-    .padStart(2, '0')}`;
+  return `r:${targetHash}:${index.toString(16).padStart(2, '0')}`;
 }
 
 // meshcore-open's GifHelper.parseGif also accepts Giphy URLs, so accept the

@@ -10,6 +10,7 @@ import {
   computeReactionHash,
   encodeReaction,
   gifIdFromInput,
+  messageReactionHash,
   giphyUrlForId,
   parseGif,
   parseMeshCoreOneReaction,
@@ -194,7 +195,10 @@ describe('computeReactionHash', () => {
 
 describe('encodeReaction', () => {
   it('round-trips through parseReaction', () => {
-    const payload = encodeReaction('\u{1F44D}', 1700000000, 'AlphaNode', 'hello world');
+    const payload = encodeReaction(
+      '\u{1F44D}',
+      computeReactionHash(1700000000, 'AlphaNode', 'hello world')
+    );
     expect(payload).not.toBeNull();
     expect(parseReaction(payload!)).toEqual({
       emoji: '\u{1F44D}',
@@ -204,13 +208,43 @@ describe('encodeReaction', () => {
 
   it('encodes every emoji in the table', () => {
     for (const emoji of REACTION_EMOJIS) {
-      const payload = encodeReaction(emoji, 1, null, 'x');
+      const payload = encodeReaction(emoji, '0a1b');
       expect(parseReaction(payload!)?.emoji).toBe(emoji);
     }
   });
 
   it('returns null for an emoji outside the table', () => {
-    expect(encodeReaction('\u{1F984}', 1, null, 'x')).toBeNull();
+    expect(encodeReaction('\u{1F984}', '0a1b')).toBeNull();
+  });
+});
+
+describe('messageReactionHash', () => {
+  const at = 1700000000;
+
+  it('leaves out the sender prefix channel text is stored with', () => {
+    const hash = computeReactionHash(at, 'AlphaNode', 'hello world');
+    expect(
+      messageReactionHash({
+        type: 'CHAN',
+        text: 'AlphaNode: hello world',
+        sender_name: 'AlphaNode',
+        sender_timestamp: at,
+      })
+    ).toBe(hash);
+    expect(
+      messageReactionHash({
+        type: 'CHAN',
+        text: 'AlphaNode: hello world',
+        sender_name: null,
+        sender_timestamp: at,
+      })
+    ).toBe(hash);
+  });
+
+  it('uses the text alone for a direct message', () => {
+    expect(
+      messageReactionHash({ type: 'PRIV', text: 'a: b', sender_name: 'X', sender_timestamp: at })
+    ).toBe(computeReactionHash(at, null, 'a: b'));
   });
 });
 

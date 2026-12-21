@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
+import { usePreferenceSync } from '../utils/livePreferences';
 import type { Channel, Contact, RawPacket, RadioConfig } from '../types';
 import { PacketVisualizer3D } from './PacketVisualizer3D';
 import { PacketRangeDetails, PacketRangeSelect } from './PacketRangePicker';
@@ -7,7 +8,11 @@ import { RawPacketList } from './RawPacketList';
 import { DockedPacketInspector } from './RawPacketDetailModal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { cn } from '@/lib/utils';
-import { getVisualizerSettings, saveVisualizerSettings } from '../utils/visualizerSettings';
+import {
+  getVisualizerSettings,
+  saveVisualizerSettings,
+  VISUALIZER_SETTINGS_KEY,
+} from '../utils/visualizerSettings';
 import { useRawPackets } from '../stores/rawPacketStore';
 import { useInspectedPacket, usePacketHistory } from '../hooks/usePacketHistory';
 
@@ -39,6 +44,10 @@ export function VisualizerView({ contacts, channels, config }: VisualizerViewPro
   const mobilePackets = historical && isDesktop ? NO_PACKETS : packets;
   const desktopPackets = historical && !isDesktop ? NO_PACKETS : packets;
   const [fullScreen, setFullScreen] = useState(() => getVisualizerSettings().hidePacketFeed);
+  usePreferenceSync(
+    () => setFullScreen(getVisualizerSettings().hidePacketFeed),
+    VISUALIZER_SETTINGS_KEY
+  );
   const [paneFullScreen, setPaneFullScreen] = useState(false);
   const [selectedPacket, setSelectedPacket] = useInspectedPacket(historical);
   const closeInspector = useCallback(() => setSelectedPacket(null), [setSelectedPacket]);

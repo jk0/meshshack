@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { Separator } from '../ui/separator';
 import { HeardDirectPanel } from './HeardDirectPanel';
+import { MeshReportPanel } from './MeshReportPanel';
 import { RepeaterHealthPanel } from './RepeaterHealthPanel';
 import { api } from '../../api';
 import type { RegionScopeStats, StatisticsResponse } from '../../types';
@@ -365,6 +366,15 @@ export function SettingsStatisticsSection({ className }: { className?: string })
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="text-base font-semibold tracking-tight mb-2">
+              What changed on the mesh
+            </h3>
+            <MeshReportPanel />
           </div>
 
           <Separator />

@@ -1,5 +1,7 @@
 import {
+  lazy,
   memo,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,6 +20,7 @@ import {
 } from '../utils/messageParser';
 import {
   encodeReaction,
+  messageReactionHash,
   giphyUrlForId,
   parseGif,
   QUICK_EMOJIS,
@@ -36,7 +39,7 @@ import { toast } from './ui/sonner';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { roomMessageTime } from '../utils/roomMessageOrder';
 import { dmDeliveryFor, useDmDelivery, type DmDelivery } from '../stores/dmDeliveryStore';
-import { Smile } from 'lucide-react';
+import { FileText, Smile } from 'lucide-react';
 import { Virtualizer, type VirtualizerHandle } from 'virtua';
 import { cn } from '@/lib/utils';
 import { LoadingIndicator } from './LoadingIndicator';
@@ -45,6 +48,11 @@ import {
   type MessageMenuState,
   type MessageMenuTarget,
 } from './MessageContextMenu';
+import { PollCard } from './PollCard';
+import { attachmentPictureSrc } from '../utils/attachmentLink';
+import { findPreviewLink, LinkPreviewCard } from './LinkPreviewCard';
+import { parseLocationLink } from '../utils/location';
+import { parsePoll } from '../utils/poll';
 import { MessageListSkeleton } from './LoadingSkeletons';
 
 interface MessageListProps {
@@ -127,22 +135,22 @@ function ReactionPayload({ emoji, targetSender }: { emoji: string; targetSender?
 }
 
 /** Send a MeshCore Open reaction to a message; a failure shows a toast. */
-function sendReaction(
+async function sendReaction(
   message: Message,
   emoji: string,
   radioName: string | undefined,
   onSendReaction: (payload: string) => Promise<void>
-): void {
-  // meshcore-open hashes the target with its sender's name on channels, and
-  // without it in a 1:1 chat where the sender is implicit.
-  const targetSender = message.type === 'CHAN' ? (message.sender_name ?? radioName ?? null) : null;
-  const payload = encodeReaction(emoji, message.sender_timestamp!, targetSender, message.text);
+): Promise<void> {
+  const hash = messageReactionHash(message, radioName);
+  const payload = hash && encodeReaction(emoji, hash);
   if (!payload) return;
-  void onSendReaction(payload).catch((err) => {
+  try {
+    await onSendReaction(payload);
+  } catch (err) {
     toast.error('Failed to send reaction', {
       description: err instanceof Error ? err.message : 'Check radio connection',
     });
-  });
+  }
 }
 
 // One-tap reaction picker: the six quick emoji meshcore-open offers first. The
@@ -160,7 +168,7 @@ function ReactionPicker({
 
   const react = (emoji: string) => {
     setOpen(false);
-    sendReaction(message, emoji, radioName, onSendReaction);
+    void sendReaction(message, emoji, radioName, onSendReaction);
   };
 
   if (!open) {
@@ -244,30 +252,76 @@ function renderMeshcoreOpenPayload(
   return null;
 }
 
-// Pictures on the attachment host (qu.ax) show in the chat. qu.ax serves a
-// picture only to its own pages, so the server fetches it; the reader's
-// browser never contacts qu.ax, or any host a sender picked.
-const ATTACHMENT_LINK_PATTERN = /^https:\/\/qu\.ax\/([A-Za-z0-9]{1,32})$/;
+/** The picture or the file behind an attachment link; the link alone when unknown. */
+function Attachment({ url, src }: { url: string; src: string }) {
+  const [isPicture, setIsPicture] = useState(true);
+  const [file, setFile] = useState<{ name: string; size: string } | null>(null);
 
-/** Where the chat loads the picture for an attachment link, or null. */
-export function attachmentPictureSrc(url: string): string | null {
-  const match = ATTACHMENT_LINK_PATTERN.exec(url);
-  return match ? `./api/attachments/qu.ax/${match[1]}` : null;
+  const showFile = () => {
+    setIsPicture(false);
+    api.getAttachmentInfo(src.slice(src.lastIndexOf('/') + 1)).then(setFile, () => {});
+  };
+
+  if (file) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="my-1 flex w-fit max-w-full items-center gap-2.5 whitespace-normal rounded-md border border-border bg-background/60 px-3 py-2 transition-colors hover:bg-accent"
+      >
+        <FileText className="h-6 w-6 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block break-all text-sm font-medium">{file.name}</span>
+          <span className="block text-xs text-muted-foreground">{file.size} · qu.ax</span>
+        </span>
+      </a>
+    );
+  }
+  return (
+    <>
+      <MessageLink url={url} />
+      {isPicture && (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit">
+          <img
+            src={src}
+            alt="Attached image"
+            onError={showFile}
+            className="max-h-64 max-w-full rounded-md border border-border object-contain"
+          />
+        </a>
+      )}
+    </>
+  );
 }
 
-/** A picture under its link; nothing at all when the file is not a picture. */
-function AttachmentPicture({ url, src }: { url: string; src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
+function MessageLink({ url }: { url: string }) {
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit">
-      <img
-        src={src}
-        alt="Attached image"
-        onError={() => setFailed(true)}
-        className="max-h-64 max-w-full rounded-md border border-border object-contain"
-      />
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline hover:text-primary/80"
+    >
+      {url}
     </a>
+  );
+}
+
+const LocationMiniMap = lazy(() => import('./LocationMiniMap'));
+
+/** A small map under an OpenStreetMap marker link. */
+function SharedLocation({ url, lat, lon }: { url: string; lat: number; lon: number }) {
+  return (
+    <>
+      <MessageLink url={url} />
+      {/* Same height while the map loads, so the list does not jump. */}
+      <div className="my-1 h-48 w-80 max-w-full whitespace-normal">
+        <Suspense fallback={<div className="h-48 rounded border border-border bg-muted" />}>
+          <LocationMiniMap lat={lat} lon={lon} label="Shared location" draggable={false} />
+        </Suspense>
+      </div>
+    </>
   );
 }
 
@@ -349,27 +403,13 @@ function linkifyText(
         )
       );
     }
-    parts.push(
-      <a
-        key={`${keyPrefix}-link-${keyIndex++}`}
-        href={match[0]}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline hover:text-primary/80"
-      >
-        {match[0]}
-      </a>
-    );
-    const pictureSrc = attachmentPictureSrc(match[0]);
-    if (pictureSrc) {
-      parts.push(
-        <AttachmentPicture
-          key={`${keyPrefix}-image-${keyIndex++}`}
-          url={match[0]}
-          src={pictureSrc}
-        />
-      );
-    }
+    const key = `${keyPrefix}-link-${keyIndex++}`;
+    const url = match[0];
+    const pictureSrc = attachmentPictureSrc(url);
+    const place = parseLocationLink(url);
+    if (pictureSrc) parts.push(<Attachment key={key} url={url} src={pictureSrc} />);
+    else if (place) parts.push(<SharedLocation key={key} url={url} {...place} />);
+    else parts.push(<MessageLink key={key} url={url} />);
     lastIndex = match.index + match[0].length;
   }
 
@@ -676,6 +716,7 @@ interface MessageRowProps {
   resolveSenderInfo: (msg: Message, parsedSender: string | null) => SenderInfo;
   radioName?: string;
   renderRichPayloads: boolean;
+  linkPreviews: boolean;
   selfSenderInfo: SenderInfo;
   canResendChannel: boolean;
   onSelectPath: (path: SelectedPath) => void;
@@ -772,6 +813,7 @@ const MessageRow = memo(function MessageRow({
   resolveSenderInfo,
   radioName,
   renderRichPayloads,
+  linkPreviews,
   selfSenderInfo,
   canResendChannel,
   onSelectPath,
@@ -885,6 +927,17 @@ const MessageRow = memo(function MessageRow({
   // Gated on the rich-payload pref: with it off the reaction you just sent
   // would render back to you as raw "r:..." text.
   const canReact = !!onSendReaction && renderRichPayloads && msg.sender_timestamp != null;
+  const poll = renderRichPayloads && !msg.pending ? parsePoll(content) : null;
+  const pollHash = poll && messageReactionHash(msg, radioName);
+  const pollCard = poll && pollHash && (
+    <PollCard
+      poll={poll}
+      messageId={msg.id}
+      reactionHash={pollHash}
+      onVote={canReact ? (emoji) => sendReaction(msg, emoji, radioName, onSendReaction) : undefined}
+    />
+  );
+  const previewLink = linkPreviews ? findPreviewLink(content) : null;
   const hasPaths = !!msg.paths && msg.paths.length > 0;
   const buildMenuTarget = (): MessageMenuTarget => ({
     messageId: msg.id,
@@ -930,7 +983,7 @@ const MessageRow = memo(function MessageRow({
         : undefined,
     onDelete: msg.outgoing && onDeleteMessage ? () => onDeleteMessage(msg.id) : undefined,
     onReact: canReact
-      ? (emoji: string) => sendReaction(msg, emoji, radioName, onSendReaction)
+      ? (emoji: string) => void sendReaction(msg, emoji, radioName, onSendReaction)
       : undefined,
   });
 
@@ -1097,14 +1150,16 @@ const MessageRow = memo(function MessageRow({
             </div>
           )}
           <div className="break-words whitespace-pre-wrap">
-            {(renderRichPayloads &&
-              renderMeshcoreOpenPayload(content, radioName, onChannelReferenceClick)) ||
+            {pollCard ||
+              (renderRichPayloads &&
+                renderMeshcoreOpenPayload(content, radioName, onChannelReferenceClick)) ||
               content.split('\n').map((line, i, arr) => (
                 <span key={i}>
                   {renderTextWithMentions(line, radioName, onChannelReferenceClick)}
                   {i < arr.length - 1 && <br />}
                 </span>
               ))}
+            {previewLink && <LinkPreviewCard url={previewLink} />}
             {!showAvatar && (
               <>
                 <span className="text-[0.625rem] text-muted-foreground ml-2">
@@ -1241,7 +1296,7 @@ export const MessageList = memo(function MessageList({
     setMenuState({ target, x, y });
   }, []);
   const closeMenu = useCallback(() => setMenuState(null), []);
-  const { renderRichPayloads } = useRichPayloads();
+  const { renderRichPayloads, linkPreviews } = useRichPayloads();
   const listRef = useRef<HTMLDivElement>(null);
   const virtualizerRef = useRef<VirtualizerHandle>(null);
   // Whether the reader is at the newest message. New rows follow only then.
@@ -1695,6 +1750,7 @@ export const MessageList = memo(function MessageList({
               resolveSenderInfo={resolveSenderInfo}
               radioName={radioName}
               renderRichPayloads={renderRichPayloads}
+              linkPreviews={linkPreviews}
               selfSenderInfo={selfSenderInfo}
               canResendChannel={!!onResendChannelMessage}
               onSelectPath={setSelectedPath}

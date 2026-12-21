@@ -58,6 +58,7 @@ export type KnownWsEvent =
   | { type: 'raw_packet'; data: RawPacket }
   | { type: 'message_acked'; data: MessageAckedPayload }
   | { type: 'message_deleted'; data: MessageDeletedPayload }
+  | { type: 'message_saved'; data: { message_id: number; saved: boolean } }
   | { type: 'read_state'; data: ReadStatePayload }
   | { type: 'dm_delivery'; data: DmDeliveryPayload }
   | { type: 'error'; data: ToastPayload }
@@ -95,6 +96,7 @@ export function parseWsEvent(raw: string): ParsedWsEvent {
     case 'raw_packet':
     case 'message_acked':
     case 'message_deleted':
+    case 'message_saved':
     case 'read_state':
     case 'dm_delivery':
     case 'error':

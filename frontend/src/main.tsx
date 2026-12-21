@@ -10,6 +10,7 @@ import { PushSubscriptionProvider } from './contexts/PushSubscriptionContext';
 import { DistanceUnitProvider } from './contexts/DistanceUnitContext';
 import { PathHopWidthProvider } from './contexts/PathHopWidthContext';
 import { RichPayloadProvider } from './contexts/RichPayloadContext';
+import { isOffline } from './stores/offlineStore';
 import { loadSyncedPreferences } from './utils/syncedStorage';
 
 // Apply saved theme before first render
@@ -22,6 +23,8 @@ applyFontScale(getSavedFontScale());
 // longer exist. Reload to pick up the new build instead of blanking the app;
 // the timestamp guard stops a reload loop if the chunk is truly missing.
 window.addEventListener('vite:preloadError', (event) => {
+  // Offline, a reload would only bring the same page back.
+  if (isOffline()) return;
   const last = Number(sessionStorage.getItem('chunkReloadAt') || 0);
   if (Date.now() - last < 10_000) return;
   event.preventDefault();
@@ -54,7 +57,7 @@ void loadSyncedPreferences().finally(() => {
   render();
 });
 
-// Register service worker for Web Push (requires secure context)
+// Service worker for Web Push and offline reading (requires secure context)
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('./sw.js').catch((err) => {
     console.warn('Service worker registration failed:', err);

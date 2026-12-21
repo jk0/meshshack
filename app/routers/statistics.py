@@ -9,6 +9,7 @@ from app.models import (
     CoverageResponse,
     HeardDirectEntry,
     HeardDirectResponse,
+    MeshReport,
     NodeCoverageEntry,
     RelayHistoryDay,
     RepeaterHealthResponse,
@@ -19,6 +20,7 @@ from app.models import (
 from app.repository import StatisticsRepository
 from app.services.coverage import DEFAULT_DAYS as DEFAULT_COVERAGE_DAYS
 from app.services.coverage import compute_coverage
+from app.services.digest import compute_report, send_digest
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import get_noise_floor_history
 from app.services.repeater_health import (
@@ -88,6 +90,19 @@ def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def _has_location(lat: float | None, lon: float | None) -> bool:
     return lat is not None and lon is not None and not (lat == 0 and lon == 0)
+
+
+@router.get("/report", response_model=MeshReport)
+async def get_report(days: int = Query(default=7, ge=1, le=30)) -> MeshReport:
+    """What changed on the mesh, from stored data: messages, new and lost nodes, routes."""
+    return await compute_report(days)
+
+
+@router.post("/report/send")
+async def send_report(days: int = Query(default=7, ge=1, le=30)) -> dict[str, str]:
+    """Send the digest notification now, whatever its schedule."""
+    await send_digest(days)
+    return {"status": "ok"}
 
 
 @router.get("/heard-direct", response_model=HeardDirectResponse)

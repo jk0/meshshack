@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AtSign,
+  Bookmark,
   Bell,
   BellOff,
   Cable,
@@ -15,6 +16,7 @@ import {
   SquarePen,
   X,
 } from 'lucide-react';
+import { usePreferenceSync } from '../utils/livePreferences';
 import {
   CONTACT_TYPE_ROOM,
   CONTACT_TYPE_REPEATER,
@@ -25,6 +27,7 @@ import {
 } from '../types';
 import {
   buildSidebarSectionSortOrders,
+  SIDEBAR_SECTION_SORT_ORDERS_KEY,
   FAVORITES_SORT_CYCLE,
   getStateKey,
   loadLegacyLocalStorageSortOrder,
@@ -235,6 +238,24 @@ export const Sidebar = memo(function Sidebar({
   const [roomsCollapsed, setRoomsCollapsed] = useState(initialCollapsedState.rooms);
   const [repeatersCollapsed, setRepeatersCollapsed] = useState(initialCollapsedState.repeaters);
   const collapseSnapshotRef = useRef<CollapseState | null>(null);
+  usePreferenceSync(() => {
+    const state = loadCollapsedState();
+    if (collapseSnapshotRef.current) {
+      // Searching opens every section; this is what they go back to.
+      collapseSnapshotRef.current = state;
+      return;
+    }
+    setToolsCollapsed(state.tools);
+    setFavoritesCollapsed(state.favorites);
+    setChannelsCollapsed(state.channels);
+    setContactsCollapsed(state.contacts);
+    setRoomsCollapsed(state.rooms);
+    setRepeatersCollapsed(state.repeaters);
+  }, SIDEBAR_COLLAPSE_STATE_KEY);
+  usePreferenceSync(
+    () => setSectionSortOrders(loadInitialSectionSortOrders()),
+    SIDEBAR_SECTION_SORT_ORDERS_KEY
+  );
   // Thousands of rows make every layout (even a keystroke elsewhere) slow in
   // WebKit, so big sections render in pages.
   const [sectionRowLimits, setSectionRowLimits] = useState<Record<string, number>>({});
@@ -906,6 +927,14 @@ export const Sidebar = memo(function Sidebar({
               id: 'search',
               name: 'Message Search',
             }),
+        }),
+        renderSidebarActionRow({
+          key: 'tool-saved',
+          active: isActive('saved', 'saved'),
+          icon: <Bookmark className="h-4 w-4" />,
+          label: 'Saved Messages',
+          onClick: () =>
+            handleSelectConversation({ type: 'saved', id: 'saved', name: 'Saved Messages' }),
         }),
         renderSidebarActionRow({
           key: 'tool-cracker',

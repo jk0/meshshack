@@ -1,16 +1,152 @@
-/* Service worker for PWA installability and Web Push notifications. */
+/* Service worker: Web Push notifications, installability, and reading offline.
+ *
+ * Offline reading keeps copies on the device of the app itself and of the last
+ * answer to a few read-only requests (the lists, settings, and the newest
+ * messages of recent conversations). The network always comes first; a copy is
+ * used only when the server cannot be reached, and is marked so the app can say
+ * so. Nothing that changes data is ever stored or replayed.
+ */
+
+const SHELL_CACHE = "remoteterm-shell-v1";
+const DATA_CACHE = "remoteterm-data-v1";
+const OFFLINE_HEADER = "X-RemoteTerm-Offline";
+const MAX_SHELL = 200;
+const MAX_DATA = 80;
+const TIMEOUT_MS = 12000;
+
+const DATA_PATHS = new Set([
+  "channels",
+  "contacts",
+  "health",
+  "messages",
+  "messages/saved",
+  "messages/saved/ids",
+  "preferences",
+  "radio/config",
+  "read-state/unreads",
+  "settings",
+]);
+/** Only the newest page of a conversation, not searches or older pages. */
+const MESSAGE_PARAMS = new Set(["limit", "type", "conversation_key"]);
 
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) {
+        if (name.startsWith("remoteterm-") && name !== SHELL_CACHE && name !== DATA_CACHE) {
+          await caches.delete(name);
+        }
+      }
+      await self.clients.claim();
+    })()
+  );
 });
 
-// No-op fetch handler — required for PWA installability criteria.
-// We don't cache anything; the app always fetches from the network.
-self.addEventListener("fetch", () => {});
+/** Path under the app's own folder, which may not be the site root. */
+function appPath(url) {
+  const base = self.registration.scope;
+  return url.href.startsWith(base) ? url.href.slice(base.length).split(/[?#]/)[0] : null;
+}
+
+function isKeptData(path, url) {
+  if (!path.startsWith("api/") || !DATA_PATHS.has(path.slice(4))) return false;
+  if (path !== "api/messages") return true;
+  return (
+    url.searchParams.has("conversation_key") &&
+    [...url.searchParams.keys()].every((key) => MESSAGE_PARAMS.has(key))
+  );
+}
+
+async function keep(cacheName, key, response, max) {
+  const cache = await caches.open(cacheName);
+  // Deleted first so the newest is last, and the oldest is dropped.
+  await cache.delete(key);
+  await cache.put(key, response);
+  const keys = await cache.keys();
+  for (const old of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(old);
+}
+
+/** A proxy or tunnel saying the server is down; the API's own errors are JSON. */
+function isServerDown(response) {
+  const type = response.headers.get("content-type") || "";
+  return response.status >= 502 && !type.includes("json");
+}
+
+function withTimeout(promise) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+function markOffline(response) {
+  const headers = new Headers(response.headers);
+  headers.set(OFFLINE_HEADER, "1");
+  return new Response(response.body, { status: response.status, headers });
+}
+
+/** The network's answer, or the last good one when the server cannot be reached. */
+async function networkFirst(event, cacheName, key, isGood, max) {
+  const network = fetch(event.request);
+  // Also stores an answer that comes after the timeout.
+  event.waitUntil(
+    network
+      .then((response) => {
+        if (response.ok && !response.redirected && isGood(response)) {
+          return keep(cacheName, key, response.clone(), max);
+        }
+      })
+      .catch(() => {})
+  );
+  const saved = async () => (await caches.open(cacheName)).match(key);
+  const copy = await saved();
+  try {
+    // Without a copy to fall back on, wait as long as it takes.
+    const response = await (copy ? withTimeout(network) : network);
+    if (!copy || !isServerDown(response)) return response;
+  } catch (error) {
+    if (!copy) throw error;
+  }
+  return markOffline(copy);
+}
+
+/** Build files have their content in their name, so a copy never goes stale. */
+async function cacheFirst(event) {
+  const cache = await caches.open(SHELL_CACHE);
+  const copy = await cache.match(event.request.url);
+  if (copy) return copy;
+  const response = await fetch(event.request);
+  if (response.ok && !response.redirected) {
+    event.waitUntil(keep(SHELL_CACHE, event.request.url, response.clone(), MAX_SHELL));
+  }
+  return response;
+}
+
+const isType = (type) => (response) =>
+  (response.headers.get("content-type") || "").includes(type);
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  const path = appPath(url);
+  if (path === null) return;
+
+  if (request.mode === "navigate") {
+    // Every page of the app is the same document; API pages are not.
+    if (path !== "" && path !== "index.html") return;
+    const scope = self.registration.scope;
+    event.respondWith(networkFirst(event, SHELL_CACHE, scope, isType("text/html"), MAX_SHELL));
+  } else if (path.startsWith("assets/")) {
+    event.respondWith(cacheFirst(event));
+  } else if (isKeptData(path, url)) {
+    event.respondWith(networkFirst(event, DATA_CACHE, request.url, isType("json"), MAX_DATA));
+  }
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

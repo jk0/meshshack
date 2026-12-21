@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import { api } from '../api';
 import { useHealth } from '../stores/healthStore';
 import { Button } from './ui/button';
@@ -36,6 +37,7 @@ function writeAcknowledgedState(): void {
 export function SecurityWarningModal() {
   const health = useHealth();
   const [acknowledged, setAcknowledged] = useState(readAcknowledgedState);
+  usePreferenceSync(() => setAcknowledged(readAcknowledgedState()), STORAGE_KEY);
   const [confirmedRisk, setConfirmedRisk] = useState(false);
   const [disablingBots, setDisablingBots] = useState(false);
   const [botsDisabledLocally, setBotsDisabledLocally] = useState(false);

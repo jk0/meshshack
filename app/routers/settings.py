@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -9,6 +10,7 @@ from app.models import (
     CONTACT_TYPE_REPEATER,
     MAX_SEND_GAP_SECONDS,
     AppSettings,
+    DigestSettings,
     QuietHours,
     TelemetryHistoryEntry,
 )
@@ -90,6 +92,13 @@ def clean_watch_words(words: list[str]) -> list[str]:
     return cleaned
 
 
+def _require_timezone(name: str) -> None:
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail="Unknown time zone") from exc
+
+
 class AppSettingsUpdate(BaseModel):
     max_radio_contacts: int | None = Field(
         default=None,
@@ -141,6 +150,9 @@ class AppSettingsUpdate(BaseModel):
     quiet_hours: QuietHours | None = Field(
         default=None,
         description="Hold notifications between two times of day; replaces the whole schedule",
+    )
+    digest: DigestSettings | None = Field(
+        default=None, description="Scheduled summary of the mesh; replaces the whole schedule"
     )
     backup_keep: int | None = Field(
         default=None,
@@ -396,11 +408,14 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         quiet = update.quiet_hours
         if quiet.start == quiet.end:
             raise HTTPException(status_code=400, detail="Quiet hours need two different times")
-        try:
-            ZoneInfo(quiet.timezone)
-        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
-            raise HTTPException(status_code=400, detail="Unknown time zone") from exc
+        _require_timezone(quiet.timezone)
         kwargs["quiet_hours"] = quiet.model_dump()
+    if update.digest is not None:
+        _require_timezone(update.digest.timezone)
+        kwargs["digest"] = update.digest.model_dump()
+        if (await AppSettingsRepository.get()).digest.mode == "off":
+            # Turned on just after its time of day: wait for the next one.
+            kwargs["digest_last_sent"] = int(time.time())
     if update.quick_replies is not None:
         kwargs["quick_replies"] = clean_quick_replies(update.quick_replies)
     if update.watch_words is not None:

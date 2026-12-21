@@ -168,11 +168,16 @@ async def compute_repeater_relay_history(
     return windows
 
 
-async def compute_repeater_health(now: int | None = None) -> list[RepeaterRelayHealth]:
+async def compute_repeater_health(
+    now: int | None = None,
+    *,
+    recent_seconds: int = RECENT_SECONDS,
+    baseline_seconds: int = BASELINE_SECONDS,
+) -> list[RepeaterRelayHealth]:
     """Per-repeater relay share, most-used repeaters first."""
     now = int(time.time()) if now is None else now
-    recent_start = now - RECENT_SECONDS
-    baseline_start = recent_start - BASELINE_SECONDS
+    recent_start = now - recent_seconds
+    baseline_start = recent_start - baseline_seconds
 
     rows = await MessageRepository.get_incoming_channel_paths(baseline_start, now)
     repeaters = [

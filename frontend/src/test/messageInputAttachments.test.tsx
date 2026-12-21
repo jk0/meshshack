@@ -5,14 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessageInput, type MessageInputHandle } from '../components/MessageInput';
 import { toast } from '../components/ui/sonner';
 import { api } from '../api';
-import { attachmentPictureSrc, renderTextWithMentions } from '../components/MessageList';
+import { renderTextWithMentions } from '../components/MessageList';
+import { attachmentPictureSrc } from '../utils/attachmentLink';
 
 vi.mock('../components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('../api', () => ({
-  api: { uploadAttachment: vi.fn() },
+  api: { uploadAttachment: vi.fn(), getAttachmentInfo: vi.fn().mockRejectedValue(new Error('x')) },
 }));
 
 // Redrawing pictures has its own tests; jsdom cannot do it.

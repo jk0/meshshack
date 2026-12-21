@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import type {
   Contact,
   RadioConfig,
@@ -250,6 +251,8 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const [recentTraces, setRecentTraces] = useState<SavedTrace[]>(loadRecentTraces);
   const [recentTracesOpen, setRecentTracesOpen] = useState(false);
   const [recentNodeKeys, setRecentNodeKeys] = useState<string[]>(loadRecentNodeKeys);
+  usePreferenceSync(() => setRecentTraces(loadRecentTraces()), RECENT_TRACES_KEY);
+  usePreferenceSync(() => setRecentNodeKeys(loadRecentNodeKeys()), RECENT_NODES_KEY);
   const activeRunTokenRef = useRef(0);
 
   const repeaters = useMemo(() => {

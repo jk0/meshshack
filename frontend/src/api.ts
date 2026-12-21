@@ -1,3 +1,4 @@
+import { noteResponse } from './stores/offlineStore';
 import type { DmRetries } from './stores/dmDeliveryStore';
 import type {
   ChangelogEntry,
@@ -17,7 +18,10 @@ import type {
   FanoutConfig,
   HealthStatus,
   MaintenanceResult,
+  LinkPreview,
+  MeshReport,
   Message,
+  MessageReaction,
   MessagesAroundResponse,
   RawPacket,
   RawPacketHistoryPage,
@@ -148,6 +152,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
+  noteResponse(res);
   if (isAuthExpiredResponse(res)) {
     reloadForReauth();
     throw new ApiError('Signed out: reloading to sign in again', 401);
@@ -194,6 +199,11 @@ export interface ScheduledMessage {
 }
 
 export const api = {
+  getLinkPreview: (url: string) =>
+    fetchJson<LinkPreview>(`/link-preview?url=${encodeURIComponent(url)}`),
+  /** Name and size of a qu.ax file that is not a picture. */
+  getAttachmentInfo: (fileId: string) =>
+    fetchJson<{ name: string; size: string }>(`/attachments/qu.ax/${fileId}/info`),
   /** Upload a file to qu.ax; anyone with the returned link can open it. */
   uploadAttachment: (file: File) =>
     fetchJson<{ url: string; size: number }>(
@@ -338,6 +348,16 @@ export const api = {
       body: JSON.stringify({ channel_names: channelNames, try_historical: tryHistorical }),
     }),
   getDmRetries: () => fetchJson<DmRetries>('/messages/dm-retries'),
+  getSavedMessages: (limit: number, offset: number, signal?: AbortSignal) =>
+    fetchJson<Message[]>(`/messages/saved?limit=${limit}&offset=${offset}`, { signal }),
+  getSavedMessageIds: () => fetchJson<number[]>('/messages/saved/ids'),
+  setMessageSaved: (messageId: number, saved: boolean) =>
+    fetchJson<{ saved: boolean }>(`/messages/${messageId}/saved`, {
+      method: saved ? 'PUT' : 'DELETE',
+    }),
+  /** Reactions to a message, oldest first; `target` is its MeshCore Open hash. */
+  getMessageReactions: (messageId: number, target: string) =>
+    fetchJson<MessageReaction[]>(`/messages/${messageId}/reactions?target=${target}`),
   markUnreadFrom: (messageId: number) =>
     fetchJson<{ state_key: string; last_read_at: number; unread_count: number }>(
       `/messages/${messageId}/mark-unread`,
@@ -589,6 +609,9 @@ export const api = {
     if (publicKey) params.set('public_key', publicKey);
     return fetchJson<{ days: RelayHistoryDay[] }>(`/statistics/repeater-health/history?${params}`);
   },
+  getMeshReport: (days: number) => fetchJson<MeshReport>(`/statistics/report?days=${days}`),
+  sendMeshReport: (days: number) =>
+    fetchJson<{ status: string }>(`/statistics/report/send?days=${days}`, { method: 'POST' }),
   getHeardDirect: (days = 7) =>
     fetchJson<HeardDirectResponse>(`/statistics/heard-direct?days=${days}`),
   getChannelActivity: (channelKey: string, days = 30) =>

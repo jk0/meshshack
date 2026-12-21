@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 import { MeshCoreDecoder, Utils } from '@michaelhart/meshcore-decoder';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import { RawPacketList } from './RawPacketList';
 import { DockedPacketInspector, RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { PacketRangeDetails, PacketRangeSelect } from './PacketRangePicker';
@@ -558,6 +559,10 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(min-width: 768px)').matches
   );
+  usePreferenceSync(() => {
+    if (getBoolPreference(STATS_HIDDEN_KEY)) setStatsOpen(false);
+    else if (window.matchMedia?.('(min-width: 768px)').matches) setStatsOpen(true);
+  }, STATS_HIDDEN_KEY);
   const [selectedWindow, setSelectedWindow] = useState<RawPacketStatsWindow>('10m');
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [selectedPacket, setSelectedPacket] = useInspectedPacket(historyState !== null);

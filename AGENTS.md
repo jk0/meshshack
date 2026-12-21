@@ -389,6 +389,8 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/statistics/repeater-health` | Per-repeater share of channel traffic heard through it, last 6 hours against the 7 days before; `quiet` when it fell below half its usual share (stored paths only, no radio traffic) |
 | GET | `/api/statistics/repeater-health/history` | One repeater's daily relay share (`prefix`, optional `public_key`, `days` default 14), oldest first, for the health table's trend chart |
 | GET | `/api/statistics/heard-direct` | Nodes whose adverts reached this radio with no repeater between, in `days` (default 7): last heard, advert count, distance, best direct SNR |
+| GET | `/api/statistics/report` | What happened and changed on the mesh over `days` (default 7) |
+| POST | `/api/statistics/report/send` | Send that report as the digest notification now |
 | GET | `/api/statistics/channel/{key}` | One channel over `days` (default 30): messages per local hour (`tz_offset_minutes`, minutes east of UTC) and the top senders, your own messages as `is_you` |
 | GET | `/api/messages/export` | Download one conversation (`type`, `conversation_key`) as `format=markdown` or `csv`, oldest first, times in `tz` (IANA, default UTC); streamed a page at a time |
 | POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message (earlier messages in the same second stay read); returns `state_key`, `last_read_at`, `unread_count` and broadcasts `read_state` with `unread_from_id` so other tabs keep it unread |
@@ -398,6 +400,12 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/backups` | Database backups in `backups/` beside the database, newest first (`name`, `size`, `created_at`) |
 | POST | `/api/backups` | Take a backup now (SQLite online backup, consistent while the app writes) |
 | GET | `/api/backups/{name}` | Download one backup; only `meshcore-YYYYMMDD-HHMMSS.db` names are served |
+| GET | `/api/messages/saved` | Saved messages, last saved first (`limit`, `offset`) |
+| GET | `/api/messages/saved/ids` | Ids of all saved messages |
+| PUT/DELETE | `/api/messages/{message_id}/saved` | Save or unsave a message; broadcasts `message_saved` |
+| GET | `/api/messages/{message_id}/reactions` | MeshCore Open reactions to a message (`target` is its 4-hex hash), oldest first, for poll votes |
+| GET | `/api/attachments/qu.ax/{id}/info` | Name and size of a qu.ax file that is not a picture |
+| GET | `/api/link-preview` | Title and description of the public web page at `url` |
 | GET | `/api/messages/dm-retries` | DMs whose background delivery retries are still running: `{max_attempts, retries: {message_id: attempt}}`, so a reloaded page shows them in progress |
 | DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it; stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
 | POST | `/api/messages/channel/{message_id}/resend` | Resend channel message (default: byte-perfect within 30s; `?new_timestamp=true`: fresh timestamp, no time limit, creates new message row) |
@@ -497,7 +505,7 @@ Web Push is a standalone subsystem (`app/push/`) that sends browser push notific
 - Each browser subscription is stored in `push_subscriptions` with device identity and delivery state. The set of push-enabled conversations is stored globally in `app_settings.push_conversations`, so all subscribed browsers receive the same configured rooms/DMs.
 - `broadcast_event()` in `websocket.py` dispatches to `push_manager.dispatch_message()` alongside fanout for `message` events.
 - Expired subscriptions (HTTP 404/410 from push service) are auto-deleted.
-- Frontend: service worker (`sw.js`) handles push display and notification click navigation. The `BellRing` icon in `ChatHeader` toggles per-conversation push. Device management lives in Settings > Local.
+- Frontend: service worker (`sw.js`) handles push display, notification click navigation, and offline reading. The `BellRing` icon in `ChatHeader` toggles per-conversation push. Device management lives in Settings > Local.
 
 ### Server-Side Decryption
 

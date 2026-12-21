@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MESSAGE_PAGE_SIZE } from '../utils/messagePage';
 import { toast } from '../components/ui/sonner';
 import { api, isAbortError } from '../api';
 import { takePrefetchedMessages } from '../prefetch';
@@ -7,7 +8,6 @@ import { getMessageContentKey } from '../utils/messageIdentity';
 import { isMessageBlocked } from './useRealtimeAppState';
 
 const MAX_PENDING_ACKS = 500;
-const MESSAGE_PAGE_SIZE = 200;
 // Backend cap on /api/messages `limit`; the unblock refetch asks for the whole loaded window.
 const MAX_MESSAGE_FETCH = 1000;
 export const MAX_CACHED_CONVERSATIONS = 20;
@@ -299,7 +299,9 @@ interface UseConversationMessagesResult {
 function isMessageConversation(conversation: Conversation | null): conversation is Conversation {
   return (
     !!conversation &&
-    !['raw', 'map', 'visualizer', 'search', 'mentions', 'trace'].includes(conversation.type)
+    !['raw', 'map', 'visualizer', 'search', 'mentions', 'saved', 'trace'].includes(
+      conversation.type
+    )
   );
 }
 

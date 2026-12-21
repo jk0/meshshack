@@ -20,6 +20,7 @@ export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
   'remoteterm-distance-unit',
   'remoteterm-font-scale',
   'remoteterm-last-seen-version',
+  'remoteterm-link-previews',
   'remoteterm-local-label',
   'remoteterm-map-color-by',
   'remoteterm-map-layer',
@@ -46,7 +47,16 @@ export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 let pending: Record<string, string | null> = {};
+let sending: Record<string, string | null> = {};
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function readLocal(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 function writeLocal(key: string, value: string | null): void {
   try {
@@ -80,6 +90,7 @@ export async function flushPreferences(options: { keepalive?: boolean } = {}): P
   const body = pending;
   if (Object.keys(body).length === 0) return;
   pending = {};
+  sending = { ...sending, ...body };
   try {
     const res = await fetch(API, {
       method: 'PUT',
@@ -93,11 +104,18 @@ export async function flushPreferences(options: { keepalive?: boolean } = {}): P
     // Keep anything changed again meanwhile; it is newer.
     pending = { ...body, ...pending };
     schedule(RETRY_DELAY_MS);
+  } finally {
+    for (const key of Object.keys(body)) {
+      if (sending[key] === body[key]) delete sending[key];
+    }
   }
 }
 
 /** localStorage.setItem, also saved to the server for a synced preference. */
 export function storeSet(key: string, value: string): void {
+  // Views save their state again after taking another browser's change; sending
+  // it back could have two browsers trading old values.
+  if (readLocal(key) === value) return;
   writeLocal(key, value);
   queue(key, value);
 }
@@ -108,13 +126,22 @@ export function storeRemove(key: string): void {
   queue(key, null);
 }
 
-/** Take changes made in another browser (pushed over the WebSocket). */
-export function applyRemotePreferences(changed: unknown): void {
-  if (!changed || typeof changed !== 'object') return;
+/**
+ * Take changes made in another browser (pushed over the WebSocket). Returns the
+ * keys whose value is new here. A key this browser is itself saving is skipped:
+ * its value reaches the server last.
+ */
+export function applyRemotePreferences(changed: unknown): string[] {
+  const applied: string[] = [];
+  if (!changed || typeof changed !== 'object') return applied;
   for (const [key, value] of Object.entries(changed as Record<string, unknown>)) {
-    if (!SYNCED_PREFERENCE_KEYS.has(key)) continue;
-    if (value === null || typeof value === 'string') writeLocal(key, value);
+    if (!SYNCED_PREFERENCE_KEYS.has(key) || key in pending || key in sending) continue;
+    if (value !== null && typeof value !== 'string') continue;
+    if (readLocal(key) === value) continue;
+    writeLocal(key, value);
+    applied.push(key);
   }
+  return applied;
 }
 
 /**
@@ -143,12 +170,7 @@ export async function loadSyncedPreferences(timeoutMs = 3000): Promise<void> {
       if (value === null || typeof value === 'string') writeLocal(key, value);
       continue;
     }
-    let local: string | null = null;
-    try {
-      local = localStorage.getItem(key);
-    } catch {
-      local = null;
-    }
+    const local = readLocal(key);
     if (local !== null) queue(key, local);
   }
   await flushPreferences();

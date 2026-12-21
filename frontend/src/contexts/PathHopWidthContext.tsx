@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
 
 // Browser-local preference for showing the per-hop byte width (e.g. "2B") next
@@ -18,6 +19,10 @@ const PathHopWidthContext = createContext<PathHopWidthContextValue>({
 
 export function PathHopWidthProvider({ children }: { children: ReactNode }) {
   const [showPathHopWidth, setState] = useState(() => getBoolPreference(SHOW_PATH_HOP_WIDTH_KEY));
+  usePreferenceSync(
+    () => setState(getBoolPreference(SHOW_PATH_HOP_WIDTH_KEY)),
+    SHOW_PATH_HOP_WIDTH_KEY
+  );
   const setShowPathHopWidth = useCallback((enabled: boolean) => {
     setState(enabled);
     setBoolPreference(SHOW_PATH_HOP_WIDTH_KEY, enabled);

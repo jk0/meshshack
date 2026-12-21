@@ -11,6 +11,7 @@ import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
 import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
+import { DigestSetting } from './DigestSetting';
 import { QuietHoursSetting } from './QuietHoursSetting';
 import { QuickRepliesEditor } from './QuickRepliesEditor';
 import { WatchWordsEditor } from './WatchWordsEditor';
@@ -204,6 +205,13 @@ export function SettingsRadioAppSection({
       <QuietHoursSetting
         quietHours={appSettings.quiet_hours}
         onSave={(quiet_hours) => onSaveAppSettings({ quiet_hours })}
+      />
+
+      <Separator />
+
+      <DigestSetting
+        digest={appSettings.digest}
+        onSave={(digest) => onSaveAppSettings({ digest })}
       />
 
       <Separator />

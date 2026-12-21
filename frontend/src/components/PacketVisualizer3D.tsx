@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import { api } from '../api';
 import type { Contact, ContactAdvertPathSummary, RadioConfig, RawPacket } from '../types';
-import { getVisualizerSettings, saveVisualizerSettings } from '../utils/visualizerSettings';
+import {
+  getVisualizerSettings,
+  saveVisualizerSettings,
+  VISUALIZER_SETTINGS_KEY,
+} from '../utils/visualizerSettings';
 import { VisualizerControls } from './visualizer/VisualizerControls';
 import { VisualizerTooltip } from './visualizer/VisualizerTooltip';
 import { prefersReducedMotion } from './visualizer/shared';
@@ -54,6 +59,22 @@ export function PacketVisualizer3D({
   const [autoOrbit, setAutoOrbit] = useState(savedSettings.autoOrbit);
   const [pruneStaleNodes, setPruneStaleNodes] = useState(savedSettings.pruneStaleNodes);
   const [pruneStaleMinutes, setPruneStaleMinutes] = useState(savedSettings.pruneStaleMinutes);
+  usePreferenceSync(() => {
+    const saved = getVisualizerSettings();
+    setShowAmbiguousPaths(saved.showAmbiguousPaths);
+    setShowAmbiguousNodes(saved.showAmbiguousNodes);
+    setUseAdvertPathHints(saved.useAdvertPathHints);
+    setCollapseLikelyKnownSiblingRepeaters(saved.collapseLikelyKnownSiblingRepeaters);
+    setSplitAmbiguousByTraffic(saved.splitAmbiguousByTraffic);
+    setChargeStrength(saved.chargeStrength);
+    setObservationWindowSec(saved.observationWindowSec);
+    setLetEmDrift(saved.letEmDrift);
+    setParticleSpeedMultiplier(saved.particleSpeedMultiplier);
+    setPruneStaleNodes(saved.pruneStaleNodes);
+    setPruneStaleMinutes(saved.pruneStaleMinutes);
+    setAutoOrbit(saved.autoOrbit);
+    setShowControls(saved.showControls);
+  }, VISUALIZER_SETTINGS_KEY);
   // null until the first load finishes: the graph waits for it, since these
   // say which repeaters this radio hears directly.
   const [repeaterAdvertPaths, setRepeaterAdvertPaths] = useState<ContactAdvertPathSummary[] | null>(

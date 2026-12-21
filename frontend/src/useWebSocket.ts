@@ -2,9 +2,12 @@ import { useEffect, useRef, useCallback } from 'react';
 import { api } from './api';
 
 import { setDmDelivery, syncDmRetries } from './stores/dmDeliveryStore';
+import { isOffline } from './stores/offlineStore';
+import { noteReaction, refreshReactions } from './stores/reactionStore';
+import { setMessageSaved, syncSavedMessages } from './stores/savedMessagesStore';
 import type { Channel, HealthStatus, Contact, Message, MessagePath, RawPacket } from './types';
 import { parseWsEvent, type ReadStatePayload } from './wsEvents';
-import { applyRemotePreferences } from './utils/syncedStorage';
+import { applyLivePreferences } from './utils/livePreferences';
 
 interface ErrorEvent {
   message: string;
@@ -86,7 +89,10 @@ export function useWebSocket(options: UseWebSocketOptions) {
       }
       // Retry notices sent while disconnected (or before a reload) were missed.
       void syncDmRetries(api.getDmRetries);
-      if (hasConnectedRef.current) {
+      void syncSavedMessages();
+      refreshReactions();
+      // Opened offline, what is on screen is a saved copy: load it afresh.
+      if (hasConnectedRef.current || isOffline()) {
         optionsRef.current.onReconnect?.();
       }
       hasConnectedRef.current = true;
@@ -130,6 +136,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
             break;
           case 'message':
             handlers.onMessage?.(msg.data as Message);
+            noteReaction((msg.data as Message).text);
             break;
           case 'contact':
             handlers.onContact?.(msg.data as Contact);
@@ -173,6 +180,9 @@ export function useWebSocket(options: UseWebSocketOptions) {
           case 'read_state':
             handlers.onReadState?.(msg.data);
             break;
+          case 'message_saved':
+            setMessageSaved(msg.data.message_id, msg.data.saved);
+            break;
           case 'dm_delivery':
             setDmDelivery(msg.data.message_id, {
               state: msg.data.state,
@@ -190,8 +200,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
             handlers.onSuccess?.(msg.data as SuccessEvent);
             break;
           case 'preferences':
-            // Changed in another browser; used from the next load or read.
-            applyRemotePreferences(msg.data);
+            applyLivePreferences(msg.data);
             break;
           case 'pong':
             // Heartbeat response, ignore

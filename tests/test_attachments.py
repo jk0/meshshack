@@ -206,6 +206,23 @@ def test_a_file_that_is_not_a_picture_is_a_404_and_remembered(quax):
     assert requests == ["/DocAb"]
 
 
+def test_file_details_come_from_the_share_page(quax, monkeypatch):
+    client, files, _, _ = quax
+    attachments._files.clear()
+    attachments._remember_file(
+        "DocAb",
+        '<meta property="og:description" content="Net &amp; Notes - v2.pdf - 217.26 KB">',
+    )
+    assert client.get("/api/attachments/qu.ax/DocAb/info").json() == {
+        "name": "Net & Notes - v2.pdf",
+        "size": "217.26 KB",
+    }
+    files["NoInf"] = (None, b"x", "application/zip")
+    assert client.get("/api/attachments/qu.ax/NoInf/info").status_code == 404
+    assert client.get("/api/attachments/qu.ax/a.b/info").status_code == 404
+    attachments._files.clear()
+
+
 def test_a_missing_file_is_a_404(quax):
     client, _, _, _ = quax
 

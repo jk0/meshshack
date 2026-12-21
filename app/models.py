@@ -1058,6 +1058,73 @@ class QuietHours(BaseModel):
     allow_mentions: bool = Field(default=True, description="Mentions and watch words")
 
 
+class DigestSettings(BaseModel):
+    """A scheduled summary notification. Off unless turned on."""
+
+    mode: Literal["off", "daily", "weekly"] = "off"
+    time: str = Field(default="08:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    weekday: int = Field(default=6, ge=0, le=6, description="Weekly only; 0 is Monday")
+    timezone: str = Field(default="UTC", max_length=64, description="IANA time zone of `time`")
+
+
+class ReportNode(BaseModel):
+    public_key: str
+    name: str
+    type: int
+    last_seen: int | None = None
+
+
+class ReportChannel(BaseModel):
+    key: str
+    name: str
+    count: int
+
+
+class ReportRouteChange(BaseModel):
+    """Fewest hops on a usual route, before the period and during it."""
+
+    public_key: str
+    name: str
+    before: int
+    after: int
+
+
+class ReportRelayChange(BaseModel):
+    """Percent of channel messages that reached this radio through a repeater."""
+
+    public_key: str | None
+    name: str
+    before: int
+    after: int
+
+
+class MeshReport(BaseModel):
+    """What happened on the mesh, as this radio heard it."""
+
+    days: int
+    start: int
+    end: int
+    channel_messages: int
+    channel_messages_before: int
+    direct_messages: int
+    mentions: int
+    top_channels: list[ReportChannel]
+    new_count: int
+    new_nodes: list[ReportNode]
+    quiet_count: int
+    quiet_nodes: list[ReportNode]
+    route_changes: list[ReportRouteChange]
+    relay_changes: list[ReportRelayChange]
+
+
+class MessageReaction(BaseModel):
+    """One reaction to a message. `voter` tells people apart; it is not shown."""
+
+    voter: str
+    outgoing: bool
+    index: int = Field(description="Position in the MeshCore Open emoji table")
+
+
 class AppSettings(BaseModel):
     """Application settings stored in the database."""
 
@@ -1119,6 +1186,11 @@ class AppSettings(BaseModel):
         default_factory=QuietHours,
         description="Hold notifications between two times of day (off by default)",
     )
+    digest: DigestSettings = Field(
+        default_factory=DigestSettings,
+        description="Scheduled summary of the mesh (off by default)",
+    )
+    digest_last_sent: int = Field(default=0, description="When the digest last went out")
     backup_keep: int = Field(
         default=7,
         description="Daily database backups to keep in data/backups (0 = no automatic backups)",

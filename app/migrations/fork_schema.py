@@ -20,6 +20,9 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "push_mentions", "INTEGER NOT NULL DEFAULT 0"),
     # JSON of app.models.QuietHours; '{}' means its defaults (off).
     ("app_settings", "quiet_hours", "TEXT NOT NULL DEFAULT '{}'"),
+    # JSON of app.models.DigestSettings; '{}' means its defaults (off).
+    ("app_settings", "digest", "TEXT NOT NULL DEFAULT '{}'"),
+    ("app_settings", "digest_last_sent", "INTEGER NOT NULL DEFAULT 0"),
     # Set when a conversation was marked unread from one message: earlier rows
     # in that same second stay read. NULL means the whole-second cursor.
     ("channels", "unread_from_id", "INTEGER"),
@@ -43,6 +46,12 @@ _FORK_TABLES: tuple[str, ...] = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_next_at ON scheduled_messages (next_at)",
+    """
+    CREATE TABLE IF NOT EXISTS saved_messages (
+        message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+        saved_at INTEGER NOT NULL
+    )
+    """,
     # Display preferences the web app used to keep in each browser. A NULL
     # value records a cleared preference, so a browser that still has the old
     # value does not upload it again.

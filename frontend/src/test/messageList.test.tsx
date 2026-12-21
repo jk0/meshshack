@@ -568,6 +568,7 @@ describe('MessageList channel sender rendering', () => {
         'Quote reply',
         'Mention Alice',
         'Copy link',
+        'Save message',
         'Mark unread from here',
       ]);
       await userEvent.click(screen.getByRole('menuitem', { name: 'Quote reply' }));
@@ -600,7 +601,13 @@ describe('MessageList channel sender rendering', () => {
 
       fireEvent.contextMenu(bubbleOf('hello world'), { clientX: 20, clientY: 30 });
       const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
-      expect(items).toEqual(['Copy text', 'Mention Alice', 'Copy link', 'Sender info']);
+      expect(items).toEqual([
+        'Copy text',
+        'Mention Alice',
+        'Copy link',
+        'Save message',
+        'Sender info',
+      ]);
 
       await userEvent.click(screen.getByRole('menuitem', { name: 'Mention Alice' }));
       expect(onSenderClick).toHaveBeenCalledWith('Alice');
@@ -623,6 +630,7 @@ describe('MessageList channel sender rendering', () => {
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         'Copy text',
         'Copy link',
+        'Save message',
         'Send again',
         'Delete…',
       ]);

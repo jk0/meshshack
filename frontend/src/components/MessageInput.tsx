@@ -15,6 +15,7 @@ import {
 import { Loader2, Paperclip, Upload } from 'lucide-react';
 import { api } from '../api';
 import { Button } from './ui/button';
+import { ComposerMenu } from './ComposerMenu';
 import { EmojiMenu } from './EmojiMenu';
 import { QuickReplyMenu } from './QuickReplyMenu';
 import { ScheduleMessageButton, type ScheduleTarget } from './ScheduleMessage';
@@ -211,19 +212,9 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
 
   const remaining = limits ? limits.hardLimit - textByteLen : 0;
 
-  const handleSubmit = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault();
-      const trimmed = text.trim();
-      if (!trimmed || disabled) return;
-      // A pasted Giphy link goes out as the short "g:<id>" payload MeshCore Open
-      // clients render as a GIF — and which fits in a mesh message.
-      const gifId = gifIdFromInput(trimmed);
-      const payload = gifId ? `g:${gifId}` : trimmed;
-
-      // Clear right away and keep typing; the message shows as queued until
-      // the radio takes it. On failure, put the text back for a retry.
-      setText('');
+  /** Send, and on failure put the text back for a retry. */
+  const send = useCallback(
+    (payload: string) => {
       const sentFrom = draftKeyRef.current;
       onSend(payload).catch((err: unknown) => {
         console.error('Failed to send message:', err);
@@ -241,8 +232,30 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
         }
       });
     },
-    [text, disabled, onSend]
+    [onSend]
   );
+
+  const handleSubmit = useCallback(
+    (e: FormEvent) => {
+      e.preventDefault();
+      const trimmed = text.trim();
+      if (!trimmed || disabled) return;
+      // A pasted Giphy link goes out as the short "g:<id>" payload MeshCore Open
+      // clients render as a GIF — and which fits in a mesh message.
+      const gifId = gifIdFromInput(trimmed);
+      // Clear right away and keep typing; the message shows as queued until
+      // the radio takes it.
+      setText('');
+      send(gifId ? `g:${gifId}` : trimmed);
+    },
+    [text, disabled, send]
+  );
+
+  /** Add to the end of the message, after a space. */
+  const appendWord = (word: string) => {
+    setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${word}` : word));
+    textareaRef.current?.focus();
+  };
 
   const handleChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
     const input = e.target;
@@ -422,7 +435,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           type="button"
           variant="ghost"
           size="icon"
-          className="flex-shrink-0"
+          className="hidden flex-shrink-0 sm:inline-flex"
           disabled={disabled}
           aria-label={uploading > 0 ? 'Uploading attachment' : 'Attach a file'}
           title="Attach a file (uploaded to qu.ax; anyone with the link can open it)"
@@ -434,15 +447,18 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             <Paperclip className="h-4 w-4" aria-hidden="true" />
           )}
         </Button>
-        <EmojiMenu disabled={disabled} onPick={insertAtCursor} />
-        <QuickReplyMenu
-          replies={quickReplies}
+        <ComposerMenu
           disabled={disabled}
-          onPick={(reply) => {
-            setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${reply}` : reply));
-            textareaRef.current?.focus();
+          busy={uploading > 0}
+          maxBytes={limits?.hardLimit ?? DM_HARD_LIMIT}
+          onAttach={() => fileInputRef.current?.click()}
+          onInsert={(added) => {
+            if (draftKeyRef.current === draftKey) appendWord(added);
           }}
+          onSendPoll={send}
         />
+        <EmojiMenu disabled={disabled} onPick={insertAtCursor} />
+        <QuickReplyMenu replies={quickReplies} disabled={disabled} onPick={appendWord} />
         {scheduleTarget && (
           <ScheduleMessageButton
             target={scheduleTarget}

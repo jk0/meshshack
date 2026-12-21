@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from app.event_handlers import track_pending_ack
 from app.models import (
     Message,
+    MessageReaction,
     MessagesAroundResponse,
     ResendChannelMessageResponse,
     SendChannelMessageRequest,
@@ -22,6 +23,7 @@ from app.repository import (
     ChannelRepository,
     ContactRepository,
     MessageRepository,
+    SavedMessageRepository,
 )
 from app.services.message_send import (
     DM_SEND_MAX_ATTEMPTS,
@@ -195,6 +197,49 @@ def _require_text_fits(text: str, limit: int) -> None:
             status_code=422,
             detail=f"Message is {size} bytes; the limit is {limit} bytes",
         )
+
+
+@router.get("/saved", response_model=list[Message])
+async def list_saved_messages(
+    limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0)
+) -> list[Message]:
+    """Messages the user saved, the one saved last first."""
+    return await SavedMessageRepository.get_messages(limit, offset)
+
+
+@router.get("/saved/ids", response_model=list[int])
+async def list_saved_message_ids() -> list[int]:
+    return await SavedMessageRepository.get_ids()
+
+
+async def _set_saved(message_id: int, saved: bool) -> dict[str, bool]:
+    if await MessageRepository.get_by_id(message_id) is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    await SavedMessageRepository.set_saved(message_id, saved)
+    broadcast_event("message_saved", {"message_id": message_id, "saved": saved}, realtime=False)
+    return {"saved": saved}
+
+
+@router.put("/{message_id}/saved")
+async def save_message(message_id: int) -> dict[str, bool]:
+    return await _set_saved(message_id, True)
+
+
+@router.delete("/{message_id}/saved")
+async def unsave_message(message_id: int) -> dict[str, bool]:
+    return await _set_saved(message_id, False)
+
+
+@router.get("/{message_id}/reactions", response_model=list[MessageReaction])
+async def get_message_reactions(
+    message_id: int,
+    target: str = Query(pattern="^[0-9a-f]{4}$", description="The message's reaction hash"),
+) -> list[MessageReaction]:
+    """Reactions to a message, oldest first, for counting poll votes."""
+    message = await MessageRepository.get_by_id(message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    return await MessageRepository.get_reactions(message, target)
 
 
 @router.post("/direct", response_model=Message)

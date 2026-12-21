@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSwipeable } from 'react-swipeable';
 
+import { OfflineBanner } from './OfflineBanner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import {
   SETTINGS_SECTION_ICONS,
@@ -201,6 +202,7 @@ export function AppShell({
       )}
 
       {statusBar}
+      <OfflineBanner />
       <div data-toast-anchor="statusbar" aria-hidden="true" />
 
       <div className="flex flex-1 overflow-hidden">

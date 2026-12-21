@@ -1,4 +1,5 @@
 import { lazy, useEffect, useCallback, useRef, useState, useMemo, type MouseEvent } from 'react';
+import { useOfflineCopies } from './hooks/useOfflineCopies';
 import { api } from './api';
 import { takePrefetchOrFetch } from './prefetch';
 import { useWebSocket } from './useWebSocket';
@@ -434,6 +435,7 @@ export function App() {
     applyRemoteRead,
     markUnreadFrom,
   } = useUnreadCounts(channels, contacts, activeConversation, contactsLoaded && channelsLoaded);
+  useOfflineCopies(channels, contacts, lastMessageTimes, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
   useUnreadTitle(unreadCounts, contacts, channels);
 

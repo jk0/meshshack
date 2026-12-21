@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useState, type Ref } from 'react';
 
+import { SavedView } from './SavedView';
 import { ChatHeader } from './ChatHeader';
 import { ChannelUnreadSummaryBanner } from './ChannelUnreadSummaryBanner';
 import { roomClockFastBySeconds } from '../utils/roomMessageOrder';
@@ -400,6 +401,17 @@ export function ConversationPane({
 
   if (activeConversation.type === 'mentions') {
     return <MentionsView contacts={contacts} channels={channels} {...mentionsViewProps} />;
+  }
+
+  if (activeConversation.type === 'saved') {
+    return (
+      <SavedView
+        contacts={contacts}
+        channels={channels}
+        myName={mentionsViewProps.myName}
+        onNavigateToMessage={mentionsViewProps.onNavigateToMessage}
+      />
+    );
   }
 
   if (activeConversation.type === 'trace') {

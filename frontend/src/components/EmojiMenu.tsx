@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Smile } from 'lucide-react';
 
+import { usePreferenceSync } from '../utils/livePreferences';
 import { Button } from './ui/button';
 import { storeSet } from '../utils/syncedStorage';
 
@@ -88,6 +89,7 @@ export function EmojiMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>(loadRecent);
+  usePreferenceSync(() => setRecent(loadRecent()), RECENT_KEY);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

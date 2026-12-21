@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePreferenceSync } from '../utils/livePreferences';
 import { toast } from '../components/ui/sonner';
 import type { Message } from '../types';
 import { getStateKey } from '../utils/conversationState';
@@ -174,6 +175,7 @@ export function useBrowserNotifications() {
   const [permission, setPermission] = useState<NotificationPermissionState>(getInitialPermission);
   const [enabledByConversation, setEnabledByConversation] =
     useState<ConversationNotificationMap>(readStoredEnabledMap);
+  usePreferenceSync(() => setEnabledByConversation(readStoredEnabledMap()), STORAGE_KEY);
 
   useEffect(() => {
     setPermission(getInitialPermission());

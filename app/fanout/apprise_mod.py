@@ -306,13 +306,15 @@ class AppriseModule(FanoutModule):
         message = str(data.get("message") or "").strip()
         if not urls or not urls.strip() or not message:
             return
-        if self._follows_quiet_hours and await quiet_now():
+        # A digest ("info") comes at the time the user chose, quiet hours or not.
+        info = data.get("level") == "info"
+        if not info and self._follows_quiet_hours and await quiet_now():
             self._quiet.add_alert(message)
             return
         prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "
         await self._deliver(
             urls,
-            f"{prefix}RemoteTerm: {message}",
+            message if info else f"{prefix}RemoteTerm: {message}",
             preserve_identity=self.config.get("preserve_identity", True),
             markdown=False,
         )

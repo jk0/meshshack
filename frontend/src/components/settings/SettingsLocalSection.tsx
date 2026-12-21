@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ChevronRight, Logs, MessageSquare, Send, Settings, X } from 'lucide-react';
+import { usePreferenceSync } from '../../utils/livePreferences';
 import { toast } from '../ui/sonner';
 import { usePush } from '../../contexts/PushSubscriptionContext';
 import type { Channel, Contact } from '../../types';
@@ -242,7 +243,8 @@ export function SettingsLocalSection({
   className?: string;
 }) {
   const { distanceUnit, setDistanceUnit } = useDistanceUnit();
-  const { renderRichPayloads, setRenderRichPayloads } = useRichPayloads();
+  const { renderRichPayloads, setRenderRichPayloads, linkPreviews, setLinkPreviews } =
+    useRichPayloads();
   const { showPathHopWidth, setShowPathHopWidth } = usePathHopWidth();
   const [reopenLastConversation, setReopenLastConversation] = useState(
     getReopenLastConversationEnabled
@@ -261,6 +263,23 @@ export function SettingsLocalSection({
   const [fontScale, setFontScale] = useState(getSavedFontScale);
   const [fontScaleSlider, setFontScaleSlider] = useState(getSavedFontScale);
   const [fontScaleInput, setFontScaleInput] = useState(() => String(getSavedFontScale()));
+
+  usePreferenceSync(() => {
+    setReopenLastConversation(getReopenLastConversationEnabled());
+    setLocalLabelText(getLocalLabel().text);
+    setLocalLabelColor(getLocalLabel().color);
+    setAutoFocusInput(getAutoFocusInputEnabled());
+    setBatteryPercent(getShowBatteryPercent());
+    setBatteryVoltage(getShowBatteryVoltage());
+    setRepeaterPowerMode(getRepeaterPowerMode());
+    setRepeaterTemperature(getShowRepeaterTemperature());
+    setStatusDotPulse(getStatusDotPulseEnabled());
+    setTextReplaceEnabled(getTextReplaceEnabled());
+    setTextReplaceJson(getTextReplaceMapJson());
+    setFontScale(getSavedFontScale());
+    setFontScaleSlider(getSavedFontScale());
+    setFontScaleInput(String(getSavedFontScale()));
+  });
 
   const commitFontScale = (nextScale: number) => {
     const normalized = setSavedFontScale(nextScale);
@@ -528,9 +547,26 @@ export function SettingsLocalSection({
                 <code className="text-[0.75rem]">g:abc123</code> or{' '}
                 <code className="text-[0.75rem]">r:1a2b:05</code>). When enabled, these render as
                 the GIF image or reaction emoji instead of the raw text. Reactions show generically
-                (the emoji is not tied to a specific message). GIFs load from media.giphy.com, which
-                reaches outside your local network and exposes your IP to Giphy — so this is off by
-                default.
+                (the emoji is not tied to a specific message), except on polls, which count them as
+                votes. GIFs load from media.giphy.com, which reaches outside your local network and
+                exposes your IP to Giphy — so this is off by default.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
+            <Checkbox
+              id="link-previews"
+              checked={linkPreviews}
+              onCheckedChange={(checked) => setLinkPreviews(checked === true)}
+              className="mt-0.5"
+            />
+            <div className="space-y-1">
+              <Label htmlFor="link-previews">Link Previews</Label>
+              <p className="text-[0.8125rem] text-muted-foreground">
+                Show the title and description of a web page under a message that links to it. Your
+                RemoteTerm server fetches the page, so whoever runs that site sees the server&apos;s
+                address. Anyone on a channel can post a link, so this is off by default.
               </p>
             </div>
           </div>

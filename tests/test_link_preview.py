@@ -1,0 +1,116 @@
+"""Link previews: what they show, and that a link cannot reach inside the network."""
+
+import socket
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.routers import link_preview
+
+PAGE = """<html><head><title>Plain title</title>
+<meta property="og:title" content="Net &amp; Notes">
+<meta name="description" content="A   short
+description"></head><body><title>svg</title></body></html>"""
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Fake DNS and web: hosts -> address, urls -> response."""
+    link_preview._cache.clear()
+    hosts = {"example.com": "93.184.216.34"}
+    pages: dict[str, httpx.Response] = {}
+    requests: list[httpx.Request] = []
+
+    async def getaddrinfo(self, host, port, **kwargs):
+        if host not in hosts:
+            raise socket.gaierror("unknown")
+        return [(None, None, None, "", (a, port)) for a in hosts[host].split()]
+
+    monkeypatch.setattr("asyncio.base_events.BaseEventLoop.getaddrinfo", getaddrinfo)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return pages[f"{request.headers['host']}{request.url.path}"]
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        link_preview.httpx,
+        "AsyncClient",
+        lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    app = FastAPI()
+    app.include_router(link_preview.router, prefix="/api")
+    client = real(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+    async def get(url: str) -> httpx.Response:
+        return await client.get("/api/link-preview", params={"url": url})
+
+    yield get, hosts, pages, requests
+    link_preview._cache.clear()
+
+
+def _html(text: str) -> httpx.Response:
+    async def body():
+        yield text.encode()
+
+    return httpx.Response(200, content=body(), headers={"content-type": "text/html"})
+
+
+async def test_reads_title_and_description_once(web):
+    get, _, pages, requests = web
+    pages["example.com/a"] = _html(PAGE)
+
+    first = await get("https://example.com/a")
+    await get("https://example.com/a")
+
+    assert first.json() == {
+        "url": "https://example.com/a",
+        "site": "example.com",
+        "title": "Net & Notes",
+        "description": "A short description",
+    }
+    assert len(requests) == 1
+    # Connected to the address that was checked, under the site's own name.
+    assert requests[0].url.host == "93.184.216.34"
+    assert requests[0].extensions["sni_hostname"] == "example.com"
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "100.64.0.1", "8.8.8.8 10.0.0.1"],
+)
+async def test_refuses_private_addresses(web, address):
+    get, hosts, _, requests = web
+    hosts["inside.example"] = address
+    assert (await get("http://inside.example/")).status_code == 404
+    assert requests == []
+
+
+async def test_checks_every_redirect(web):
+    get, hosts, pages, requests = web
+    hosts["router.lan"] = "192.168.1.1"
+    pages["example.com/go"] = httpx.Response(302, headers={"location": "http://router.lan/"})
+    assert (await get("https://example.com/go")).status_code == 404
+    assert len(requests) == 1
+
+    pages["example.com/moved"] = httpx.Response(301, headers={"location": "/a"})
+    pages["example.com/a"] = _html(PAGE)
+    assert (await get("https://example.com/moved")).json()["url"] == "https://example.com/a"
+
+
+@pytest.mark.parametrize(
+    "url", ["ftp://example.com/", "https://example.com:8443/", "file:///etc/passwd", "https://"]
+)
+async def test_refuses_anything_but_ordinary_web_links(web, url):
+    get, _, _, requests = web
+    assert (await get(url)).status_code == 404
+    assert requests == []
+
+
+async def test_a_page_with_nothing_to_show_is_a_404(web):
+    get, _, pages, _ = web
+    pages["example.com/empty"] = _html("<html></html>")
+    pages["example.com/pdf"] = httpx.Response(200, headers={"content-type": "application/pdf"})
+    assert (await get("https://example.com/empty")).status_code == 404
+    assert (await get("https://example.com/pdf")).status_code == 404

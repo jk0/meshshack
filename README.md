@@ -39,6 +39,12 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 
 - Send and receive direct messages (DMs) and channel messages.
 - Find every message that mentions you in one Mentions list, even after many newer messages arrive.
+- Save a message (right-click it, or press and hold) and find it again under Tools > Saved Messages, in every browser.
+- Add your location to a message (the + beside the message box). It is an OpenStreetMap link, which RemoteTerm shows as a small map. Nothing is sent until you press Send.
+- Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in RemoteTerm or MeshCore Open. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
+- Show the title and description of linked web pages (**Link Previews** in Settings > Local Configuration). Off by default: your server fetches the page, so whoever runs that site sees its address.
+- Read messages offline. Over HTTPS, the browser keeps the newest messages of your favorite and recent conversations on the device and shows them when RemoteTerm can't be reached. To remove them, clear the site's data in the browser.
+- See what changed on the mesh over a day, week or month (new nodes, nodes gone quiet, new routes, repeaters carrying more or less) in Settings > Statistics, and get it as a daily or weekly **Summary Notification** (Settings > Radio-App Management). Off by default.
 - Keep every packet that the radio receives. RemoteTerm decrypts old packets when you add new keys.
 - Look back at stored packets for a time range, as a list or as a mesh graph.
 - Monitor any number of contacts and channels. The server decrypts packets, so the limits of the radio do not apply.
@@ -51,7 +57,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Schedule a message for later, once or every day or week (the server sends it, so the browser can be closed), and keep quick replies one click away.
 - Turn on **Quiet Hours** (Settings > Radio-App Management) to hold notifications overnight, with exceptions for DMs, favorites and mentions, and one summary in the morning. Off by default.
 - See how long a repeater's battery has left on its dashboard, under Telemetry History, once it has readings on 3 days of the last week. Track the repeater to collect them and to get an alert at about 3 days left.
-- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry, and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files, and other apps, show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. Videos and other files are sent as they are, hidden details included.
+- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry, and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files show as a card with their name and size, and other apps show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. MP4 and QuickTime videos keep their quality but have the place and time they were filmed blanked. Any other file is sent as it is, hidden details included.
 - Keep display settings (theme, font size, layout, GIFs and reactions, and the rest) on the server, so every browser and device shares them. Drafts and remembered passwords stay on each device.
 - Keep a daily database backup next to the database, and download one from Settings > Database.
 - Use 1.14+ firmware with multibyte paths.

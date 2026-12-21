@@ -1,5 +1,5 @@
 import { storeSet } from './syncedStorage';
-const LOCAL_LABEL_KEY = 'remoteterm-local-label';
+export const LOCAL_LABEL_KEY = 'remoteterm-local-label';
 
 export interface LocalLabel {
   text: string;

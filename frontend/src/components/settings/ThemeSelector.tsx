@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePreferenceSync } from '../../utils/livePreferences';
 import { THEMES, getSavedTheme, applyTheme } from '../../utils/theme';
 
 /** 3x2 grid of colored dots previewing a theme's palette. */
@@ -18,6 +19,7 @@ function ThemeSwatch({ colors }: { colors: readonly string[] }) {
 
 export function ThemeSelector() {
   const [current, setCurrent] = useState(getSavedTheme);
+  usePreferenceSync(() => setCurrent(getSavedTheme()));
 
   const handleChange = (themeId: string) => {
     setCurrent(themeId);

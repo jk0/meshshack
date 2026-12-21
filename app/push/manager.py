@@ -230,16 +230,17 @@ class PushManager:
         await self._deliver(payload)
 
     async def _deliver_quiet_summary(self, text: str) -> None:
-        await self._deliver(
-            json.dumps(
-                {
-                    "title": "While it was quiet",
-                    "body": text,
-                    "tag": f"meshcore-quiet-{int(time.time())}",
-                    "url_hash": "",
-                }
-            )
-        )
+        await self.send_notice("While it was quiet", text)
+
+    async def send_notice(self, title: str, body: str, *, url_hash: str = "") -> None:
+        """Send a notification that is not about one message."""
+        payload = {
+            "title": title,
+            "body": body,
+            "tag": f"meshcore-notice-{time.time_ns()}",
+            "url_hash": url_hash,
+        }
+        await self._deliver(json.dumps(payload))
 
     async def _deliver(self, payload: str) -> None:
         """Send one notification payload to every subscribed device."""

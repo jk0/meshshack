@@ -11,6 +11,7 @@ from app.models import (
     ContactAnalyticsWeeklyBucket,
     Message,
     MessagePath,
+    MessageReaction,
 )
 from app.repository.raw_packets import adjust_undecrypted_count
 
@@ -735,6 +736,32 @@ class MessageRepository:
             return None
 
         return MessageRepository._row_to_message(row)
+
+    @staticmethod
+    async def get_reactions(message: Message, target_hash: str) -> list[MessageReaction]:
+        """MeshCore Open reactions (``r:<hash>:<index>``) to a message, oldest first."""
+        pattern = re.compile(rf"(?:^|\s)r:{re.escape(target_hash)}:([0-9a-f]{{2}})$")
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT text, outgoing, sender_key, sender_name FROM messages "
+                "WHERE type = ? AND conversation_key = ? AND id > ? AND text LIKE ? ORDER BY id",
+                (message.type, message.conversation_key, message.id, f"%r:{target_hash}:__"),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        reactions = []
+        for row in rows:
+            if match := pattern.search(row["text"]):
+                outgoing = bool(row["outgoing"])
+                # A name can gain a key once its owner advertises, so channels go by name.
+                voter = row["sender_name"] if message.type == "CHAN" else row["sender_key"]
+                reactions.append(
+                    MessageReaction(
+                        voter="me" if outgoing else f"n:{voter or ''}",
+                        outgoing=outgoing,
+                        index=int(match.group(1), 16),
+                    )
+                )
+        return reactions
 
     @staticmethod
     async def delete_by_id(message_id: int) -> None:

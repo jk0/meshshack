@@ -12,6 +12,7 @@ const SUPPORTED_TYPES: Conversation['type'][] = [
   'map',
   'visualizer',
   'mentions',
+  'saved',
   'trace',
 ];
 

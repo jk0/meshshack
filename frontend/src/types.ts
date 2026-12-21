@@ -346,7 +346,7 @@ export interface ResendChannelMessageResponse {
 }
 
 type ConversationType =
-  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace';
+  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'saved' | 'trace';
 
 export interface Conversation {
   type: ConversationType;
@@ -401,6 +401,7 @@ export interface AppSettings {
   backup_keep?: number;
   push_mentions?: boolean;
   quiet_hours?: QuietHours;
+  digest?: DigestSettings;
   quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
@@ -417,6 +418,56 @@ export interface AppSettings {
   reach_corescope_url: string;
   send_gap_seconds: number;
   room_keepalive_minutes: number;
+}
+
+/** GET /link-preview: what a linked web page says about itself. */
+export interface LinkPreview {
+  url: string;
+  site: string;
+  title: string;
+  description: string | null;
+}
+
+/** A scheduled summary notification; `time` is "HH:MM" in `timezone`, weekday 0 is Monday. */
+export interface DigestSettings {
+  mode: 'off' | 'daily' | 'weekly';
+  time: string;
+  weekday: number;
+  timezone: string;
+}
+
+export interface ReportNode {
+  public_key: string;
+  name: string;
+  type: number;
+  last_seen: number | null;
+}
+
+/** GET /statistics/report: what happened on the mesh, as this radio heard it. */
+export interface MeshReport {
+  days: number;
+  start: number;
+  end: number;
+  channel_messages: number;
+  channel_messages_before: number;
+  direct_messages: number;
+  mentions: number;
+  top_channels: { key: string; name: string; count: number }[];
+  new_count: number;
+  new_nodes: ReportNode[];
+  quiet_count: number;
+  quiet_nodes: ReportNode[];
+  /** Hops on the shortest usual route. */
+  route_changes: { public_key: string; name: string; before: number; after: number }[];
+  /** Percent of channel messages that came through a repeater. */
+  relay_changes: { public_key: string | null; name: string; before: number; after: number }[];
+}
+
+/** One reaction to a message; `index` is its place in the MeshCore Open emoji table. */
+export interface MessageReaction {
+  voter: string;
+  outgoing: boolean;
+  index: number;
 }
 
 /** Server-side schedule that holds notifications; times are "HH:MM" in `timezone`. */
@@ -453,6 +504,7 @@ export interface AppSettingsUpdate {
   backup_keep?: number;
   push_mentions?: boolean;
   quiet_hours?: QuietHours;
+  digest?: DigestSettings;
   quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;

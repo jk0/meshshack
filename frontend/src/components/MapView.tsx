@@ -12,6 +12,7 @@ import {
 import type { LatLngBoundsExpression, CircleMarker as LeafletCircleMarker } from 'leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { usePreferenceSync } from '../utils/livePreferences';
 import type { Contact, RadioConfig } from '../types';
 import { formatTime } from '../utils/messageParser';
 import { isValidLocation } from '../utils/pathUtils';
@@ -572,23 +573,13 @@ export function MapView({
 }: MapViewProps) {
   const rawPackets = useRawPackets();
   const [sinceId, setSinceId] = useState<MapSinceId>(getSavedSinceId);
+  usePreferenceSync(() => setSinceId(getSavedSinceId()), MAP_SINCE_STORAGE_KEY);
   const [customSince, setCustomSince] = useState('');
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
   const [selectedLayerId, setSelectedLayerId] = useState<string>(getSavedLayerId);
   const activeLayer = TILE_LAYERS.find((l) => l.id === selectedLayerId) ?? TILE_LAYERS[0];
 
-  // Sync layer selection across tabs and windows.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== MAP_LAYER_STORAGE_KEY) return;
-      const next = e.newValue ?? '';
-      if (TILE_LAYERS.some((l) => l.id === next)) {
-        setSelectedLayerId(next);
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  usePreferenceSync(() => setSelectedLayerId(getSavedLayerId()), MAP_LAYER_STORAGE_KEY);
 
   const handleLayerChange = useCallback((layerName: string) => {
     const match = TILE_LAYERS.find((l) => l.label === layerName);
@@ -604,6 +595,7 @@ export function MapView({
   }, []);
 
   const [colorBy, setColorByState] = useState<MapColorBy>(getSavedColorBy);
+  usePreferenceSync(() => setColorByState(getSavedColorBy()), MAP_COLOR_BY_STORAGE_KEY);
   const setColorBy = useCallback((next: MapColorBy) => {
     setColorByState(next);
     try {
