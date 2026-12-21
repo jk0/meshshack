@@ -1,3 +1,9 @@
+## [3.31.0+jk0.10] - 2026-12-20
+
+* Feature: attachments now go to qu.ax instead of catbox.moe, which does not answer from some networks. Files are anonymous, never expire, and get a short qu.ax link. Pictures show in the chat: the server fetches them from qu.ax (qu.ax only serves pictures to its own pages), so qu.ax never sees who reads. Other files show as a link
+* Bugfix: a backup taken from Settings now keeps only the newest backups, like the daily one, and a backup that fails part way no longer leaves a partial file
+* Bugfix: a large attachment upload no longer holds up the server while it is sent
+
 ## [3.31.0+jk0.9] - 2026-12-20
 
 * Feature: attach a picture or any other file to a message with the paperclip (Photos, Camera or Files on a phone), by pasting, or by dropping it on the conversation. RemoteTerm uploads it to catbox.moe, where anyone with the link can open it, and adds the short link to the message. Image links from catbox.moe show as pictures in RemoteTerm; other apps see the link. Up to 95 MB
