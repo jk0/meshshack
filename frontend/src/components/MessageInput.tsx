@@ -108,7 +108,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
 
-  /** Upload files to catbox.moe and add their links to the message. */
+  /** Upload files to qu.ax and add their links to the message. */
   const attachFiles = useCallback((files: FileList | File[]) => {
     const list = Array.from(files);
     if (list.length === 0) return;
@@ -365,7 +365,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           className="flex-shrink-0"
           disabled={disabled}
           aria-label={uploading > 0 ? 'Uploading attachment' : 'Attach a file'}
-          title="Attach a file (uploaded to catbox.moe; anyone with the link can open it)"
+          title="Attach a file (uploaded to qu.ax; anyone with the link can open it)"
           onClick={() => fileInputRef.current?.click()}
         >
           {uploading > 0 ? (

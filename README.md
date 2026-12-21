@@ -49,7 +49,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
 - Get RemoteTerm's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet) by turning on **Send monitor alerts**.
 - Schedule a message for later, once or every day or week (the server sends it, so the browser can be closed), and keep quick replies one click away.
-- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [catbox.moe](https://catbox.moe), where anyone with the link can open it, and puts the link in your message. Image links from catbox.moe show as pictures in RemoteTerm; other apps see the link.
+- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry, and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files, and other apps, show the link.
 - Keep a daily database backup next to the database, and download one from Settings > Database.
 - Use 1.14+ firmware with multibyte paths.
 - See the mesh as a map or as a node graph, read repeater statistics, and more.

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessageInput, type MessageInputHandle } from '../components/MessageInput';
 import { toast } from '../components/ui/sonner';
 import { api } from '../api';
-import { isInlineImageUrl, renderTextWithMentions } from '../components/MessageList';
+import { attachmentPictureSrc, renderTextWithMentions } from '../components/MessageList';
 
 vi.mock('../components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -59,35 +59,35 @@ describe('MessageInput attachments', () => {
     expect(screen.getByRole('button', { name: 'Uploading attachment' })).toBeTruthy();
     expect(send.disabled).toBe(true);
 
-    await act(async () => finish({ url: 'https://files.catbox.moe/ab12cd.jpg', size: 4 }));
+    await act(async () => finish({ url: 'https://qu.ax/Ab12c', size: 4 }));
 
-    expect(input.value).toBe('look https://files.catbox.moe/ab12cd.jpg');
+    expect(input.value).toBe('look https://qu.ax/Ab12c');
     expect(send.disabled).toBe(false);
     expect(screen.getByRole('button', { name: 'Attach a file' })).toBeTruthy();
   });
 
   it('uploads a pasted image', async () => {
-    upload.mockResolvedValue({ url: 'https://files.catbox.moe/zz.png', size: 4 });
+    upload.mockResolvedValue({ url: 'https://qu.ax/Zz9', size: 4 });
     const { input } = renderInput();
 
     fireEvent.paste(input, { clipboardData: { files: [photo('paste.png')] } });
 
-    await waitFor(() => expect(input.value).toBe('https://files.catbox.moe/zz.png'));
+    await waitFor(() => expect(input.value).toBe('https://qu.ax/Zz9'));
   });
 
   it('uploads a file dropped on the page', async () => {
-    upload.mockResolvedValue({ url: 'https://files.catbox.moe/dd.pdf', size: 4 });
+    upload.mockResolvedValue({ url: 'https://qu.ax/Dd7', size: 4 });
     const { input } = renderInput();
 
     const file = new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' });
     fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [file] } });
 
-    await waitFor(() => expect(input.value).toBe('https://files.catbox.moe/dd.pdf'));
+    await waitFor(() => expect(input.value).toBe('https://qu.ax/Dd7'));
     expect(upload).toHaveBeenCalledWith(file);
   });
 
   it('says so when an upload fails and leaves the text alone', async () => {
-    upload.mockRejectedValue(new Error('catbox.moe refused the upload'));
+    upload.mockRejectedValue(new Error('qu.ax refused the upload'));
     const { input } = renderInput();
     fireEvent.change(input, { target: { value: 'hi' } });
 
@@ -96,39 +96,46 @@ describe('MessageInput attachments', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('Could not upload photo.jpg', {
-        description: 'catbox.moe refused the upload',
+        description: 'qu.ax refused the upload',
       })
     );
     expect(input.value).toBe('hi');
   });
 });
 
-describe('isInlineImageUrl', () => {
-  it('shows only image links on the attachment host', () => {
-    expect(isInlineImageUrl('https://files.catbox.moe/ab12cd.jpg')).toBe(true);
-    expect(isInlineImageUrl('https://files.catbox.moe/ab12cd.WEBP')).toBe(true);
-    expect(isInlineImageUrl('https://files.catbox.moe/ab12cd.pdf')).toBe(false);
-    expect(isInlineImageUrl('http://files.catbox.moe/ab12cd.jpg')).toBe(false);
-    expect(isInlineImageUrl('https://example.com/ab12cd.jpg')).toBe(false);
-    expect(isInlineImageUrl('https://files.catbox.moe.evil.com/a.jpg')).toBe(false);
+describe('attachmentPictureSrc', () => {
+  it('loads qu.ax links through the server and ignores every other link', () => {
+    expect(attachmentPictureSrc('https://qu.ax/UjhuW')).toBe('./api/attachments/qu.ax/UjhuW');
+    expect(attachmentPictureSrc('http://qu.ax/UjhuW')).toBeNull();
+    expect(attachmentPictureSrc('https://qu.ax/x/UjhuW.png')).toBeNull();
+    expect(attachmentPictureSrc('https://qu.ax.evil.com/UjhuW')).toBeNull();
+    expect(attachmentPictureSrc('https://example.com/UjhuW.jpg')).toBeNull();
+    expect(attachmentPictureSrc('https://files.catbox.moe/ab12cd.jpg')).toBeNull();
   });
 });
 
 describe('attachment links in messages', () => {
-  it('draws a catbox image under its link, and only a link for other files', () => {
+  it('shows a picture under a qu.ax link, and removes it when the file is not one', () => {
     render(
       <div>
         {renderTextWithMentions(
-          'look https://files.catbox.moe/ab12cd.jpg and https://files.catbox.moe/x.pdf'
+          'look https://qu.ax/Ab12c and https://qu.ax/Doc99 and https://example.com/a.png'
         )}
       </div>
     );
 
-    const img = screen.getByRole('img', { name: 'Attached image' }) as HTMLImageElement;
-    expect(img.src).toBe('https://files.catbox.moe/ab12cd.jpg');
-    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+    const imgs = screen.getAllByRole('img', { name: 'Attached image' }) as HTMLImageElement[];
+    expect(imgs.map((img) => img.getAttribute('src'))).toEqual([
+      './api/attachments/qu.ax/Ab12c',
+      './api/attachments/qu.ax/Doc99',
+    ]);
+
+    // The server answers 404 for a file that is not a picture.
+    fireEvent.error(imgs[1]);
+
     expect(screen.getAllByRole('img')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'https://files.catbox.moe/x.pdf' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'https://qu.ax/Doc99' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'https://example.com/a.png' })).toBeTruthy();
   });
 });
 

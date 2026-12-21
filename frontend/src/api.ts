@@ -193,7 +193,7 @@ export interface ScheduledMessage {
 }
 
 export const api = {
-  /** Upload a file to catbox.moe; anyone with the returned link can open it. */
+  /** Upload a file to qu.ax; anyone with the returned link can open it. */
   uploadAttachment: (file: File) =>
     fetchJson<{ url: string; size: number }>(
       `/attachments?filename=${encodeURIComponent(file.name || 'file')}`,

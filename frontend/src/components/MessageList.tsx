@@ -235,13 +235,32 @@ function renderMeshcoreOpenPayload(
   return null;
 }
 
-// Images on the attachment host show inline. Only this host: loading pictures
-// from any link someone sends would tell that site who is reading.
-const INLINE_IMAGE_PATTERN =
-  /^https:\/\/files\.catbox\.moe\/[A-Za-z0-9]+\.(png|jpe?g|gif|webp|avif)$/i;
+// Pictures on the attachment host (qu.ax) show in the chat. qu.ax serves a
+// picture only to its own pages, so the server fetches it; the reader's
+// browser never contacts qu.ax, or any host a sender picked.
+const ATTACHMENT_LINK_PATTERN = /^https:\/\/qu\.ax\/([A-Za-z0-9]{1,32})$/;
 
-export function isInlineImageUrl(url: string): boolean {
-  return INLINE_IMAGE_PATTERN.test(url);
+/** Where the chat loads the picture for an attachment link, or null. */
+export function attachmentPictureSrc(url: string): string | null {
+  const match = ATTACHMENT_LINK_PATTERN.exec(url);
+  return match ? `./api/attachments/qu.ax/${match[1]}` : null;
+}
+
+/** A picture under its link; nothing at all when the file is not a picture. */
+function AttachmentPicture({ url, src }: { url: string; src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit">
+      <img
+        src={src}
+        alt="Attached image"
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="max-h-64 max-w-full rounded-md border border-border object-contain"
+      />
+    </a>
+  );
 }
 
 // URL regex for linkifying plain text
@@ -333,23 +352,14 @@ function linkifyText(
         {match[0]}
       </a>
     );
-    if (isInlineImageUrl(match[0])) {
+    const pictureSrc = attachmentPictureSrc(match[0]);
+    if (pictureSrc) {
       parts.push(
-        <a
+        <AttachmentPicture
           key={`${keyPrefix}-image-${keyIndex++}`}
-          href={match[0]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block my-1 w-fit"
-        >
-          <img
-            src={match[0]}
-            alt="Attached image"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="max-h-64 max-w-full rounded-md border border-border object-contain"
-          />
-        </a>
+          url={match[0]}
+          src={pictureSrc}
+        />
       );
     }
     lastIndex = match.index + match[0].length;
