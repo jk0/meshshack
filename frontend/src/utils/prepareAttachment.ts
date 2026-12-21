@@ -1,8 +1,11 @@
 /**
- * Photos carry hidden details, often where they were taken, and attachment
- * links are public. Redrawing a picture keeps only what it looks like, and
- * shrinks it to a size that loads fast. Other files are left as they are.
+ * Photos and videos carry hidden details, often where they were taken, and
+ * attachment links are public. Redrawing a picture keeps only what it looks
+ * like, and shrinks it to a size that loads fast. Videos have those details
+ * blanked (see cleanVideo.ts). Other files are left as they are.
  */
+
+import { cleanVideo, isCleanableVideo } from './cleanVideo';
 
 export const MAX_PICTURE_SIDE = 2560;
 const QUALITY = 0.88;
@@ -44,6 +47,16 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 export async function prepareAttachment(file: File): Promise<File> {
+  if (isCleanableVideo(file)) {
+    try {
+      return await cleanVideo(file);
+    } catch (err) {
+      console.warn('Could not clean video', err);
+      throw new Error(
+        'Its hidden details, such as location, could not be removed, so it was not uploaded.'
+      );
+    }
+  }
   if (!isPicture(file) || (await isAnimated(file))) return file;
 
   // Never fall back to the original: it may say where the photo was taken.
