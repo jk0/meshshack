@@ -9,7 +9,7 @@ from app.routers import attachments
 
 
 class _FakeCatbox:
-    """Stands in for httpx.AsyncClient and records what was sent."""
+    """Stands in for httpx.Client and records what was sent."""
 
     def __init__(self, response: httpx.Response | Exception, sent: list):
         self._response = response
@@ -18,13 +18,13 @@ class _FakeCatbox:
     def __call__(self, *args, **kwargs):
         return self
 
-    async def __aenter__(self):
+    def __enter__(self):
         return self
 
-    async def __aexit__(self, *exc):
+    def __exit__(self, *exc):
         return False
 
-    async def post(self, url, data=None, files=None):
+    def post(self, url, data=None, files=None):
         name, fileobj, content_type = files["fileToUpload"]
         self._sent.append(
             {"url": url, "data": data, "name": name, "body": fileobj.read(), "type": content_type}
@@ -38,7 +38,7 @@ class _FakeCatbox:
 def upload(monkeypatch):
     def make(response: httpx.Response | Exception):
         sent: list = []
-        monkeypatch.setattr(attachments.httpx, "AsyncClient", _FakeCatbox(response, sent))
+        monkeypatch.setattr(attachments.httpx, "Client", _FakeCatbox(response, sent))
         app = FastAPI()
         app.include_router(attachments.router, prefix="/api")
         return TestClient(app), sent

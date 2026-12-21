@@ -1,5 +1,6 @@
 """Attachments: upload a file to catbox.moe and return its link for a message."""
 
+import asyncio
 import logging
 import re
 import tempfile
@@ -31,6 +32,16 @@ def _clean_filename(name: str) -> str:
     return cleaned[:100] or "file"
 
 
+def _post_to_catbox(spool, filename: str, content_type: str) -> httpx.Response:
+    """The upload itself. Run off the event loop: a large file would stall the radio."""
+    with httpx.Client(timeout=_UPLOAD_TIMEOUT) as client:
+        return client.post(
+            CATBOX_API,
+            data={"reqtype": "fileupload"},
+            files={"fileToUpload": (filename, spool, content_type)},
+        )
+
+
 @router.post("", response_model=AttachmentUpload)
 async def upload_attachment(
     request: Request,
@@ -54,12 +65,9 @@ async def upload_attachment(
         spool.seek(0)
 
         try:
-            async with httpx.AsyncClient(timeout=_UPLOAD_TIMEOUT) as client:
-                response = await client.post(
-                    CATBOX_API,
-                    data={"reqtype": "fileupload"},
-                    files={"fileToUpload": (_clean_filename(filename), spool, content_type)},
-                )
+            response = await asyncio.to_thread(
+                _post_to_catbox, spool, _clean_filename(filename), content_type
+            )
         except httpx.HTTPError as exc:
             logger.warning("Attachment upload failed: %s", exc)
             raise HTTPException(status_code=502, detail="Could not reach catbox.moe") from exc
