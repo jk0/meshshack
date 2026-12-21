@@ -1,5 +1,6 @@
 import type { Conversation } from '../types';
 import { parseHashConversation } from './urlHash';
+import { storeSet, storeRemove } from './syncedStorage';
 
 export const REOPEN_LAST_CONVERSATION_KEY = 'remoteterm-reopen-last-conversation';
 export const LAST_VIEWED_CONVERSATION_KEY = 'remoteterm-last-viewed-conversation';
@@ -29,12 +30,12 @@ export function getReopenLastConversationEnabled(): boolean {
 export function setReopenLastConversationEnabled(enabled: boolean): void {
   try {
     if (enabled) {
-      localStorage.setItem(REOPEN_LAST_CONVERSATION_KEY, '1');
+      storeSet(REOPEN_LAST_CONVERSATION_KEY, '1');
       return;
     }
 
-    localStorage.removeItem(REOPEN_LAST_CONVERSATION_KEY);
-    localStorage.removeItem(LAST_VIEWED_CONVERSATION_KEY);
+    storeRemove(REOPEN_LAST_CONVERSATION_KEY);
+    storeRemove(LAST_VIEWED_CONVERSATION_KEY);
   } catch {
     // localStorage may be unavailable
   }
@@ -42,7 +43,7 @@ export function setReopenLastConversationEnabled(enabled: boolean): void {
 
 export function saveLastViewedConversation(conversation: Conversation): void {
   try {
-    localStorage.setItem(LAST_VIEWED_CONVERSATION_KEY, JSON.stringify(conversation));
+    storeSet(LAST_VIEWED_CONVERSATION_KEY, JSON.stringify(conversation));
   } catch {
     // localStorage may be unavailable
   }

@@ -26,6 +26,7 @@ import {
 } from './ui/dialog';
 import { Input } from './ui/input';
 import { cn } from '@/lib/utils';
+import { storeSet } from '../utils/syncedStorage';
 
 type TraceSortMode = 'alpha' | 'recent' | 'distance' | 'traced';
 type CustomHopBytes = 1 | 2 | 4;
@@ -69,7 +70,7 @@ function saveRecentTrace(trace: SavedTrace): void {
       (t) => t.hops.map((h) => h.publicKey ?? h.hopHex ?? '').join(',') !== sig
     );
     const updated = [trace, ...deduped].slice(0, MAX_RECENT_TRACES);
-    localStorage.setItem(RECENT_TRACES_KEY, JSON.stringify(updated));
+    storeSet(RECENT_TRACES_KEY, JSON.stringify(updated));
   } catch {
     // localStorage may be disabled
   }
@@ -117,10 +118,7 @@ function saveRecentNodeKeys(hops: SavedTraceHop[]): void {
     // MRU order: repeaters from this trace first, then prior history.
     const fresh = repeaterKeysFromHops(hops);
     const rest = loadRecentNodeKeys().filter((key) => !fresh.includes(key));
-    localStorage.setItem(
-      RECENT_NODES_KEY,
-      JSON.stringify([...fresh, ...rest].slice(0, MAX_RECENT_NODES))
-    );
+    storeSet(RECENT_NODES_KEY, JSON.stringify([...fresh, ...rest].slice(0, MAX_RECENT_NODES)));
   } catch {
     // localStorage may be disabled
   }

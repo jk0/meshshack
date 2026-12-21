@@ -1,3 +1,4 @@
+import { storeSet } from './syncedStorage';
 /**
  * Conversation state utilities.
  *
@@ -134,7 +135,7 @@ export function loadLocalStorageSidebarSectionSortOrders(): SidebarSectionSortOr
 
 export function saveLocalStorageSidebarSectionSortOrders(orders: SidebarSectionSortOrders): void {
   try {
-    localStorage.setItem(SIDEBAR_SECTION_SORT_ORDERS_KEY, JSON.stringify(orders));
+    storeSet(SIDEBAR_SECTION_SORT_ORDERS_KEY, JSON.stringify(orders));
   } catch {
     // localStorage might be disabled
   }

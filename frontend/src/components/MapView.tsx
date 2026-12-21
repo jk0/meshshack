@@ -34,6 +34,7 @@ import {
   hopsLabel,
   snrQuality,
 } from '../utils/coverage';
+import { storeSet, storeRemove } from '../utils/syncedStorage';
 
 interface MapViewProps {
   contacts: Contact[];
@@ -594,9 +595,9 @@ export function MapView({
     if (!match) return;
     setSelectedLayerId(match.id);
     try {
-      localStorage.setItem(MAP_LAYER_STORAGE_KEY, match.id);
+      storeSet(MAP_LAYER_STORAGE_KEY, match.id);
       // Clear the legacy key so a future downgrade-rollback doesn't revert us.
-      localStorage.removeItem(LEGACY_DARK_MAP_STORAGE_KEY);
+      storeRemove(LEGACY_DARK_MAP_STORAGE_KEY);
     } catch {
       // localStorage may be disabled; selection stays in memory only.
     }
@@ -606,7 +607,7 @@ export function MapView({
   const setColorBy = useCallback((next: MapColorBy) => {
     setColorByState(next);
     try {
-      localStorage.setItem(MAP_COLOR_BY_STORAGE_KEY, next);
+      storeSet(MAP_COLOR_BY_STORAGE_KEY, next);
     } catch {
       // localStorage may be disabled; the choice lasts for this view only.
     }
@@ -680,7 +681,7 @@ export function MapView({
   useEffect(() => {
     try {
       if (sinceId === 'custom') return; // session-only; see getSavedSinceId
-      localStorage.setItem(MAP_SINCE_STORAGE_KEY, sinceId);
+      storeSet(MAP_SINCE_STORAGE_KEY, sinceId);
     } catch {
       // localStorage may be disabled; selection stays in memory only.
     }

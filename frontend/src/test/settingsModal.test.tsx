@@ -549,7 +549,7 @@ describe('SettingsModal', () => {
       desktopSection: 'local',
     });
 
-    const localSettingsText = screen.getByText('These settings apply only to this device/browser.');
+    const localSettingsText = screen.getByText(/These settings are saved on the RemoteTerm server/);
     expect(localSettingsText.closest('div')).toHaveClass('mx-auto', 'w-full', 'max-w-[800px]');
   });
 

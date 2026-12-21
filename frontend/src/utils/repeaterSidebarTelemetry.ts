@@ -1,6 +1,7 @@
 import type { TelemetryHistoryEntry } from '../types';
 import { mvToPercent } from './batteryDisplay';
 import { getBoolPreference, setBoolPreference } from './boolPreference';
+import { storeSet } from './syncedStorage';
 
 export const REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT =
   'remoteterm-repeater-sidebar-telemetry-change';
@@ -28,7 +29,7 @@ export function getRepeaterPowerMode(): RepeaterPowerMode {
 
 export function setRepeaterPowerMode(mode: RepeaterPowerMode): void {
   try {
-    localStorage.setItem(POWER_MODE_KEY, mode);
+    storeSet(POWER_MODE_KEY, mode);
   } catch {
     // localStorage may be unavailable
   }

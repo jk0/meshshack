@@ -1,4 +1,5 @@
 import { getBoolPreference, setBoolPreference } from './boolPreference';
+import { storeSet } from './syncedStorage';
 
 const ENABLED_KEY = 'remoteterm-text-replace-enabled';
 const MAP_KEY = 'remoteterm-text-replace-map';
@@ -64,7 +65,7 @@ export function setTextReplaceMapJson(json: string): string | null {
         }
       }
     }
-    localStorage.setItem(MAP_KEY, json);
+    storeSet(MAP_KEY, json);
     return null;
   } catch {
     return 'Invalid JSON.';

@@ -41,6 +41,16 @@ _FORK_TABLES: tuple[str, ...] = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_next_at ON scheduled_messages (next_at)",
+    # Display preferences the web app used to keep in each browser. A NULL
+    # value records a cleared preference, so a browser that still has the old
+    # value does not upload it again.
+    """
+    CREATE TABLE IF NOT EXISTS ui_preferences (
+        key TEXT PRIMARY KEY,
+        value TEXT,
+        updated_at INTEGER NOT NULL
+    )
+    """,
 )
 
 

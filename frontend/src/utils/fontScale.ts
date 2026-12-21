@@ -1,3 +1,4 @@
+import { storeSet, storeRemove } from './syncedStorage';
 export const FONT_SCALE_KEY = 'remoteterm-font-scale';
 export const DEFAULT_FONT_SCALE = 100;
 export const MIN_FONT_SCALE = 25;
@@ -41,9 +42,9 @@ export function setSavedFontScale(scale: number): number {
 
   try {
     if (normalized === DEFAULT_FONT_SCALE) {
-      localStorage.removeItem(FONT_SCALE_KEY);
+      storeRemove(FONT_SCALE_KEY);
     } else {
-      localStorage.setItem(FONT_SCALE_KEY, String(normalized));
+      storeSet(FONT_SCALE_KEY, String(normalized));
     }
   } catch {
     // localStorage may be unavailable

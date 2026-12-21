@@ -70,6 +70,7 @@ from app.routers import (
     health,
     messages,
     packets,
+    preferences,
     push,
     radio,
     read_state,
@@ -233,6 +234,7 @@ app.include_router(settings.router, prefix="/api")
 app.include_router(statistics.router, prefix="/api")
 app.include_router(changelog.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
+app.include_router(preferences.router, prefix="/api")
 app.include_router(backups.router, prefix="/api")
 app.include_router(scheduled_messages.router, prefix="/api")
 app.include_router(push.router, prefix="/api")

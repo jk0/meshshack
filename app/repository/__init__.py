@@ -11,6 +11,7 @@ from app.repository.raw_packets import RawPacketRepository
 from app.repository.scheduled_messages import ScheduledMessageRepository
 from app.repository.settings import AppSettingsRepository, StatisticsRepository
 from app.repository.telemetry_history import RepeaterTelemetryRepository
+from app.repository.ui_preferences import UiPreferenceRepository
 
 __all__ = [
     "AmbiguousPublicKeyPrefixError",
@@ -24,5 +25,6 @@ __all__ = [
     "RawPacketRepository",
     "RepeaterTelemetryRepository",
     "ScheduledMessageRepository",
+    "UiPreferenceRepository",
     "StatisticsRepository",
 ]

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/ui/sonner';
 import type { Message } from '../types';
 import { getStateKey } from '../utils/conversationState';
+import { storeSet } from '../utils/syncedStorage';
 
 const STORAGE_KEY = 'meshcore_browser_notifications_enabled_by_conversation';
 const NOTIFICATION_ICON_PATH = './favicon-256x256.png';
@@ -49,7 +50,7 @@ function writeStoredEnabledMap(enabledByConversation: ConversationNotificationMa
   if (typeof window === 'undefined') {
     return;
   }
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(enabledByConversation));
+  storeSet(STORAGE_KEY, JSON.stringify(enabledByConversation));
 }
 
 function getInitialPermission(): NotificationPermissionState {

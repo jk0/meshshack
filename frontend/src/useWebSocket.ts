@@ -4,6 +4,7 @@ import { api } from './api';
 import { setDmDelivery, syncDmRetries } from './stores/dmDeliveryStore';
 import type { Channel, HealthStatus, Contact, Message, MessagePath, RawPacket } from './types';
 import { parseWsEvent, type ReadStatePayload } from './wsEvents';
+import { applyRemotePreferences } from './utils/syncedStorage';
 
 interface ErrorEvent {
   message: string;
@@ -187,6 +188,10 @@ export function useWebSocket(options: UseWebSocketOptions) {
             break;
           case 'success':
             handlers.onSuccess?.(msg.data as SuccessEvent);
+            break;
+          case 'preferences':
+            // Changed in another browser; used from the next load or read.
+            applyRemotePreferences(msg.data);
             break;
           case 'pong':
             // Heartbeat response, ignore

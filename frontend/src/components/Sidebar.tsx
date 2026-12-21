@@ -53,6 +53,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { ListSkeleton } from './LoadingSkeletons';
 import { cn } from '@/lib/utils';
+import { storeSet } from '../utils/syncedStorage';
 
 type FavoriteItem = { type: 'channel'; channel: Channel } | { type: 'contact'; contact: Contact };
 
@@ -560,7 +561,7 @@ export const Sidebar = memo(function Sidebar({
     };
 
     try {
-      localStorage.setItem(SIDEBAR_COLLAPSE_STATE_KEY, JSON.stringify(state));
+      storeSet(SIDEBAR_COLLAPSE_STATE_KEY, JSON.stringify(state));
     } catch {
       // Ignore localStorage write failures (e.g., disabled storage)
     }

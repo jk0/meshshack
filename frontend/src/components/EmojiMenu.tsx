@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Smile } from 'lucide-react';
 
 import { Button } from './ui/button';
+import { storeSet } from '../utils/syncedStorage';
 
 /**
  * Common emoji, each a single code point shown in color: 3 or 4 bytes of a mesh message, where
@@ -65,7 +66,7 @@ function loadRecent(): string[] {
 function saveRecent(emoji: string): string[] {
   const next = [emoji, ...loadRecent().filter((e) => e !== emoji)].slice(0, RECENT_MAX);
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    storeSet(RECENT_KEY, JSON.stringify(next));
   } catch {
     // Private browsing or full storage: recents just don't stick.
   }

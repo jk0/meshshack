@@ -40,9 +40,9 @@ frontend/src/
 ├── styles.css              # Additional global app styles
 ├── themes.css              # Color theme definitions
 ├── contexts/
-│   ├── DistanceUnitContext.tsx # Browser-local distance-unit context/provider
-│   ├── PathHopWidthContext.tsx # Browser-local path hop-width display preference
-│   ├── RichPayloadContext.tsx  # Browser-local rich MeshCore payload rendering preference
+│   ├── DistanceUnitContext.tsx # Distance-unit context/provider (server-synced preference)
+│   ├── PathHopWidthContext.tsx # Path hop-width display preference (server-synced)
+│   ├── RichPayloadContext.tsx  # Rich MeshCore payload rendering preference (server-synced)
 │   └── PushSubscriptionContext.tsx # Push subscription state context/provider
 ├── lib/
 │   └── utils.ts            # cn() — clsx + tailwind-merge helper
@@ -90,17 +90,18 @@ frontend/src/
 │   ├── regionScope.ts          # Regional flood-scope label/normalization helpers
 │   ├── meshcoreOpenPayloads.ts # Rich MeshCore Open payload detection/rendering helpers
 │   ├── textReplace.ts          # Shared message text substitution helpers
-│   ├── boolPreference.ts       # Shared get/set for on/off localStorage preferences
+│   ├── boolPreference.ts       # Shared get/set for on/off preferences (synced via syncedStorage)
 │   ├── visualizerUtils.ts      # 3D visualizer node types, colors, particles
-│   ├── visualizerSettings.ts   # LocalStorage persistence for visualizer options
+│   ├── visualizerSettings.ts   # Visualizer options (server-synced via syncedStorage)
 │   ├── a11y.ts                 # Keyboard accessibility helper
-│   ├── distanceUnits.ts        # Browser-local distance unit persistence/helpers
+│   ├── distanceUnits.ts        # Distance unit persistence/helpers (server-synced)
 │   ├── lastViewedConversation.ts   # localStorage for last-viewed conversation
 │   ├── contactMerge.ts            # Merge WS contact updates into list
-│   ├── localLabel.ts              # Local label (text + color) in localStorage
+│   ├── localLabel.ts              # Local label (text + color), server-synced
 │   ├── radioPresets.ts            # LoRa radio preset configurations
 │   ├── publicChannel.ts           # Public-channel resolution helpers for routing/hash defaults
-│   ├── fontScale.ts               # Browser-local relative font scale persistence/application
+│   ├── syncedStorage.ts           # Server-synced preferences: storeSet/storeRemove, load before first render
+│   ├── fontScale.ts               # Relative font scale persistence/application (server-synced)
 │   ├── theme.ts                   # Theme switching helpers
 │   ├── autoFocusInput.ts          # Auto-focus input helper
 │   ├── batteryDisplay.ts          # Battery level display helpers
@@ -152,7 +153,7 @@ frontend/src/
 │   ├── settings/
 │   │   ├── settingsConstants.ts          # Settings section type, ordering, labels
 │   │   ├── SettingsRadioSection.tsx      # Name, keys, advert interval, max contacts, radio preset, freq/bw/sf/cr, txPower, lat/lon, reboot, mesh discovery
-│   │   ├── SettingsLocalSection.tsx      # Browser-local settings: theme, relative font scale, local label, reopen last conversation
+│   │   ├── SettingsLocalSection.tsx      # Display settings (server-synced): theme, relative font scale, local label, reopen last conversation
 │   │   ├── SettingsFanoutSection.tsx     # Fanout integrations: MQTT, bots, config CRUD
 │   │   ├── SettingsRadioAppSection.tsx    # Radio-App Management: tracked telemetry, contact management, blocked lists
 │   │   ├── SettingsDatabaseSection.tsx   # Database: DB size, storage cleanup, auto-decrypt

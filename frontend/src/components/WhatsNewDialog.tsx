@@ -4,6 +4,7 @@ import { api } from '../api';
 import type { ChangelogEntry } from '../types';
 import { useAppVersion } from '../stores/healthStore';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
+import { storeSet } from '../utils/syncedStorage';
 
 const LAST_SEEN_VERSION_KEY = 'remoteterm-last-seen-version';
 /** Entries shown when opened by hand. */
@@ -87,7 +88,7 @@ export function useWhatsNew({ announceUpdates = true }: { announceUpdates?: bool
       lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
       if (lastSeen === null) {
         // First visit: nothing to compare against, and nothing to announce.
-        localStorage.setItem(LAST_SEEN_VERSION_KEY, version);
+        storeSet(LAST_SEEN_VERSION_KEY, version);
         return;
       }
     } catch {
@@ -103,7 +104,7 @@ export function useWhatsNew({ announceUpdates = true }: { announceUpdates?: bool
         if (fresh.length > 0) {
           setState({ entries: fresh, title: `What's new in ${version}` });
         } else {
-          localStorage.setItem(LAST_SEEN_VERSION_KEY, version);
+          storeSet(LAST_SEEN_VERSION_KEY, version);
         }
       })
       .catch(() => {});
@@ -116,7 +117,7 @@ export function useWhatsNew({ announceUpdates = true }: { announceUpdates?: bool
     setState(null);
     if (version) {
       try {
-        localStorage.setItem(LAST_SEEN_VERSION_KEY, version);
+        storeSet(LAST_SEEN_VERSION_KEY, version);
       } catch {
         // Private mode: the dialog may show again next time, which is harmless.
       }

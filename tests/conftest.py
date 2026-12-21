@@ -53,6 +53,7 @@ async def test_db():
         scheduled_messages,
         settings,
         telemetry_history,
+        ui_preferences,
     )
     from app.repository import fanout as fanout_repo
 
@@ -69,6 +70,7 @@ async def test_db():
         telemetry_history,
         push_subscriptions,
         scheduled_messages,
+        ui_preferences,
     ]
     originals = [(mod, mod.db) for mod in submodules]
 

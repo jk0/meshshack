@@ -293,7 +293,8 @@ export function SettingsLocalSection({
   return (
     <div className={className}>
       <p className="text-[0.8125rem] text-muted-foreground">
-        These settings apply only to this device/browser.
+        These settings are saved on the RemoteTerm server, so every browser and device you open it
+        on shares them.
       </p>
 
       <div className="space-y-1">
@@ -681,8 +682,8 @@ export function SettingsLocalSection({
             </button>
           </div>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Scales the app&apos;s typography for this browser only. The slider moves in 5% steps;
-            the number field accepts any value from 25% to 400%.
+            Scales the app&apos;s typography. The slider moves in 5% steps; the number field accepts
+            any value from 25% to 400%.
           </p>
         </div>
       </div>

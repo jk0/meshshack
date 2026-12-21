@@ -7,6 +7,7 @@ import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { toast } from './ui/sonner';
+import { storeSet } from '../utils/syncedStorage';
 
 const STORAGE_KEY = 'meshcore_security_warning_acknowledged';
 
@@ -26,7 +27,7 @@ function writeAcknowledgedState(): void {
     return;
   }
   try {
-    window.localStorage.setItem(STORAGE_KEY, 'true');
+    storeSet(STORAGE_KEY, 'true');
   } catch {
     // Best effort only; the warning will continue to show if localStorage is unavailable.
   }

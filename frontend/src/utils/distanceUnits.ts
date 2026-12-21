@@ -1,3 +1,4 @@
+import { storeSet } from './syncedStorage';
 export const DISTANCE_UNIT_KEY = 'remoteterm-distance-unit';
 
 export const DISTANCE_UNITS = ['imperial', 'metric', 'smoots'] as const;
@@ -25,7 +26,7 @@ export function getSavedDistanceUnit(): DistanceUnit {
 
 export function setSavedDistanceUnit(unit: DistanceUnit): void {
   try {
-    localStorage.setItem(DISTANCE_UNIT_KEY, unit);
+    storeSet(DISTANCE_UNIT_KEY, unit);
   } catch {
     // localStorage may be unavailable
   }

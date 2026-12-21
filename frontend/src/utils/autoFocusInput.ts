@@ -1,3 +1,4 @@
+import { storeSet, storeRemove } from './syncedStorage';
 const KEY = 'remoteterm-auto-focus-input';
 
 export function getAutoFocusInputEnabled(): boolean {
@@ -12,9 +13,9 @@ export function getAutoFocusInputEnabled(): boolean {
 export function setAutoFocusInputEnabled(enabled: boolean): void {
   try {
     if (enabled) {
-      localStorage.removeItem(KEY);
+      storeRemove(KEY);
     } else {
-      localStorage.setItem(KEY, 'false');
+      storeSet(KEY, 'false');
     }
   } catch {
     // localStorage may be unavailable

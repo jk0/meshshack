@@ -1,3 +1,4 @@
+import { storeSet } from './syncedStorage';
 const LOCAL_LABEL_KEY = 'remoteterm-local-label';
 
 export interface LocalLabel {
@@ -23,7 +24,7 @@ export function getLocalLabel(): LocalLabel {
 
 export function setLocalLabel(text: string, color: string): void {
   try {
-    localStorage.setItem(LOCAL_LABEL_KEY, JSON.stringify({ text, color }));
+    storeSet(LOCAL_LABEL_KEY, JSON.stringify({ text, color }));
   } catch {
     // localStorage may be unavailable
   }

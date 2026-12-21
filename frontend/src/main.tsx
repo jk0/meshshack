@@ -10,6 +10,7 @@ import { PushSubscriptionProvider } from './contexts/PushSubscriptionContext';
 import { DistanceUnitProvider } from './contexts/DistanceUnitContext';
 import { PathHopWidthProvider } from './contexts/PathHopWidthContext';
 import { RichPayloadProvider } from './contexts/RichPayloadContext';
+import { loadSyncedPreferences } from './utils/syncedStorage';
 
 // Apply saved theme before first render
 applyTheme(getSavedTheme());
@@ -28,19 +29,30 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <PushSubscriptionProvider>
-      <DistanceUnitProvider>
-        <RichPayloadProvider>
-          <PathHopWidthProvider>
-            <App />
-          </PathHopWidthProvider>
-        </RichPayloadProvider>
-      </DistanceUnitProvider>
-    </PushSubscriptionProvider>
-  </StrictMode>
-);
+function render() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <PushSubscriptionProvider>
+        <DistanceUnitProvider>
+          <RichPayloadProvider>
+            <PathHopWidthProvider>
+              <App />
+            </PathHopWidthProvider>
+          </RichPayloadProvider>
+        </DistanceUnitProvider>
+      </PushSubscriptionProvider>
+    </StrictMode>
+  );
+}
+
+// Settings live on the server: take them before the first draw (this browser's
+// copy is used if the server does not answer quickly), then re-apply the ones
+// applied above in case they changed elsewhere.
+void loadSyncedPreferences().finally(() => {
+  applyTheme(getSavedTheme());
+  applyFontScale(getSavedFontScale());
+  render();
+});
 
 // Register service worker for Web Push (requires secure context)
 if ('serviceWorker' in navigator && window.isSecureContext) {

@@ -1,3 +1,4 @@
+import { storeSet } from './syncedStorage';
 export interface Theme {
   id: string;
   name: string;
@@ -122,7 +123,7 @@ export function getEffectiveTheme(): string {
 
 export function applyTheme(themeId: string): void {
   try {
-    localStorage.setItem(THEME_KEY, themeId);
+    storeSet(THEME_KEY, themeId);
   } catch {
     // localStorage may be unavailable
   }

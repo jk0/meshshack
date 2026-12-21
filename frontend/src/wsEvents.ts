@@ -62,6 +62,7 @@ export type KnownWsEvent =
   | { type: 'dm_delivery'; data: DmDeliveryPayload }
   | { type: 'error'; data: ToastPayload }
   | { type: 'success'; data: ToastPayload }
+  | { type: 'preferences'; data: Record<string, string | null> }
   | { type: 'pong'; data?: null };
 
 export interface UnknownWsEvent {
@@ -98,6 +99,7 @@ export function parseWsEvent(raw: string): ParsedWsEvent {
     case 'dm_delivery':
     case 'error':
     case 'success':
+    case 'preferences':
       return {
         type: parsed.type,
         data: parsed.data,

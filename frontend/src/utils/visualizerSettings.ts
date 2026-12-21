@@ -1,3 +1,4 @@
+import { storeSet } from './syncedStorage';
 const VISUALIZER_SETTINGS_KEY = 'remoteterm-visualizer-settings';
 
 export interface VisualizerSettings {
@@ -100,7 +101,7 @@ export function getVisualizerSettings(): VisualizerSettings {
 
 export function saveVisualizerSettings(settings: VisualizerSettings): void {
   try {
-    localStorage.setItem(VISUALIZER_SETTINGS_KEY, JSON.stringify(settings));
+    storeSet(VISUALIZER_SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // localStorage may be unavailable
   }
