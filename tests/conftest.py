@@ -48,6 +48,7 @@ async def test_db():
         area_alerts,
         channels,
         contacts,
+        heard_channels,
         messages,
         push_subscriptions,
         raw_packets,
@@ -65,6 +66,7 @@ async def test_db():
 
     submodules = [
         area_alerts,
+        heard_channels,
         contacts,
         channels,
         messages,

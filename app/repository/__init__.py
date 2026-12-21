@@ -7,6 +7,7 @@ from app.repository.contacts import (
     ContactRepository,
 )
 from app.repository.fanout import FanoutConfigRepository
+from app.repository.heard_channels import HeardChannelRepository
 from app.repository.messages import MessageRepository
 from app.repository.raw_packets import RawPacketRepository
 from app.repository.report import ReportRepository
@@ -25,6 +26,7 @@ __all__ = [
     "ContactNameHistoryRepository",
     "ContactRepository",
     "FanoutConfigRepository",
+    "HeardChannelRepository",
     "MessageRepository",
     "RawPacketRepository",
     "RepeaterTelemetryRepository",

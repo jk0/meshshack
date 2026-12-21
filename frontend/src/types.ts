@@ -430,6 +430,21 @@ export interface FileHost {
   origins: string[];
 }
 
+/** Open and hashtag channels heard, busiest first. */
+export interface HeardChannels {
+  days: number;
+  /** Null until the first look after a start is done. */
+  checked_at: number | null;
+  channels: {
+    key: string;
+    name: string;
+    added: boolean;
+    messages: number;
+    last_heard: number;
+  }[];
+  unnamed_packets: number;
+}
+
 export interface AreaCounty {
   /** National Weather Service id, such as NCC119. */
   id: string;

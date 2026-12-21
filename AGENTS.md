@@ -392,6 +392,8 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/area-alerts` | Area alerts: last check, any feed error, recent alerts |
 | GET | `/api/area-alerts/counties` | Counties of a US state (`state`, two letters) |
 | POST | `/api/area-alerts/test` | Send a message marked TEST (`target` = `me` or `channel`) |
+| GET | `/api/statistics/channels-heard` | Open and hashtag channels heard in the last 7 days, added or not, and packets without a name |
+| POST | `/api/statistics/channels-heard/try` | Try a hashtag `name` on those packets, now and later |
 | GET | `/api/statistics/report` | What happened and changed on the mesh over `days` (default 7) |
 | POST | `/api/statistics/report/send` | Send that report as the digest notification now |
 | GET | `/api/statistics/channel/{key}` | One channel over `days` (default 30): messages per local hour (`tz_offset_minutes`, minutes east of UTC) and the top senders, your own messages as `is_you` |

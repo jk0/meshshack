@@ -44,6 +44,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in RemoteTerm or MeshCore Open. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
 - Show the title and description of linked web pages (**Link Previews** in Settings > Local Configuration). Off by default: your server fetches the page, so whoever runs that site sees its address.
 - Read messages offline. Over HTTPS, the browser keeps the newest messages of your favorite and recent conversations on the device and shows them when RemoteTerm can't be reached. To remove them, clear the site's data in the browser.
+- See which open and hashtag channels are in the air (**Channels heard** in Settings > Statistics), and add one with a click. Hashtag names are found by trying common words, names mentioned in messages, and any you enter. Nothing is sent over the radio.
 - See what changed on the mesh over a day, week or month (new nodes, nodes gone quiet, new routes, repeaters carrying more or less) in Settings > Statistics, and get it as a daily or weekly **Summary Notification** (Settings > Radio-App Management). Off by default.
 - Keep every packet that the radio receives. RemoteTerm decrypts old packets when you add new keys.
 - Look back at stored packets for a time range, as a list or as a mesh graph.

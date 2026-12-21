@@ -1,3 +1,7 @@
+## [3.31.0+jk0.14] - 2026-12-21
+
+* Feature: a list of the open and hashtag channels your radio heard in the last 7 days, in Settings > Statistics > Channels heard, with message counts and an Add button for the ones you do not have. Hashtag names are found by trying common words, names mentioned in messages, and any name you enter. Private channels are not listed, and nothing is sent over the radio
+
 ## [3.31.0+jk0.13] - 2026-12-21
 
 * Feature: weather and emergency alerts for chosen US counties (Settings > Radio-App Management, off by default): National Weather Service warnings, AMBER alerts, evacuations and other emergencies, plus earthquakes and strong space weather if wanted. They go to your notifications and, if you choose one, to a channel, each once. Keep phone alerts or a weather radio too

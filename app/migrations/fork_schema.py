@@ -72,6 +72,13 @@ _FORK_TABLES: tuple[str, ...] = (
         channel_sent_at INTEGER
     )
     """,
+    # Hashtag names the user asked to try on channels heard, without the #.
+    """
+    CREATE TABLE IF NOT EXISTS channel_names_tried (
+        name TEXT PRIMARY KEY,
+        tried_at INTEGER NOT NULL
+    )
+    """,
     # Display preferences the web app used to keep in each browser. A NULL
     # value records a cleared preference, so a browser that still has the old
     # value does not upload it again.

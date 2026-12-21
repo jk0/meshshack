@@ -1,12 +1,13 @@
 import math
 import time
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.models import (
     ChannelActivityResponse,
     ChannelSender,
     CoverageResponse,
+    HeardChannels,
     HeardDirectEntry,
     HeardDirectResponse,
     MeshReport,
@@ -18,9 +19,11 @@ from app.models import (
     StatisticsResponse,
 )
 from app.repository import StatisticsRepository
+from app.routers.channels import _normalize_bulk_hashtag_name
 from app.services.coverage import DEFAULT_DAYS as DEFAULT_COVERAGE_DAYS
 from app.services.coverage import compute_coverage
 from app.services.digest import compute_report, send_digest
+from app.services.heard_channels import heard_channel_finder
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import get_noise_floor_history
 from app.services.repeater_health import (
@@ -38,6 +41,21 @@ async def get_statistics() -> StatisticsResponse:
     data = await StatisticsRepository.get_all()
     data["noise_floor_24h"] = get_noise_floor_history()
     return StatisticsResponse(**data)
+
+
+@router.get("/channels-heard", response_model=HeardChannels)
+async def get_channels_heard() -> HeardChannels:
+    """Open and hashtag channels heard in the last week, added here or not."""
+    return await heard_channel_finder.get()
+
+
+@router.post("/channels-heard/try")
+async def try_channel_name(name: str = Query(min_length=1, max_length=40)) -> dict[str, str | int]:
+    """See whether a hashtag channel name opens packets that have no name yet."""
+    hashtag = _normalize_bulk_hashtag_name(name)
+    if hashtag is None:
+        raise HTTPException(status_code=422, detail="Not a hashtag channel name")
+    return {"name": hashtag, "packets": await heard_channel_finder.try_name(hashtag)}
 
 
 @router.get("/repeater-health", response_model=RepeaterHealthResponse)

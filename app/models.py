@@ -1140,6 +1140,23 @@ class AreaAlertStatus(BaseModel):
     recent: list[AreaAlertRecord]
 
 
+class HeardChannel(BaseModel):
+    key: str
+    name: str
+    added: bool = Field(description="On this RemoteTerm's channel list")
+    messages: int
+    last_heard: int
+
+
+class HeardChannels(BaseModel):
+    """Open and hashtag channels heard, busiest first."""
+
+    days: int
+    checked_at: int | None = Field(description="None until the first look after a start is done")
+    channels: list[HeardChannel]
+    unnamed_packets: int = Field(description="Channel packets that no known name opens")
+
+
 class ReportNode(BaseModel):
     public_key: str
     name: str

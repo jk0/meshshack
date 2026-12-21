@@ -20,6 +20,7 @@ import type {
   MaintenanceResult,
   AreaAlertStatus,
   AreaCounty,
+  HeardChannels,
   LinkPreview,
   MeshReport,
   Message,
@@ -619,6 +620,12 @@ export const api = {
     fetchJson<AreaCounty[]>(`/area-alerts/counties?state=${state}`),
   sendAreaAlertTest: (target: 'me' | 'channel') =>
     fetchJson<{ status: string }>(`/area-alerts/test?target=${target}`, { method: 'POST' }),
+  getChannelsHeard: () => fetchJson<HeardChannels>('/statistics/channels-heard'),
+  tryChannelName: (name: string) =>
+    fetchJson<{ name: string; packets: number }>(
+      `/statistics/channels-heard/try?name=${encodeURIComponent(name)}`,
+      { method: 'POST' }
+    ),
   getMeshReport: (days: number) => fetchJson<MeshReport>(`/statistics/report?days=${days}`),
   sendMeshReport: (days: number) =>
     fetchJson<{ status: string }>(`/statistics/report/send?days=${days}`, { method: 'POST' }),

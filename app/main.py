@@ -89,6 +89,7 @@ from app.services.backups import backup_monitor
 from app.services.battery_forecast import battery_monitor
 from app.services.digest import digest_sender
 from app.services.favorite_watch import favorite_watch_monitor
+from app.services.heard_channels import heard_channel_finder
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.services.repeater_health import repeater_health_monitor
@@ -139,6 +140,7 @@ async def lifespan(app: FastAPI):
     scheduled_message_sender.start()
     digest_sender.start()
     area_alert_monitor.start()
+    heard_channel_finder.start()
 
     # Always start connection monitor (even if initial connection failed)
     await radio_manager.start_connection_monitor()
@@ -175,6 +177,7 @@ async def lifespan(app: FastAPI):
     await scheduled_message_sender.stop()
     await digest_sender.stop()
     await area_alert_monitor.stop()
+    await heard_channel_finder.stop()
     await stop_periodic_advert()
     await stop_periodic_sync()
     await stop_telemetry_collect()

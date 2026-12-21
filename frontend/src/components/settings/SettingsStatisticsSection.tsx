@@ -12,6 +12,7 @@ import {
   Cell,
 } from 'recharts';
 import { Separator } from '../ui/separator';
+import { ChannelsHeardPanel } from './ChannelsHeardPanel';
 import { HeardDirectPanel } from './HeardDirectPanel';
 import { MeshReportPanel } from './MeshReportPanel';
 import { RepeaterHealthPanel } from './RepeaterHealthPanel';
@@ -382,6 +383,13 @@ export function SettingsStatisticsSection({ className }: { className?: string })
           <div>
             <h3 className="text-base font-semibold tracking-tight mb-2">Repeater relay health</h3>
             <RepeaterHealthPanel />
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="text-base font-semibold tracking-tight mb-2">Channels heard</h3>
+            <ChannelsHeardPanel />
           </div>
 
           <Separator />
