@@ -400,6 +400,7 @@ export interface AppSettings {
   favorite_quiet_hours?: number;
   backup_keep?: number;
   push_mentions?: boolean;
+  quiet_hours?: QuietHours;
   quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
@@ -418,6 +419,26 @@ export interface AppSettings {
   room_keepalive_minutes: number;
 }
 
+/** Server-side schedule that holds notifications; times are "HH:MM" in `timezone`. */
+export interface QuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+  timezone: string;
+  allow_dms: boolean;
+  allow_favorites: boolean;
+  allow_mentions: boolean;
+}
+
+export interface BatteryForecast {
+  status: 'steady' | 'charging' | 'draining' | 'unknown';
+  percent: number | null;
+  percent_per_day: number | null;
+  days_left: number | null;
+  recharges: boolean;
+  reason: string | null;
+}
+
 export interface AppSettingsUpdate {
   max_radio_contacts?: number;
   auto_decrypt_dm_on_advert?: boolean;
@@ -431,6 +452,7 @@ export interface AppSettingsUpdate {
   favorite_quiet_hours?: number;
   backup_keep?: number;
   push_mentions?: boolean;
+  quiet_hours?: QuietHours;
   quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;

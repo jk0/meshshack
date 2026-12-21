@@ -2753,7 +2753,34 @@ function MonitorAlertsCheckbox({
         <span className="text-sm">Send monitor alerts</span>
         <p className="text-[0.8125rem] text-muted-foreground">
           Also send RemoteTerm&apos;s own alerts here: a repeater relaying much less than usual, a
-          favorite gone quiet or back, and a favorite&apos;s new route.
+          favorite gone quiet or back, a favorite&apos;s new route, and a tracked repeater about to
+          run out of battery.
+        </p>
+      </div>
+    </label>
+  );
+}
+
+function QuietHoursCheckbox({
+  config,
+  onChange,
+}: {
+  config: Record<string, unknown>;
+  onChange: (config: Record<string, unknown>) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={config.quiet_hours !== false}
+        onChange={(e) => onChange({ ...config, quiet_hours: e.target.checked })}
+        className="h-4 w-4 rounded border-border"
+      />
+      <div>
+        <span className="text-sm">Follow quiet hours</span>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Only matters while Quiet Hours is on (Settings &gt; Radio-App Management). Untick it for a
+          Discord channel or another place that should get everything all night.
         </p>
       </div>
     </label>
@@ -2880,6 +2907,8 @@ function PushConfigEditor({
 
       <MonitorAlertsCheckbox config={config} onChange={onChange} />
 
+      <QuietHoursCheckbox config={config} onChange={onChange} />
+
       <Separator />
 
       <ScopeSelector
@@ -2985,6 +3014,8 @@ function AppriseConfigEditor({
       </label>
 
       <MonitorAlertsCheckbox config={config} onChange={onChange} />
+
+      <QuietHoursCheckbox config={config} onChange={onChange} />
 
       <MentionsOnlyCheckbox config={config} onChange={onChange} />
 

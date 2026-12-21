@@ -1,5 +1,6 @@
 import logging
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
@@ -8,6 +9,7 @@ from app.models import (
     CONTACT_TYPE_REPEATER,
     MAX_SEND_GAP_SECONDS,
     AppSettings,
+    QuietHours,
     TelemetryHistoryEntry,
 )
 from app.region_scope import normalize_region_scope
@@ -135,6 +137,10 @@ class AppSettingsUpdate(BaseModel):
     push_mentions: bool | None = Field(
         default=None,
         description="Notify of any DM, and of mentions in any channel or room",
+    )
+    quiet_hours: QuietHours | None = Field(
+        default=None,
+        description="Hold notifications between two times of day; replaces the whole schedule",
     )
     backup_keep: int | None = Field(
         default=None,
@@ -386,6 +392,15 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["backup_keep"] = update.backup_keep
     if update.push_mentions is not None:
         kwargs["push_mentions"] = update.push_mentions
+    if update.quiet_hours is not None:
+        quiet = update.quiet_hours
+        if quiet.start == quiet.end:
+            raise HTTPException(status_code=400, detail="Quiet hours need two different times")
+        try:
+            ZoneInfo(quiet.timezone)
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+            raise HTTPException(status_code=400, detail="Unknown time zone") from exc
+        kwargs["quiet_hours"] = quiet.model_dump()
     if update.quick_replies is not None:
         kwargs["quick_replies"] = clean_quick_replies(update.quick_replies)
     if update.watch_words is not None:

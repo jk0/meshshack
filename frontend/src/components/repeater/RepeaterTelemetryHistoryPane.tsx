@@ -15,6 +15,7 @@ import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
 import { lppDisplayUnit } from './repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
+import { BatteryForecastNote } from './BatteryForecastNote';
 import type { TelemetryHistoryEntry, TelemetryLppSensor, Contact } from '../../types';
 
 const MAX_TRACKED = 8;
@@ -628,6 +629,8 @@ export function TelemetryHistoryPane({
         </div>
 
         <Separator className="mb-3" />
+
+        <BatteryForecastNote publicKey={publicKey} entries={entries} />
 
         {/* Metric selector */}
         <div className="flex flex-wrap gap-1 mb-2">

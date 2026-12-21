@@ -118,17 +118,24 @@ export function messageBody(msg: Pick<Message, 'text' | 'sender_name'>): string 
  * outgoing messages never do. Mirrors the server's Web Push rule.
  */
 export function isMentionOrDirectMessage(
+  ...args: Parameters<typeof notifiableMessageKind>
+): boolean {
+  return notifiableMessageKind(...args) !== null;
+}
+
+/** 'dm': a direct message from a person. 'mention': it mentions this radio or has a watch word. */
+export function notifiableMessageKind(
   msg: Pick<Message, 'type' | 'conversation_key' | 'outgoing' | 'text' | 'sender_name'>,
   contacts: readonly Pick<Contact, 'public_key' | 'type'>[],
   name: string | null,
   watchWords: readonly string[] = []
-): boolean {
-  if (msg.outgoing) return false;
-  if (msg.type === 'CHAN') return messageContainsMention(messageBody(msg), name, watchWords);
-  const key = msg.conversation_key.toLowerCase();
-  const contact = contacts.find((c) => c.public_key.toLowerCase() === key);
-  if (contact?.type === CONTACT_TYPE_REPEATER) return false;
-  if (contact?.type === CONTACT_TYPE_ROOM)
-    return messageContainsMention(messageBody(msg), name, watchWords);
-  return true;
+): 'dm' | 'mention' | null {
+  if (msg.outgoing) return null;
+  if (msg.type === 'PRIV') {
+    const key = msg.conversation_key.toLowerCase();
+    const contact = contacts.find((c) => c.public_key.toLowerCase() === key);
+    if (contact?.type === CONTACT_TYPE_REPEATER) return null;
+    if (contact?.type !== CONTACT_TYPE_ROOM) return 'dm';
+  }
+  return messageContainsMention(messageBody(msg), name, watchWords) ? 'mention' : null;
 }

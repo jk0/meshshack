@@ -56,6 +56,7 @@ vi.mock('../hooks/useRepeaterDashboard', () => ({
 vi.mock('../api', () => ({
   api: {
     repeaterTelemetryHistory: vi.fn().mockResolvedValue([]),
+    repeaterBatteryForecast: vi.fn().mockRejectedValue(new Error('none')),
     setContactRoutingOverride: vi.fn().mockResolvedValue({ status: 'ok' }),
   },
 }));

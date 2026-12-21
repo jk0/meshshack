@@ -47,9 +47,11 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Search for hashtag channel names when you do not have their keys yet.
 - Send packets, messages, and repeater telemetry to MQTT, Home Assistant, LetsMesh, MeshRank, SQS, and Apprise.
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
-- Get RemoteTerm's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet) by turning on **Send monitor alerts**.
+- Get RemoteTerm's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**.
 - Schedule a message for later, once or every day or week (the server sends it, so the browser can be closed), and keep quick replies one click away.
-- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry, and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files, and other apps, show the link.
+- Turn on **Quiet Hours** (Settings > Radio-App Management) to hold notifications overnight, with exceptions for DMs, favorites and mentions, and one summary in the morning. Off by default.
+- See how long a repeater's battery has left on its dashboard, under Telemetry History, once it has readings on 3 days of the last week. Track the repeater to collect them and to get an alert at about 3 days left.
+- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry, and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files, and other apps, show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. Videos and other files are sent as they are, hidden details included.
 - Keep display settings (theme, font size, layout, GIFs and reactions, and the rest) on the server, so every browser and device shares them. Drafts and remembered passwords stay on each device.
 - Keep a daily database backup next to the database, and download one from Settings > Database.
 - Use 1.14+ firmware with multibyte paths.

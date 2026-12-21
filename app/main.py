@@ -83,6 +83,7 @@ from app.routers import (
 )
 from app.security import add_optional_basic_auth_middleware, add_same_origin_middleware
 from app.services.backups import backup_monitor
+from app.services.battery_forecast import battery_monitor
 from app.services.favorite_watch import favorite_watch_monitor
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
@@ -129,6 +130,7 @@ async def lifespan(app: FastAPI):
     await start_radio_stats_sampling()
     repeater_health_monitor.start()
     favorite_watch_monitor.start()
+    battery_monitor.start()
     backup_monitor.start()
     scheduled_message_sender.start()
 
@@ -162,6 +164,7 @@ async def lifespan(app: FastAPI):
     await stop_radio_stats_sampling()
     await repeater_health_monitor.stop()
     await favorite_watch_monitor.stop()
+    await battery_monitor.stop()
     await backup_monitor.stop()
     await scheduled_message_sender.stop()
     await stop_periodic_advert()

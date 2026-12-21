@@ -1028,6 +1028,36 @@ DEFAULT_SEND_GAP_SECONDS = 10.0
 MAX_SEND_GAP_SECONDS = 30.0
 
 
+class BatteryForecast(BaseModel):
+    """Where a repeater's battery is heading, from its stored voltage history."""
+
+    status: Literal["steady", "charging", "draining", "unknown"]
+    percent: int | None = Field(default=None, description="Latest charge estimate")
+    percent_per_day: float | None = Field(default=None, description="Trend, negative when falling")
+    days_left: float | None = Field(default=None, description="Days until empty, when draining")
+    recharges: bool = Field(
+        default=False,
+        description="The battery charges at times (solar), even if it is losing overall",
+    )
+    reason: str | None = Field(default=None, description="Why there is no forecast")
+
+
+class QuietHours(BaseModel):
+    """When notifications are held, and what still gets through."""
+
+    enabled: bool = False
+    start: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    timezone: str = Field(
+        default="UTC",
+        max_length=64,
+        description="IANA time zone the times are in, such as America/New_York",
+    )
+    allow_dms: bool = Field(default=True, description="Direct messages from people")
+    allow_favorites: bool = Field(default=True, description="Anything a favorite contact sends")
+    allow_mentions: bool = Field(default=True, description="Mentions and watch words")
+
+
 class AppSettings(BaseModel):
     """Application settings stored in the database."""
 
@@ -1084,6 +1114,10 @@ class AppSettings(BaseModel):
             "mention this radio (@[name] or a watch word) in any channel or room, besides the "
             "conversations with notifications turned on"
         ),
+    )
+    quiet_hours: QuietHours = Field(
+        default_factory=QuietHours,
+        description="Hold notifications between two times of day (off by default)",
     )
     backup_keep: int = Field(
         default=7,

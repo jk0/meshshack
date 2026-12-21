@@ -4,9 +4,10 @@ import time
 from typing import Any, TypedDict, Unpack
 
 import aiosqlite
+from pydantic import ValidationError
 
 from app.database import db
-from app.models import DEFAULT_SEND_GAP_SECONDS, AppSettings
+from app.models import DEFAULT_SEND_GAP_SECONDS, AppSettings, QuietHours
 from app.path_utils import bucket_path_hash_widths, bucket_region_scope, parse_packet_envelope
 from app.telemetry_interval import DEFAULT_TELEMETRY_INTERVAL_HOURS
 
@@ -27,6 +28,7 @@ _JSON_COLUMNS = frozenset(
         "blocked_names",
         "watch_words",
         "quick_replies",
+        "quiet_hours",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -50,6 +52,7 @@ class SettingsUpdate(TypedDict, total=False):
     backup_keep: int | None
     push_mentions: bool | None
     quick_replies: list[str] | None
+    quiet_hours: dict[str, Any] | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -96,6 +99,14 @@ def _number_column(row: Any, name: str, cast: type, default: Any) -> Any:
         return default
 
 
+def _quiet_hours(row: Any) -> QuietHours:
+    try:
+        return QuietHours.model_validate(_json_column(row, "quiet_hours", {}))
+    except ValidationError as e:
+        logger.warning("Failed to read quiet hours, turning them off: %s", e)
+        return QuietHours()
+
+
 class AppSettingsRepository:
     """Repository for app_settings table (single-row pattern).
 
@@ -137,6 +148,7 @@ class AppSettingsRepository:
             backup_keep=_number_column(row, "backup_keep", int, 7),
             push_mentions=bool(_number_column(row, "push_mentions", int, 0)),
             quick_replies=_json_column(row, "quick_replies", []),
+            quiet_hours=_quiet_hours(row),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),
             tracked_telemetry_repeaters=_json_column(row, "tracked_telemetry_repeaters", []),
             tracked_telemetry_contacts=_json_column(row, "tracked_telemetry_contacts", []),

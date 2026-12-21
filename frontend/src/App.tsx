@@ -30,7 +30,12 @@ import type { SettingsSection } from './components/settings/settingsConstants';
 import type { MessageInputHandle } from './components/MessageInput';
 import { usePush } from './contexts/PushSubscriptionContext';
 import { sortRoomMessages } from './utils/roomMessageOrder';
-import { isMentionOrDirectMessage, messageContainsMention } from './utils/messageParser';
+import {
+  isMentionOrDirectMessage,
+  messageContainsMention,
+  notifiableMessageKind,
+} from './utils/messageParser';
+import { quietHoursHold } from './utils/quietHours';
 import { getStateKey } from './utils/conversationState';
 import type {
   AppSettings,
@@ -275,6 +280,25 @@ export function App() {
     []
   );
 
+  // Quiet hours hold desktop notifications too, by the server's rule. They are
+  // dropped here, not summed up: unread counts still show in the tab.
+  const quietHoursRef = useRef(appSettings?.quiet_hours);
+  useEffect(() => {
+    quietHoursRef.current = appSettings?.quiet_hours;
+  }, [appSettings?.quiet_hours]);
+  const notifyUnlessQuiet = useCallback<typeof notifyIncomingMessage>(
+    (msg, options) => {
+      const held = quietHoursHold(
+        quietHoursRef.current,
+        msg,
+        contactsRef.current,
+        notifiableMessageKind(msg, contactsRef.current, myNameRef.current, watchWordsRef.current)
+      );
+      if (!held) notifyIncomingMessage(msg, options);
+    },
+    [notifyIncomingMessage]
+  );
+
   const handleToggleFavorite = useCallback(
     async (type: 'channel' | 'contact', id: string) => {
       // Optimistically toggle the favorite flag
@@ -482,7 +506,7 @@ export function App() {
     receiveMessageAck,
     removeMessage,
     applyRemoteRead,
-    notifyIncomingMessage,
+    notifyIncomingMessage: notifyUnlessQuiet,
     isMentionOrDm,
     conversationNameFor,
   });

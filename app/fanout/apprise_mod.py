@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from app.fanout.base import FanoutModule, get_fanout_message_text
 from app.path_utils import split_path_hex
+from app.services.quiet_hours import QuietDigest, holds_message, quiet_now
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +207,26 @@ class AppriseModule(FanoutModule):
 
     service = "Apprise"
 
+    def __init__(self, config_id: str, config: dict, *, name: str = "") -> None:
+        super().__init__(config_id, config, name=name)
+        self._quiet = QuietDigest(self._deliver_quiet_summary)
+
+    async def stop(self) -> None:
+        await self._quiet.stop()
+
+    @property
+    def _follows_quiet_hours(self) -> bool:
+        """On unless unticked, for a Discord mirror and the like that should run all night."""
+        return self.config.get("quiet_hours", True) is not False
+
+    async def _deliver_quiet_summary(self, text: str) -> None:
+        await self._deliver(
+            self.config.get("urls", ""),
+            f"RemoteTerm: {text}",
+            preserve_identity=self.config.get("preserve_identity", True),
+            markdown=False,
+        )
+
     async def on_message(self, data: dict) -> None:
         # Skip outgoing messages by default. Operators can opt in when they
         # want RemoteTerm-originated manual/bot sends mirrored to Apprise.
@@ -228,6 +249,11 @@ class AppriseModule(FanoutModule):
                 data.get("text") or "", self.config.get("keywords"), data.get("sender_name")
             )
         ):
+            return
+
+        if self._follows_quiet_hours and await holds_message(data):
+            if not data.get("outgoing"):
+                self._quiet.add_message(data)
             return
 
         preserve_identity = self.config.get("preserve_identity", True)
@@ -279,6 +305,9 @@ class AppriseModule(FanoutModule):
         urls = self.config.get("urls", "")
         message = str(data.get("message") or "").strip()
         if not urls or not urls.strip() or not message:
+            return
+        if self._follows_quiet_hours and await quiet_now():
+            self._quiet.add_alert(message)
             return
         prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "
         await self._deliver(

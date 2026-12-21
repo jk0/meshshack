@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from app.models import (
     CONTACT_TYPE_REPEATER,
     AclEntry,
+    BatteryForecast,
     CommandRequest,
     CommandResponse,
     Contact,
@@ -35,6 +36,7 @@ from app.routers.server_control import (
     require_server_capable_contact,
     send_contact_cli_command,
 )
+from app.services.battery_forecast import get_battery_forecast
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.websocket import spawn_background
 
@@ -207,6 +209,14 @@ async def repeater_telemetry_history(public_key: str) -> list[TelemetryHistoryEn
     since = int(time.time()) - 30 * 86400
     rows = await RepeaterTelemetryRepository.get_history(contact.public_key, since)
     return [TelemetryHistoryEntry(**row) for row in rows]
+
+
+@router.get("/{public_key}/repeater/battery-forecast", response_model=BatteryForecast)
+async def repeater_battery_forecast(public_key: str) -> BatteryForecast:
+    """Estimate where a repeater's battery is heading (read-only, no radio access)."""
+    contact = await _resolve_contact_or_404(public_key)
+    _require_repeater(contact)
+    return await get_battery_forecast(contact.public_key)
 
 
 @router.post("/{public_key}/repeater/lpp-telemetry", response_model=RepeaterLppTelemetryResponse)

@@ -8,16 +8,17 @@ incoming message arrives.
 import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass
 
 from pywebpush import WebPushException
 
-from app.models import CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM
 from app.push.send import send_push
 from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.channels import ChannelRepository
 from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
+from app.services.quiet_hours import QuietDigest, holds_message, message_kind
 
 logger = logging.getLogger(__name__)
 
@@ -36,34 +37,12 @@ def _state_key_for_message(data: dict) -> str:
 async def _is_pushed_mention(data: dict) -> bool:
     """With "Notify me of mentions and DMs" on: a mention of this radio in any
     channel or room, or any direct message from a person (not a repeater)."""
-    msg_type = data.get("type")
-    if msg_type not in ("CHAN", "PRIV"):
-        return False
-    from app.repository import ContactRepository
-    from app.repository.messages import mention_terms_for, message_body
-    from app.routers.messages import current_radio_name
-
     try:
         settings = await AppSettingsRepository.get()
     except Exception:
         logger.debug("Push dispatch: failed to load settings", exc_info=True)
         return False
-    if not settings.push_mentions:
-        return False
-
-    if msg_type == "PRIV":
-        try:
-            contact = await ContactRepository.get_by_key(data.get("conversation_key") or "")
-        except Exception:
-            contact = None
-        if contact is not None and contact.type == CONTACT_TYPE_REPEATER:
-            return False
-        if contact is None or contact.type != CONTACT_TYPE_ROOM:
-            return True  # a DM
-
-    text = message_body(data.get("text"), data.get("sender_name")).lower()
-    terms = mention_terms_for(current_radio_name(), settings.watch_words)
-    return any(term.lower() in text for term in terms)
+    return settings.push_mentions and await message_kind(data, settings) is not None
 
 
 def is_room_post(data: dict) -> bool:
@@ -155,6 +134,7 @@ class PushManager:
         self._last_sent: dict[str, float] = {}
         self._urgent_sent: dict[str, list[float]] = {}
         self._held: dict[str, _Held] = {}
+        self._quiet = QuietDigest(self._deliver_quiet_summary)
 
     def _hold(self, state_key: str, payload: str, now: float, *, urgent: bool = False) -> bool:
         """True when this message waits for the conversation's cooldown to end."""
@@ -241,10 +221,25 @@ class PushManager:
                 room_name = room.name if room else None
             except Exception:
                 logger.debug("Push dispatch: failed to look up room name", exc_info=True)
+        if await holds_message(data):
+            self._quiet.add_message({**data, "sender_name": room_name or data.get("sender_name")})
+            return
         payload = _build_payload(data, room_name)
         if self._hold(state_key, payload, asyncio.get_running_loop().time(), urgent=urgent):
             return
         await self._deliver(payload)
+
+    async def _deliver_quiet_summary(self, text: str) -> None:
+        await self._deliver(
+            json.dumps(
+                {
+                    "title": "While it was quiet",
+                    "body": text,
+                    "tag": f"meshcore-quiet-{int(time.time())}",
+                    "url_hash": "",
+                }
+            )
+        )
 
     async def _deliver(self, payload: str) -> None:
         """Send one notification payload to every subscribed device."""

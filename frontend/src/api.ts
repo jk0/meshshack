@@ -47,6 +47,7 @@ import type {
   ChannelActivityResponse,
   RepeaterStatusResponse,
   RoomKeepAliveResponse,
+  BatteryForecast,
   TelemetryHistoryEntry,
   TelemetrySchedule,
   TrackedTelemetryContactsResponse,
@@ -637,6 +638,8 @@ export const api = {
     fetchJson<RepeaterLppTelemetryResponse>(`/contacts/${publicKey}/repeater/lpp-telemetry`, {
       method: 'POST',
     }),
+  repeaterBatteryForecast: (publicKey: string) =>
+    fetchJson<BatteryForecast>(`/contacts/${publicKey}/repeater/battery-forecast`),
   repeaterTelemetryHistory: (publicKey: string) =>
     fetchJson<TelemetryHistoryEntry[]>(`/contacts/${publicKey}/repeater/telemetry-history`),
   // Contact telemetry (universal, any contact type)

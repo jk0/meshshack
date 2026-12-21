@@ -336,6 +336,7 @@ def _validate_apprise_config(config: dict) -> None:
     config["markdown_format"] = bool(config.get("markdown_format", True))
     config["include_outgoing"] = bool(config.get("include_outgoing", False))
     config["alerts"] = bool(config.get("alerts", False))
+    config["quiet_hours"] = bool(config.get("quiet_hours", True))
     _validate_mention_filters(config)
 
 
@@ -348,6 +349,7 @@ def _validate_push_config(config: dict, credentials: dict[str, str]) -> None:
         config[field] = value.strip()
     config["include_outgoing"] = bool(config.get("include_outgoing", False))
     config["alerts"] = bool(config.get("alerts", False))
+    config["quiet_hours"] = bool(config.get("quiet_hours", True))
     _validate_mention_filters(config)
 
 
