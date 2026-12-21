@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.17] - 2026-12-21
 
 * Feature: tapping a picture or GIF in a chat shows it full size over a darkened page. Tap anywhere or press Escape to close it; Cmd/Ctrl-click still opens the link
 
