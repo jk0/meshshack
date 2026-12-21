@@ -1,3 +1,10 @@
+## [3.31.0+jk0.11] - 2026-12-20
+
+* Feature: display settings are kept on the server, so every browser and device shares them: theme, font size, GIFs and reactions, text replacements, sidebar, map and visualizer options, notification bells and the rest. Settings a browser already has are uploaded the first time it opens this version. Drafts and remembered passwords stay on each device
+* Feature: the press-and-hold (or right-click) menu on a message starts with the six quick reactions, so phones can react too
+* Feature: an emoji button beside the paperclip, with 40 common emoji (3 to 4 bytes each) and the ones used lately first. Hidden on phones, which have an emoji key
+* Feature: dragging a file over RemoteTerm tints the window and shows "Drop to attach"
+
 ## [3.31.0+jk0.10] - 2026-12-20
 
 * Feature: attachments now go to qu.ax instead of catbox.moe, which does not answer from some networks. Files are anonymous, never expire, and get a short qu.ax link. Pictures show in the chat: the server fetches them from qu.ax (qu.ax only serves pictures to its own pages), so qu.ax never sees who reads. Other files show as a link
