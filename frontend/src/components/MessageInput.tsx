@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { Loader2, Paperclip } from 'lucide-react';
+import { Loader2, Paperclip, Upload } from 'lucide-react';
 import { api } from '../api';
 import { Button } from './ui/button';
 import { QuickReplyMenu } from './QuickReplyMenu';
@@ -291,22 +291,50 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
 
   // A file dropped anywhere on the open conversation is attached, unless
   // something under the pointer already took the drop.
+  // While files are dragged over the page, an overlay says a drop will attach
+  // them. Enter and leave fire for every element crossed, so count them.
+  const [draggingFiles, setDraggingFiles] = useState(false);
   useEffect(() => {
     if (disabled) return;
+    let depth = 0;
     const hasFiles = (e: globalThis.DragEvent) => !!e.dataTransfer?.types?.includes('Files');
+    const reset = () => {
+      depth = 0;
+      setDraggingFiles(false);
+    };
+    const onDragEnter = (e: globalThis.DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth += 1;
+      setDraggingFiles(true);
+    };
+    const onDragLeave = (e: globalThis.DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) reset();
+    };
     const onDragOver = (e: globalThis.DragEvent) => {
       if (!e.defaultPrevented && hasFiles(e)) e.preventDefault();
     };
     const onDrop = (e: globalThis.DragEvent) => {
+      reset();
       if (e.defaultPrevented || !hasFiles(e)) return;
       e.preventDefault();
       if (e.dataTransfer?.files.length) attachFiles(e.dataTransfer.files);
     };
+    document.addEventListener('dragenter', onDragEnter);
+    document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('drop', onDrop);
+    window.addEventListener('dragend', reset);
+    window.addEventListener('blur', reset);
     return () => {
+      document.removeEventListener('dragenter', onDragEnter);
+      document.removeEventListener('dragleave', onDragLeave);
       document.removeEventListener('dragover', onDragOver);
       document.removeEventListener('drop', onDrop);
+      window.removeEventListener('dragend', reset);
+      window.removeEventListener('blur', reset);
+      reset();
     };
   }, [attachFiles, disabled]);
 
@@ -323,6 +351,20 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
       onSubmit={handleSubmit}
       autoComplete="off"
     >
+      {draggingFiles && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-primary/10 p-4 backdrop-brightness-110"
+        >
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary text-primary">
+            <Upload className="h-10 w-10" aria-hidden="true" />
+            <span className="text-lg font-semibold">Drop to attach</span>
+            <span className="text-sm text-muted-foreground">
+              Uploaded to qu.ax; anyone with the link can open it
+            </span>
+          </div>
+        </div>
+      )}
       <div className="flex gap-2 items-end">
         <textarea
           ref={textareaRef}

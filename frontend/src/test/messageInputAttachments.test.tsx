@@ -166,3 +166,43 @@ describe('MessageInput replyTo', () => {
     expect(input.value).toBe('@[Alice] see you there');
   });
 });
+
+describe('MessageInput drop overlay', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  function drag(type: 'dragEnter' | 'dragLeave' | 'drop', target: Element, files: File[] = []) {
+    fireEvent[type](target, { dataTransfer: { types: ['Files'], files } });
+  }
+
+  it('shows while files are dragged over the page and goes away on leave or drop', async () => {
+    upload.mockResolvedValue({ url: 'https://qu.ax/Ov3r', size: 4 });
+    const { input } = renderInput();
+    expect(screen.queryByText('Drop to attach')).toBeNull();
+
+    drag('dragEnter', document.body);
+    drag('dragEnter', input); // crossing into a child element
+    expect(screen.getByText('Drop to attach')).toBeTruthy();
+
+    drag('dragLeave', document.body); // still over the input
+    expect(screen.getByText('Drop to attach')).toBeTruthy();
+    drag('dragLeave', input);
+    expect(screen.queryByText('Drop to attach')).toBeNull();
+
+    drag('dragEnter', document.body);
+    expect(screen.getByText('Drop to attach')).toBeTruthy();
+    drag('drop', document.body, [photo()]);
+    expect(screen.queryByText('Drop to attach')).toBeNull();
+    await waitFor(() => expect(input.value).toBe('https://qu.ax/Ov3r'));
+  });
+
+  it('ignores dragging text, not files', () => {
+    renderInput();
+
+    fireEvent.dragEnter(document.body, { dataTransfer: { types: ['text/plain'], files: [] } });
+
+    expect(screen.queryByText('Drop to attach')).toBeNull();
+  });
+});
