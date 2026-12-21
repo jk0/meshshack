@@ -1,18 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { ContactInfoPane } from '../components/ContactInfoPane';
 import type { Contact, ContactAnalytics } from '../types';
 
-const { getContactAnalytics, contactTelemetryHistory } = vi.hoisted(() => ({
-  getContactAnalytics: vi.fn(),
-  contactTelemetryHistory: vi.fn(),
-}));
+const { getContactAnalytics, contactTelemetryHistory, requestContactTelemetry } = vi.hoisted(
+  () => ({
+    getContactAnalytics: vi.fn(),
+    contactTelemetryHistory: vi.fn(),
+    requestContactTelemetry: vi.fn(),
+  })
+);
 
 vi.mock('../api', () => ({
   api: {
     getContactAnalytics,
     contactTelemetryHistory,
+    requestContactTelemetry,
   },
   isAbortError: () => false,
 }));
@@ -327,5 +331,33 @@ describe('ContactInfoPane', () => {
 
     rerender(<ContactInfoPane {...baseProps} contactKey={repeater.public_key} />);
     expect(screen.queryByRole('button', { name: 'Open repeater' })).toBeNull();
+  });
+
+  it('ignores a telemetry answer for a contact the pane has left', async () => {
+    const alice = createContact();
+    const bob = createContact({ public_key: 'BB'.repeat(32), name: 'Bob' });
+    getContactAnalytics.mockImplementation(async (query: { publicKey?: string }) =>
+      createAnalytics(query.publicKey === bob.public_key ? bob : alice)
+    );
+    let answer: (value: unknown) => void = () => {};
+    requestContactTelemetry.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const { rerender } = render(<ContactInfoPane {...baseProps} contactKey={alice.public_key} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Request' }));
+    rerender(<ContactInfoPane {...baseProps} contactKey={bob.public_key} />);
+    await screen.findByText(bob.public_key);
+    await act(async () =>
+      answer({
+        telemetry_history: [
+          {
+            timestamp: 1,
+            data: { lpp_sensors: [{ channel: 1, type_name: 'temperature', value: 20 }] },
+          },
+        ],
+      })
+    );
+    expect(screen.getByText('Not yet fetched')).toBeInTheDocument();
+    // Its own request is not stuck on the other one's.
+    expect(screen.getByRole('button', { name: 'Request' })).toBeEnabled();
   });
 });

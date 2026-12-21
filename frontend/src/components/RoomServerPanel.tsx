@@ -282,8 +282,8 @@ export function RoomServerPanel({
   // Mirrors loginLoading for effects that run before its state update renders.
   const loginInFlightRef = useRef(false);
   const performLogin = useCallback(
-    async (nextPassword: string, method: 'password' | 'blank') => {
-      if (loginLoading) return;
+    async (nextPassword: string, method: 'password' | 'blank'): Promise<boolean> => {
+      if (loginLoading) return false;
 
       const attempt = ++loginAttemptRef.current;
       loginInFlightRef.current = true;
@@ -294,14 +294,14 @@ export function RoomServerPanel({
       const sentAt = Date.now();
       try {
         const result = await api.roomLogin(contact.public_key, nextPassword);
-        if (attempt !== loginAttemptRef.current) return;
+        if (attempt !== loginAttemptRef.current) return false;
         const loginAttempt = buildServerLoginAttemptFromResponse(method, result, 'room server');
         setLastLoginAttempt({ ...loginAttempt, at: sentAt });
         if (!result.authenticated && result.status !== 'timeout') {
           // The room answered and said no: back to the form with its reason.
           setAuthenticated(false);
           setLoginError(loginAttempt.details ?? loginAttempt.summary);
-          return;
+          return false;
         }
         setAuthenticated(true);
         // A lost reply is the usual timeout on a busy mesh; remember the room
@@ -317,8 +317,9 @@ export function RoomServerPanel({
         const keepaliveAt = Date.now();
         saveLastSync(contact.public_key, keepaliveAt, LAST_KEEPALIVE_KEY_PREFIX);
         lastKeepaliveInTab.set(contact.public_key, keepaliveAt);
+        return true;
       } catch (err) {
-        if (attempt !== loginAttemptRef.current) return;
+        if (attempt !== loginAttemptRef.current) return false;
         const message = err instanceof Error ? err.message : 'Unknown error';
         setLastLoginAttempt({
           ...buildServerLoginAttemptFromError(method, message, 'room server'),
@@ -326,6 +327,7 @@ export function RoomServerPanel({
         });
         setAuthenticated(true);
         setLoginError(message);
+        return true;
       } finally {
         if (attempt === loginAttemptRef.current) {
           loginInFlightRef.current = false;
@@ -345,8 +347,8 @@ export function RoomServerPanel({
 
   const handleLogin = useCallback(
     async (nextPassword: string) => {
-      await performLogin(nextPassword, 'password');
-      persistAfterLogin(nextPassword);
+      // A password the room refused, or a cancelled attempt, is not worth keeping.
+      if (await performLogin(nextPassword, 'password')) persistAfterLogin(nextPassword);
     },
     [performLogin, persistAfterLogin]
   );

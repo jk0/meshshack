@@ -1,6 +1,6 @@
+import { copyWithToast } from '../utils/copyText';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, ChevronsLeftRight, Globe2, Info, Route, Star, Trash2 } from 'lucide-react';
-import { toast } from './ui/sonner';
 import { DirectTraceIcon } from './DirectTraceIcon';
 import { ExportConversationButton } from './ExportConversationButton';
 import { ContactPathDiscoveryModal } from './ContactPathDiscoveryModal';
@@ -256,8 +256,8 @@ export function ChatHeader({
                   onKeyDown={handleKeyboardActivate}
                   onClick={(e) => {
                     e.stopPropagation();
-                    navigator.clipboard.writeText(conversation.id);
-                    toast.success(
+                    void copyWithToast(
+                      conversation.id,
                       conversation.type === 'channel'
                         ? 'Channel key copied!'
                         : 'Contact key copied!'

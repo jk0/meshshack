@@ -81,10 +81,21 @@ NO_RADIO_RESPONSE_AFTER_SEND_DETAIL = (
 )
 
 
+# A channel message is stored anyway: if it did go out, a repeat of it counts as
+# its echo instead of arriving as a message from yourself. The web app matches
+# "stays in the chat" to leave the composer empty.
+UNCONFIRMED_CHANNEL_SEND_DETAIL = (
+    f"{NO_RADIO_RESPONSE_AFTER_SEND_DETAIL} It stays in the chat, where you can resend it."
+)
+
+
 def may_have_been_sent(exc: Exception) -> bool:
     """True when the radio took the message but never said whether it went out.
     Sending it again on its own could put it on the air twice."""
-    return isinstance(exc, HTTPException) and exc.detail == NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+    return isinstance(exc, HTTPException) and exc.detail in (
+        NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
+        UNCONFIRMED_CHANNEL_SEND_DETAIL,
+    )
 
 
 TrackAckFn = Callable[[str, int, int], bool]
@@ -632,7 +643,15 @@ async def _run_direct_message_retries(
         _broadcast_dm_delivery(message_id, "retrying", attempt + 1)
 
         try:
-            async with radio_manager.radio_operation("retry_direct_message") as mc:
+            # Paced like any send: a retry on top of another message loses both.
+            async with (
+                paced_send() as sent_ids,
+                radio_manager.radio_operation("retry_direct_message") as mc,
+            ):
+                sent_ids.append(message_id)
+                # The ACK may have come while this waited its turn.
+                if await _is_message_acked(message_id=message_id):
+                    return
                 contact_data = contact.to_radio_dict()
                 add_result = await mc.commands.add_contact(contact_data)
                 if add_result.type == EventType.ERROR:
@@ -1006,6 +1025,9 @@ async def send_channel_message_to_channel(
     ``flood_scope_override`` is forwarded to the scoped send: a region name
     scopes this send, an empty string forces unscoped flood, and ``SCOPE_UNSET``
     falls back to the channel's persisted override.
+
+    When the radio never says whether the message went out, the row is kept and
+    this raises ``UNCONFIRMED_CHANNEL_SEND_DETAIL``.
     """
     sent_at: int | None = None
     sender_timestamp: int | None = None
@@ -1013,6 +1035,7 @@ async def send_channel_message_to_channel(
     our_public_key: str | None = None
     text_with_sender = text
     outgoing_message = None
+    unconfirmed = False
 
     try:
         async with radio_manager.radio_operation("send_channel_message") as mc:
@@ -1046,31 +1069,29 @@ async def send_channel_message_to_channel(
                     detail="Failed to store outgoing message - unexpected duplicate",
                 )
 
-            result = await send_channel_message_with_effective_scope(
-                mc=mc,
-                channel=channel,
-                channel_key=channel_key_upper,
-                key_bytes=key_bytes,
-                text=text,
-                timestamp_bytes=timestamp_bytes,
-                action_label="sending message",
-                radio_manager=radio_manager,
-                temp_radio_slot=temp_radio_slot,
-                error_broadcast_fn=error_broadcast_fn,
-                flood_scope_override=flood_scope_override,
-            )
-
-            if result is None:
-                logger.warning(
-                    "No response from radio after channel send to %s; send outcome is unknown",
-                    channel.name,
+            try:
+                result = await send_channel_message_with_effective_scope(
+                    mc=mc,
+                    channel=channel,
+                    channel_key=channel_key_upper,
+                    key_bytes=key_bytes,
+                    text=text,
+                    timestamp_bytes=timestamp_bytes,
+                    action_label="sending message",
+                    radio_manager=radio_manager,
+                    temp_radio_slot=temp_radio_slot,
+                    error_broadcast_fn=error_broadcast_fn,
+                    flood_scope_override=flood_scope_override,
                 )
-                raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
-
-            if result.type == EventType.ERROR:
-                raise HTTPException(
-                    status_code=422, detail=f"Failed to send message: {result.payload}"
-                )
+            except HTTPException as exc:
+                if not may_have_been_sent(exc):
+                    raise
+                unconfirmed = True
+            else:
+                if result.type == EventType.ERROR:
+                    raise HTTPException(
+                        status_code=422, detail=f"Failed to send message: {result.payload}"
+                    )
     except Exception:
         if outgoing_message is not None:
             await MessageRepository.delete_by_id(outgoing_message.id)
@@ -1115,6 +1136,8 @@ async def send_channel_message_to_channel(
     except Exception:
         logger.error("Echo watchdog setup failed", exc_info=True)
 
+    if unconfirmed:
+        raise HTTPException(status_code=422, detail=UNCONFIRMED_CHANNEL_SEND_DETAIL)
     return outgoing_message
 
 
@@ -1145,6 +1168,7 @@ async def resend_channel_message_record(
     resend_public_key: str | None = None
     radio_name = ""
     new_message = None
+    unconfirmed = False
     stored_text = message.text
 
     try:
@@ -1180,29 +1204,29 @@ async def resend_channel_message_record(
                         detail="Failed to store resent message - unexpected duplicate",
                     )
 
-            result = await send_channel_message_with_effective_scope(
-                mc=mc,
-                channel=channel,
-                channel_key=message.conversation_key,
-                key_bytes=key_bytes,
-                text=text_to_send,
-                timestamp_bytes=timestamp_bytes,
-                action_label="resending message",
-                radio_manager=radio_manager,
-                temp_radio_slot=temp_radio_slot,
-                error_broadcast_fn=error_broadcast_fn,
-            )
-            if result is None:
-                logger.warning(
-                    "No response from radio after channel resend to %s; send outcome is unknown",
-                    channel.name,
+            try:
+                result = await send_channel_message_with_effective_scope(
+                    mc=mc,
+                    channel=channel,
+                    channel_key=message.conversation_key,
+                    key_bytes=key_bytes,
+                    text=text_to_send,
+                    timestamp_bytes=timestamp_bytes,
+                    action_label="resending message",
+                    radio_manager=radio_manager,
+                    temp_radio_slot=temp_radio_slot,
+                    error_broadcast_fn=error_broadcast_fn,
                 )
-                raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
-            if result.type == EventType.ERROR:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Failed to resend message: {result.payload}",
-                )
+            except HTTPException as exc:
+                if not may_have_been_sent(exc):
+                    raise
+                unconfirmed = True
+            else:
+                if result.type == EventType.ERROR:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Failed to resend message: {result.payload}",
+                    )
     except Exception:
         if new_message is not None:
             await MessageRepository.delete_by_id(new_message.id)
@@ -1232,6 +1256,8 @@ async def resend_channel_message_record(
             channel_name=channel.name,
         )
         broadcast_message(message=new_message, broadcast_fn=broadcast_fn)
+        if unconfirmed:
+            raise HTTPException(status_code=422, detail=UNCONFIRMED_CHANNEL_SEND_DETAIL)
 
         logger.info(
             "Resent channel message %d as new message %d to %s",
@@ -1245,5 +1271,7 @@ async def resend_channel_message_record(
             message=new_message,
         )
 
+    if unconfirmed:
+        raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
     logger.info("Resent channel message %d to %s", message.id, channel.name)
     return ResendChannelMessageResponse(status="ok", message_id=message.id)

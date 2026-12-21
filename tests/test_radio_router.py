@@ -182,6 +182,31 @@ class TestUpdateRadioConfig:
         assert result == expected
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("command", "update"),
+        [
+            ("set_name", {"name": "New"}),
+            ("set_coords", {"lat": 1.0}),
+            ("set_tx_power", {"tx_power": 10}),
+            ("set_radio", {"radio": {"freq": 910.5, "bw": 62.5, "sf": 7, "cr": 5}}),
+        ],
+    )
+    async def test_says_when_the_radio_refuses_a_setting(self, command, update):
+        mc = _mock_meshcore_with_info()
+        mc.commands.send_device_query = AsyncMock(
+            return_value=_radio_result(EventType.DEVICE_INFO, {"repeat": False})
+        )
+        setattr(mc.commands, command, AsyncMock(return_value=_radio_result(EventType.ERROR)))
+        with (
+            patch("app.routers.radio.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            patch("app.routers.radio.sync_radio_time", new_callable=AsyncMock),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await update_radio_config(RadioConfigUpdate(**update))
+        assert exc.value.status_code == 422
+
+    @pytest.mark.asyncio
     async def test_updates_advert_location_source(self):
         mc = _mock_meshcore_with_info()
         expected = RadioConfigResponse(
@@ -333,6 +358,16 @@ class TestPrivateKeyImport:
                 await set_private_key(PrivateKeyUpdate(private_key="not-hex"))
 
         assert exc.value.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_rejects_a_key_of_the_wrong_length(self):
+        mc = _mock_meshcore_with_info()
+        with patch("app.routers.radio.radio_manager.require_connected", return_value=mc):
+            with pytest.raises(HTTPException) as exc:
+                await set_private_key(PrivateKeyUpdate(private_key="aa" * 32))
+
+        assert exc.value.status_code == 400
+        mc.commands.import_private_key.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_returns_500_on_radio_error(self):

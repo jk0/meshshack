@@ -35,6 +35,7 @@ describe('scheduled messages', () => {
       conversation_key: target.key,
       text: 'Net check-in',
       repeat: 'weekly',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     expect(body.send_at).toBeGreaterThan(Date.now() / 1000);
   });

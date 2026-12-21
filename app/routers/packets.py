@@ -282,7 +282,7 @@ async def check_packet_reach(packet_id: int) -> PacketReach:
             corescope_url=settings.reach_corescope_url,
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/decrypt/historical", response_model=DecryptResult)

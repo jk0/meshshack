@@ -5,6 +5,8 @@ import { MapView } from '../components/MapView';
 import type { Contact } from '../types';
 import { COVERAGE_BUCKETS, COVERAGE_UNKNOWN_COLOR } from '../utils/coverage';
 
+const { setView } = vi.hoisted(() => ({ setView: vi.fn() }));
+
 vi.mock('react-leaflet', () => {
   const BaseLayer = ({
     children,
@@ -30,11 +32,12 @@ vi.mock('react-leaflet', () => {
     Polyline: () => null,
     LayersControl: LayersControlMock,
     useMap: () => ({
-      setView: vi.fn(),
+      setView,
       fitBounds: vi.fn(),
       setMaxZoom: vi.fn(),
       setZoom: vi.fn(),
       getZoom: vi.fn(() => 2),
+      getContainer: () => document.body,
     }),
     useMapEvents: () => null,
   };
@@ -117,12 +120,18 @@ describe('MapView', () => {
       first_seen: null,
     };
 
-    render(<MapView contacts={[contact]} focusedKey={contact.public_key} />);
+    setView.mockClear();
+    const { rerender } = render(<MapView contacts={[contact]} focusedKey={contact.public_key} />);
 
     expect(
       screen.getByText(/showing 1 contact heard in the last 7 days plus the focused contact/i)
     ).toBeInTheDocument();
     expect(screen.getByText('Last heard: Never heard by this server')).toBeInTheDocument();
+
+    // A new position must not pull the map back while someone looks around.
+    expect(setView).toHaveBeenCalledTimes(1);
+    rerender(<MapView contacts={[{ ...contact, lat: 41 }]} focusedKey={contact.public_key} />);
+    expect(setView).toHaveBeenCalledTimes(1);
   });
 
   it('invokes onSelectContact when the popup name is clicked', () => {

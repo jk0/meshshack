@@ -15,6 +15,7 @@ import {
 
 import { cn } from '@/lib/utils';
 import { saveMessage, useSavedMessageIds } from '../stores/savedMessagesStore';
+import { copyText } from '../utils/copyText';
 import { messageLinkUrl } from '../utils/messageLink';
 import { QUICK_EMOJIS } from '../utils/meshcoreOpenPayloads';
 import { Button } from './ui/button';
@@ -156,11 +157,10 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
     action();
   };
 
-  const copyText = (text: string, what: 'text' | 'link' = 'text') => {
-    void navigator.clipboard
-      ?.writeText(text)
-      .then(() => onCopied?.(what))
-      .catch(() => {});
+  const copy = (text: string, what: 'text' | 'link' = 'text') => {
+    void copyText(text).then((copied) => {
+      if (copied) onCopied?.(what);
+    });
   };
 
   const target = state?.target ?? null;
@@ -200,7 +200,7 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
               ))}
             </div>
           )}
-          <MenuItem icon={<Copy className="h-4 w-4" />} onSelect={run(() => copyText(target.text))}>
+          <MenuItem icon={<Copy className="h-4 w-4" />} onSelect={run(() => copy(target.text))}>
             Copy text
           </MenuItem>
           {target.onQuote && (
@@ -215,7 +215,7 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
           )}
           <MenuItem
             icon={<Link className="h-4 w-4" />}
-            onSelect={run(() => copyText(messageLinkUrl(target.messageId), 'link'))}
+            onSelect={run(() => copy(messageLinkUrl(target.messageId), 'link'))}
           >
             Copy link
           </MenuItem>

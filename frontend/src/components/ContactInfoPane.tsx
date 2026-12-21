@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { copyWithToast } from '../utils/copyText';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSavedSetting } from '../hooks/useSavedSetting';
 import {
@@ -45,7 +46,7 @@ import { getMapFocusHash } from '../utils/urlHash';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { ContactAvatar } from './ContactAvatar';
 import { Button } from './ui/button';
-import { LppSensorRow, formatLppLabel } from './repeater/repeaterPaneShared';
+import { LppSensorRow, formatLppLabel, lppChartUnit } from './repeater/repeaterPaneShared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { toast } from './ui/sonner';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
@@ -166,6 +167,11 @@ export function ContactInfoPane({
     };
   }, [contactKey, isNameOnly, nameOnlyValue]);
 
+  // The pane may have moved to another contact by the time the radio answers.
+  const contactKeyRef = useRef(contactKey);
+  contactKeyRef.current = contactKey;
+  useEffect(() => setTelemetryLoading(false), [contactKey]);
+
   // Load telemetry history when pane opens for a contact
   useEffect(() => {
     if (!contactKey || isNameOnly) {
@@ -191,13 +197,13 @@ export function ContactInfoPane({
     setTelemetryLoading(true);
     try {
       const result = await api.requestContactTelemetry(contactKey);
-      setTelemetryHistory(result.telemetry_history);
+      if (contactKeyRef.current === contactKey) setTelemetryHistory(result.telemetry_history);
     } catch (err) {
-      if (!isAbortError(err)) {
+      if (!isAbortError(err) && contactKeyRef.current === contactKey) {
         toast.error(err instanceof Error ? err.message : 'Failed to fetch telemetry');
       }
     } finally {
-      setTelemetryLoading(false);
+      if (contactKeyRef.current === contactKey) setTelemetryLoading(false);
     }
   }, [contactKey, isNameOnly]);
 
@@ -352,8 +358,7 @@ export function ContactInfoPane({
                     tabIndex={0}
                     onKeyDown={handleKeyboardActivate}
                     onClick={() => {
-                      navigator.clipboard.writeText(contact.public_key);
-                      toast.success('Public key copied!');
+                      void copyWithToast(contact.public_key, 'Public key copied!');
                     }}
                     title="Click to copy"
                   >
@@ -1095,7 +1100,11 @@ function ContactTelemetrySection({
     }
     return Array.from(seen.entries()).map(([key, info], i) => ({
       key,
-      label: formatLppLabel(info.type_name),
+      label:
+        formatLppLabel(info.type_name) +
+        (Array.from(seen.values()).filter((other) => other.type_name === info.type_name).length > 1
+          ? ` ${info.channel}`
+          : ''),
       color: LPP_CHART_COLORS[i % LPP_CHART_COLORS.length],
       ...info,
     }));
@@ -1125,13 +1134,17 @@ function ContactTelemetrySection({
         );
         return {
           time: e.timestamp,
-          value: sensor && typeof sensor.value === 'number' ? sensor.value : null,
+          value:
+            sensor && typeof sensor.value === 'number'
+              ? lppChartUnit(series.type_name, sensor.value, distanceUnit).value
+              : null,
         };
       })
       .filter((d) => d.value !== null);
-  }, [telemetryHistory, activeMetric, sensorSeries]);
+  }, [telemetryHistory, activeMetric, sensorSeries, distanceUnit]);
 
   const activeSeries = sensorSeries.find((s) => s.key === activeMetric);
+  const chartUnit = activeSeries ? lppChartUnit(activeSeries.type_name, 0, distanceUnit).unit : '';
 
   return (
     <div className="px-5 py-3 border-b border-border">
@@ -1268,6 +1281,10 @@ function ContactTelemetrySection({
                         <RechartsTooltip
                           {...TOOLTIP_STYLE}
                           labelFormatter={(t) => new Date(Number(t) * 1000).toLocaleString()}
+                          formatter={(value) => [
+                            `${Number(Number(value).toFixed(2))} ${chartUnit}`.trim(),
+                            activeSeries.label,
+                          ]}
                         />
                         <Area
                           type="monotone"

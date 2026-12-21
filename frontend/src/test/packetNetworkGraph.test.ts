@@ -7,6 +7,7 @@ import {
   ingestPacketIntoPacketNetwork,
   projectCanonicalPath,
   projectPacketNetwork,
+  prunePacketNetworkState,
   snapshotNeighborIds,
 } from '../networkGraph/packetNetworkGraph';
 import { buildLinkKey } from '../utils/visualizerUtils';
@@ -551,5 +552,58 @@ describe('packetNetworkGraph', () => {
     expect(collapsed.links.has('323232323232->aaaaaaaaaaaa')).toBe(true);
     expect(separated.renderedNodeIds.has('?32')).toBe(true);
     expect(separated.links.has('?32->aaaaaaaaaaaa')).toBe(true);
+  });
+
+  describe('own direct messages and old paths', () => {
+    const me = 'ffffffffffff0000000000000000000000000000000000000000000000000000';
+    const alice = 'aaaaaaaaaaaa0000000000000000000000000000000000000000000000000000';
+    const context = () =>
+      buildPacketNetworkContext({
+        contacts: [createContact(alice, 'Alice')],
+        config: createConfig(me),
+        repeaterAdvertPaths: [],
+        splitAmbiguousByTraffic: false,
+        useAdvertPathHints: false,
+      });
+    const dm = (id: string, srcHash: string, dstHash: string) =>
+      packetFixtures.set(id, {
+        payloadType: PayloadType.TextMessage,
+        messageHash: id,
+        pathBytes: ['32'],
+        srcHash,
+        dstHash,
+        advertPubkey: null,
+        groupTextSender: null,
+        anonRequestPubkey: null,
+      });
+
+    it('knows its own direct message by the one key byte a packet carries', () => {
+      const state = createPacketNetworkState('Me');
+      dm('own-dm', 'FF', 'AA');
+      const result = ingestPacketIntoPacketNetwork(state, context(), createPacket('own-dm'));
+      expect(result?.canonicalPath[0]).toBe('self');
+      expect([...state.nodes.keys()].some((id) => id.startsWith('?ff'))).toBe(false);
+    });
+
+    it('keeps a path once however often it is heard, and forgets it when old', () => {
+      const state = createPacketNetworkState('Me');
+      dm('to-me', 'AA', 'FF');
+      for (let i = 0; i < 20; i++) {
+        ingestPacketIntoPacketNetwork(state, context(), {
+          ...createPacket('to-me'),
+          timestamp: 1_700_000_000 + i,
+        });
+      }
+      expect(state.observations.size).toBe(1);
+      const [observation] = state.observations.values();
+      expect(observation.activityAtMs).toBe((1_700_000_000 + 19) * 1000);
+
+      // The nodes stay busy with other traffic; the old path still goes.
+      for (const node of state.nodes.values()) node.lastActivity = 2_000_000_000_000;
+      expect(prunePacketNetworkState(state, 1_900_000_000_000)).toBe(true);
+      expect(state.observations.size).toBe(0);
+      expect(state.links.size).toBe(0);
+      expect(state.nodes.size).toBeGreaterThan(1);
+    });
   });
 });

@@ -174,7 +174,7 @@ describe('MessageInput', () => {
       const text = 'x'.repeat(157);
       fireEvent.change(getInput(), { target: { value: text } });
       // Rendered in both desktop and mobile variants
-      expect(screen.getAllByText(/likely truncated by radio/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/too long for one message/).length).toBeGreaterThan(0);
     });
 
     it('shows no warning for short messages', () => {
@@ -217,5 +217,23 @@ describe('MessageInput', () => {
           'Send command was issued to the radio, but no response was heard back. The message may or may not have sent successfully.',
       });
     });
+  });
+
+  it('accepts a message of exactly the longest length', () => {
+    renderInput({ conversationType: 'contact' });
+    fireEvent.change(getInput(), { target: { value: 'x'.repeat(156) } });
+    expect(screen.queryByText(/too long for one message/)).toBeNull();
+  });
+
+  it('leaves the box empty when an unconfirmed message stays in the chat', async () => {
+    const detail =
+      'Send command was issued to the radio, but no response was heard back. ' +
+      'It stays in the chat, where you can resend it.';
+    onSend.mockRejectedValueOnce(new Error(detail));
+    renderInput({ conversationType: 'channel', senderName: 'Me' });
+    fireEvent.change(getInput(), { target: { value: 'Hello' } });
+    fireEvent.click(getSendButton());
+    await vi.waitFor(() => expect(mockToast.error).toHaveBeenCalled());
+    expect(getInput().value).toBe('');
   });
 });

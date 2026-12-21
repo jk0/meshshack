@@ -11,8 +11,8 @@ or failed run is reported with a toast, and a repeating schedule moves on to
 its next time either way. A message the radio took without confirming is not
 retried, since it may already be on the air.
 
-Repeats step in fixed 24-hour (or 7-day) steps, so a repeat keeps its UTC
-time of day and moves by an hour, local time, across a daylight-saving change.
+Repeats keep their time of day in the time zone they were made in, across
+daylight-saving changes. One without a zone steps in fixed 24 hours.
 
 A direct message can instead wait until its contact is next heard (an advert or
 a message from it), which is when it is most likely to get through.
@@ -21,6 +21,8 @@ a message from it), which is when it is most likely to get through.
 import asyncio
 import logging
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
 
@@ -35,7 +37,7 @@ STARTUP_DELAY_SECONDS = 30
 MISSED_AFTER_SECONDS = 15 * 60
 # A contact heard this recently is still likely to be in reach.
 HEARD_WITHIN_SECONDS = 15 * 60
-REPEAT_SECONDS = {"daily": 86400, "weekly": 7 * 86400}
+REPEAT_DAYS = {"daily": 1, "weekly": 7}
 _ERROR_LIMIT = 300
 
 
@@ -54,11 +56,25 @@ def _error_text(exc: Exception) -> str:
 
 def next_occurrence(schedule: ScheduledMessage, now: int) -> int | None:
     """The first repeat time after `now`, or None for a one-off."""
-    step = REPEAT_SECONDS.get(schedule.repeat)
-    if step is None:
+    days = REPEAT_DAYS.get(schedule.repeat)
+    if days is None:
         return None
-    behind = max(0, now - schedule.next_at)
-    return schedule.next_at + (behind // step + 1) * step
+    elapsed = max(0, now - schedule.next_at) // (days * 86400)
+    try:
+        zone = ZoneInfo(schedule.timezone or "")
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return schedule.next_at + (elapsed + 1) * days * 86400
+    # Adding days to a local time keeps the time of day, whatever the clock did.
+    # A day without that time (the clock jumps over it) is skipped: sending an
+    # hour later would become the time of day kept from then on.
+    first = datetime.fromtimestamp(schedule.next_at, zone).replace(fold=0)
+    # A clock change inside the wait makes `elapsed` one repeat too many or too few.
+    steps = max(1, elapsed)
+    while True:
+        upcoming = int((first + timedelta(days=steps * days)).timestamp())
+        if upcoming > now and datetime.fromtimestamp(upcoming, zone).time() == first.time():
+            return upcoming
+        steps += 1
 
 
 async def _target_name(schedule: ScheduledMessage) -> str:

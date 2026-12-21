@@ -198,6 +198,11 @@ class TestParseExplicitHopRoute:
         with pytest.raises(ValueError, match="same width"):
             parse_explicit_hop_route("ae,f13e")
 
+    def test_rejects_more_hops_than_a_path_can_hold(self):
+        assert parse_explicit_hop_route(",".join(["ae"] * 63))[1] == 63
+        with pytest.raises(ValueError):
+            parse_explicit_hop_route(",".join(["ae"] * 64))
+
 
 class TestContactToRadioDictHashMode:
     """Test that Contact.to_radio_dict() preserves the stored direct-route hash mode."""

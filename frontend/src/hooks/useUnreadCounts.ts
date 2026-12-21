@@ -10,6 +10,7 @@ import {
 } from '../utils/conversationState';
 import type { Channel, Contact, Conversation, Message, UnreadCounts } from '../types';
 import { takePrefetchOrFetch } from '../prefetch';
+import { isPageInView } from '../utils/pageInView';
 
 /** How long to gather messages arriving in the open conversation before one mark-read. */
 const ACTIVE_READ_DELAY_MS = 1000;
@@ -70,13 +71,18 @@ export function useUnreadCounts(
   // The open conversation the user marked unread: leaving it keeps it unread.
   const keepUnreadKeyRef = useRef<string | null>(null);
 
+  // The open conversation when messages came in while the page was out of view:
+  // unread until the user comes back to it.
+  const unseenKeyRef = useRef<string | null>(null);
+
   // Apply unreads data to state, filtering out the active conversation
   // (the user is already viewing it, so its count should stay at 0).
   const applyUnreads = useCallback((data: UnreadCounts) => {
     const ac = activeConvRef.current;
     const viewedKey = isUnreadTrackedConversation(ac) ? getStateKey(ac.type, ac.id) : null;
-    // A conversation marked unread by hand keeps its server count while open.
-    const activeKey = viewedKey !== keepUnreadKeyRef.current ? viewedKey : null;
+    // A conversation marked unread by hand keeps its server count while open,
+    // and so does one that is open in a page nobody is looking at.
+    const activeKey = viewedKey !== keepUnreadKeyRef.current && isPageInView() ? viewedKey : null;
 
     if (activeKey) {
       const counts = { ...data.counts };
@@ -116,6 +122,10 @@ export function useUnreadCounts(
       getStateKey(ac.type, ac.id) === keepUnreadKeyRef.current
     ) {
       return; // marked unread by hand: leave it unread
+    }
+    if (isUnreadTrackedConversation(ac) && !isPageInView()) {
+      unseenKeyRef.current = getStateKey(ac.type, ac.id);
+      return;
     }
     if (ac?.type === 'channel') {
       api.markChannelRead(ac.id).catch(() => {});
@@ -194,9 +204,9 @@ export function useUnreadCounts(
   const readable = isUnreadTrackedConversation(activeConversation) ? activeConversation : null;
   const readableType = readable?.type ?? null;
   const readableId = readable?.id ?? null;
-  useEffect(() => {
-    if (!readableType || !readableId) return;
-    const key = getStateKey(readableType, readableId);
+  const markRead = useCallback((type: 'channel' | 'contact', id: string) => {
+    const key = getStateKey(type, id);
+    unseenKeyRef.current = null;
 
     // Update local state immediately for responsive UI
     setUnreadCounts((prev) => {
@@ -219,26 +229,49 @@ export function useUnreadCounts(
     });
 
     // Persist to server (fire-and-forget, errors logged but not blocking)
-    if (readableType === 'channel') {
-      api.markChannelRead(readableId).catch((err) => {
+    if (type === 'channel') {
+      api.markChannelRead(id).catch((err) => {
         console.error('Failed to mark channel as read on server:', err);
       });
     } else {
-      api.markContactRead(readableId).catch((err) => {
+      api.markContactRead(id).catch((err) => {
         console.error('Failed to mark contact as read on server:', err);
       });
     }
+  }, []);
+
+  useEffect(() => {
+    if (!readableType || !readableId) return;
+    const key = getStateKey(readableType, readableId);
+    if (isPageInView()) markRead(readableType, readableId);
+    else unseenKeyRef.current = key;
+
+    // Coming back to the page: what came in meanwhile is now being read.
+    // Deferred, as focus events fire before hasFocus() changes in some browsers.
+    const onReturn = () => {
+      window.setTimeout(() => {
+        if (unseenKeyRef.current === key && isPageInView()) markRead(readableType, readableId);
+      }, 0);
+    };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
 
     // Leaving: send any mark-read still waiting for this conversation now, and
     // forget its unread boundary. Everything up to here has been seen; keeping
     // the old boundary would make the next unread message reuse it, and the
     // divider would come back above messages the user already read.
     return () => {
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
       if (keepUnreadKeyRef.current === key) {
         keepUnreadKeyRef.current = null;
         return;
       }
       flushPendingRead();
+      if (unseenKeyRef.current === key) {
+        unseenKeyRef.current = null;
+        return;
+      }
       const leftAt = Math.floor(Date.now() / 1000);
       setFirstUnreadIds((prev) => {
         if (prev[key] == null) return prev;
@@ -248,7 +281,7 @@ export function useUnreadCounts(
       });
       setUnreadLastReadAts((prev) => ({ ...prev, [key]: leftAt }));
     };
-  }, [readableType, readableId, flushPendingRead]);
+  }, [readableType, readableId, flushPendingRead, markRead]);
 
   const incrementUnread = useCallback(
     (stateKey: string, messageId: number, hasMention?: boolean) => {
@@ -304,11 +337,13 @@ export function useUnreadCounts(
 
       // A conversation marked unread by hand stays unread while it is open.
       const keptUnread = keepUnreadKeyRef.current === stateKey;
-      if ((!isActiveConversation || keptUnread) && !msg.outgoing && isNewMessage) {
-        incrementUnread(stateKey, msg.id, hasMention);
-      } else if (isActiveConversation && !msg.outgoing && isNewMessage) {
+      if (msg.outgoing || !isNewMessage) return;
+      if (isActiveConversation && !keptUnread && isPageInView()) {
         scheduleActiveRead(convType, msg.conversation_key);
+        return;
       }
+      if (isActiveConversation && !keptUnread) unseenKeyRef.current = stateKey;
+      incrementUnread(stateKey, msg.id, hasMention);
     },
     [incrementUnread, scheduleActiveRead]
   );
@@ -393,6 +428,7 @@ export function useUnreadCounts(
       const ac = activeConvRef.current;
       if (isUnreadTrackedConversation(ac) && getStateKey(ac.type, ac.id) === key) {
         keepUnreadKeyRef.current = key;
+        unseenKeyRef.current = null;
       }
       setUnreadCounts((prev) => ({ ...prev, [key]: unreadCount }));
       setFirstUnreadIds((prev) => ({ ...prev, [key]: fromId }));
@@ -410,6 +446,17 @@ export function useUnreadCounts(
       }
       const ac = activeConvRef.current;
       const activeKey = isUnreadTrackedConversation(ac) ? getStateKey(ac.type, ac.id) : null;
+      if (
+        activeKey !== null &&
+        unseenKeyRef.current === activeKey &&
+        (stateKey === null || stateKey === activeKey)
+      ) {
+        // Came in while this page was out of view, and read on another device.
+        unseenKeyRef.current = null;
+        const drop = <T>({ [activeKey]: _, ...rest }: Record<string, T>) => rest;
+        setUnreadCounts(drop);
+        setMentions(drop);
+      }
       if (stateKey !== null && stateKey === activeKey) return;
       const affected = (key: string) =>
         key !== activeKey && (stateKey === null || key === stateKey);

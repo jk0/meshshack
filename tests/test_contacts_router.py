@@ -775,8 +775,8 @@ class TestContactTelemetry:
         assert len(data["telemetry_history"]) >= 1
 
     @pytest.mark.asyncio
-    async def test_telemetry_timeout_returns_504(self, test_db, client):
-        """No response from contact returns 504."""
+    async def test_telemetry_timeout_returns_422(self, test_db, client):
+        """No response from contact returns 422."""
         await _insert_contact(KEY_A)
 
         mock_mc = MagicMock()
@@ -792,7 +792,7 @@ class TestContactTelemetry:
 
             response = await client.post(f"/api/contacts/{KEY_A}/telemetry")
 
-        assert response.status_code == 504
+        assert response.status_code == 422
 
     @pytest.mark.asyncio
     async def test_telemetry_history_endpoint(self, test_db, client):

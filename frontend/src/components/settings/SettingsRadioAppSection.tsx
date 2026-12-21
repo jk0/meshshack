@@ -73,12 +73,14 @@ export function SettingsRadioAppSection({
   const [latestTelemetry, setLatestTelemetry] = useState<
     Record<string, TelemetryHistoryEntry | null>
   >({});
-  const telemetryFetchedRef = useRef(false);
 
   const [latestContactTelemetry, setLatestContactTelemetry] = useState<
     Record<string, TelemetryHistoryEntry | null>
   >({});
-  const contactTelemetryFetchedRef = useRef(false);
+
+  // By content: every settings refresh brings new arrays with the same keys.
+  const trackedTelemetryRepeatersKey = trackedTelemetryRepeaters.join(',');
+  const trackedTelemetryContactsKey = trackedTelemetryContacts.join(',');
 
   const [schedule, setSchedule] = useState<TelemetrySchedule | null>(null);
   const [intervalDraft, setIntervalDraft] = useState<number>(appSettings.telemetry_interval_hours);
@@ -117,10 +119,9 @@ export function SettingsRadioAppSection({
   ]);
 
   useEffect(() => {
-    if (trackedTelemetryRepeaters.length === 0 || telemetryFetchedRef.current) return;
-    telemetryFetchedRef.current = true;
+    if (!trackedTelemetryRepeatersKey) return;
     let cancelled = false;
-    const fetches = trackedTelemetryRepeaters.map((key) =>
+    const fetches = trackedTelemetryRepeatersKey.split(',').map((key) =>
       api.repeaterTelemetryHistory(key).then(
         (history) => [key, history.length > 0 ? history[history.length - 1] : null] as const,
         () => [key, null] as const
@@ -133,13 +134,12 @@ export function SettingsRadioAppSection({
     return () => {
       cancelled = true;
     };
-  }, [trackedTelemetryRepeaters]);
+  }, [trackedTelemetryRepeatersKey]);
 
   useEffect(() => {
-    if (trackedTelemetryContacts.length === 0 || contactTelemetryFetchedRef.current) return;
-    contactTelemetryFetchedRef.current = true;
+    if (!trackedTelemetryContactsKey) return;
     let cancelled = false;
-    const fetches = trackedTelemetryContacts.map((key) =>
+    const fetches = trackedTelemetryContactsKey.split(',').map((key) =>
       api.contactTelemetryHistory(key).then(
         (history) => [key, history.length > 0 ? history[history.length - 1] : null] as const,
         () => [key, null] as const
@@ -152,7 +152,7 @@ export function SettingsRadioAppSection({
     return () => {
       cancelled = true;
     };
-  }, [trackedTelemetryContacts]);
+  }, [trackedTelemetryContactsKey]);
 
   const persistAppSettings = (update: AppSettingsUpdate, revert: () => void): Promise<void> => {
     const chained = saveChainRef.current.then(async () => {
@@ -188,7 +188,7 @@ export function SettingsRadioAppSection({
                 void window.Notification.requestPermission();
               }
             }
-            void onSaveAppSettings({ push_mentions: on });
+            void persistAppSettings({ push_mentions: on }, () => {});
           }}
           aria-label="Notify me of mentions and DMs"
           className="mt-0.5"
@@ -394,6 +394,7 @@ export function SettingsRadioAppSection({
                         tx {d.packets_sent != null ? d.packets_sent.toLocaleString() : '?'}
                       </span>
                       {d.lpp_sensors?.map((s) => {
+                        if (typeof s.value !== 'number') return null;
                         const display = lppDisplayUnit(s.type_name, s.value, distanceUnit);
                         const val =
                           typeof display.value === 'number'
@@ -599,7 +600,7 @@ export function SettingsRadioAppSection({
               onBlur={() => {
                 const next = llmKeyDraft.trim();
                 if (!next) return;
-                void persistAppSettings({ llm_api_key: next }, () => {});
+                void persistAppSettings({ llm_api_key: next }, () => setLlmKeyDraft(next));
                 setLlmKeyDraft('');
               }}
             />

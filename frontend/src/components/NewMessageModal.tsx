@@ -183,7 +183,7 @@ export function NewMessageModal({
         }
         await onCreateChannel(name.trim(), channelKey.trim(), tryHistorical);
       } else if (tab === 'hashtag') {
-        const channelName = name.trim();
+        const channelName = name.trim().replace(/^#+/, '');
         const validationError = validateHashtagName(channelName, permitExtended);
         if (validationError) {
           setError(validationError);
@@ -221,7 +221,7 @@ export function NewMessageModal({
 
   const handleCreateAndAddAnother = async () => {
     setError('');
-    const channelName = name.trim();
+    const channelName = name.trim().replace(/^#+/, '');
     const validationError = validateHashtagName(channelName, permitExtended);
     if (validationError) {
       setError(validationError);

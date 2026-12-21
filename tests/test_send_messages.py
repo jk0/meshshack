@@ -13,6 +13,7 @@ from app.models import (
     SendChannelMessageRequest,
     SendDirectMessageRequest,
 )
+from app.packet_processor import create_message_from_decrypted
 from app.radio import radio_manager
 from app.region_scope import UNSCOPED_OVERRIDE_MARKER
 from app.repository import (
@@ -28,7 +29,10 @@ from app.routers.messages import (
 )
 from app.services import dm_ack_tracker
 from app.services.flood_scope import FORCE_UNSCOPED_FRAME
-from app.services.message_send import NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+from app.services.message_send import (
+    NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
+    UNCONFIRMED_CHANNEL_SEND_DETAIL,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -498,6 +502,37 @@ class TestOutgoingDMBroadcast:
 
         ack_count, _ = await MessageRepository.get_ack_and_paths(message.id)
         assert ack_count == 1
+        assert mc.commands.send_msg.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_retry_waits_its_turn_and_is_dropped_if_the_ack_comes_meanwhile(self, test_db):
+        mc = _make_mc()
+        pub_key = "fc" * 32
+        await _insert_contact(pub_key, "Alice")
+        mc.commands.send_msg = AsyncMock(
+            return_value=_make_radio_result(
+                {"expected_ack": b"\xde\xad\xbe\xef", "suggested_timeout": 1}
+            )
+        )
+        with (
+            patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            patch("app.routers.messages.broadcast_event"),
+        ):
+            message = await send_direct_message(
+                SendDirectMessageRequest(destination=pub_key, text="Hello")
+            )
+            # Another message is being sent when the retry falls due.
+            async with message_send_service.paced_send():
+                await asyncio.sleep(0.1)
+                assert mc.commands.send_msg.await_count == 1
+                await MessageRepository.increment_ack_count(message.id)
+            for _ in range(50):
+                if not message_send_service.dm_retries_in_flight():
+                    break
+                await asyncio.sleep(0.02)
+
+        assert message_send_service.dm_retries_in_flight() == {}
         assert mc.commands.send_msg.await_count == 1
 
     @pytest.mark.asyncio
@@ -1193,8 +1228,8 @@ class TestResendChannelMessage:
         assert sent_timestamp == now + 1
 
     @pytest.mark.asyncio
-    async def test_resend_no_radio_response_returns_422_and_creates_no_new_row(self, test_db):
-        """When resend returns None, report unknown outcome and create no new message row."""
+    async def test_resend_no_radio_response_returns_422_and_keeps_the_new_row(self, test_db):
+        """An unknown outcome is reported, and the row kept so a repeat counts as its echo."""
         mc = _make_mc(name="MyNode")
         chan_key = "c1" * 16
         await ChannelRepository.upsert(key=chan_key, name="#resend-none")
@@ -1220,12 +1255,12 @@ class TestResendChannelMessage:
             await resend_channel_message(msg_id, new_timestamp=True)
 
         assert exc_info.value.status_code == 422
-        assert exc_info.value.detail == NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+        assert exc_info.value.detail == UNCONFIRMED_CHANNEL_SEND_DETAIL
 
         messages = await MessageRepository.get_all(
             msg_type="CHAN", conversation_key=chan_key.upper(), limit=10
         )
-        assert len(messages) == 1
+        assert len(messages) == 2
 
     @pytest.mark.asyncio
     async def test_resend_non_outgoing_returns_400(self, test_db):
@@ -1927,10 +1962,8 @@ class TestRadioExceptionMidSend:
         assert len(messages) == 0
 
     @pytest.mark.asyncio
-    async def test_channel_send_no_radio_response_returns_422_without_storing_message(
-        self, test_db
-    ):
-        """When mc.commands.send_chan_msg() returns None, report unknown outcome and store nothing."""
+    async def test_channel_send_no_radio_response_returns_422_and_keeps_the_message(self, test_db):
+        """It may be on the air: its repeat must not come in as a message from yourself."""
         mc = _make_mc(name="TestNode")
         chan_key = "ad" * 16
         await ChannelRepository.upsert(key=chan_key, name="#unknown-outcome")
@@ -1947,12 +1980,26 @@ class TestRadioExceptionMidSend:
             )
 
         assert exc_info.value.status_code == 422
-        assert exc_info.value.detail == NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+        assert exc_info.value.detail == UNCONFIRMED_CHANNEL_SEND_DETAIL
 
         messages = await MessageRepository.get_all(
             msg_type="CHAN", conversation_key=chan_key.upper(), limit=10
         )
-        assert len(messages) == 0
+        assert [(m.text, m.outgoing) for m in messages] == [("TestNode: Did this send?", True)]
+
+        echo_id = await create_message_from_decrypted(
+            packet_id=1,
+            channel_key=chan_key,
+            sender="TestNode",
+            message_text="Did this send?",
+            timestamp=messages[0].sender_timestamp,
+            path="ab",
+        )
+        assert echo_id is None
+        [stored] = await MessageRepository.get_all(
+            msg_type="CHAN", conversation_key=chan_key.upper(), limit=10
+        )
+        assert stored.outgoing and stored.acked == 1
 
     @pytest.mark.asyncio
     async def test_channel_send_radio_exception_no_orphan_message(self, test_db):

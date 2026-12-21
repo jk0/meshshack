@@ -1,3 +1,4 @@
+import { isPageInView } from '../utils/pageInView';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePreferenceSync } from '../utils/livePreferences';
 import { toast } from '../components/ui/sonner';
@@ -65,7 +66,7 @@ function shouldShowDesktopNotification(): boolean {
   if (typeof document === 'undefined') {
     return false;
   }
-  return document.visibilityState !== 'visible' || !document.hasFocus();
+  return !isPageInView();
 }
 
 function getMessageConversationNotificationKey(message: Message): string | null {

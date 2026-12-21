@@ -32,6 +32,15 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
   'about',
 ];
 
+/** A cut-off or hand-edited address can hold a stray "%", which would throw. */
+function decodePart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 // Parse URL hash to get conversation
 // (e.g., #channel/ABCDEF0123456789ABCDEF0123456789 or #contact/<64-char-pubkey>).
 export function parseHashConversation(): ParsedHashConversation | null {
@@ -70,7 +79,7 @@ export function parseHashConversation(): ParsedHashConversation | null {
   if (hash.startsWith('map/focus/')) {
     const focusKey = hash.slice('map/focus/'.length);
     if (focusKey) {
-      return { type: 'map', name: 'map', mapFocusKey: decodeURIComponent(focusKey) };
+      return { type: 'map', name: 'map', mapFocusKey: decodePart(focusKey) };
     }
     return { type: 'map', name: 'map' };
   }
@@ -92,13 +101,13 @@ export function parseHashConversation(): ParsedHashConversation | null {
   const tokenRaw = valueSlashIndex === -1 ? value : value.slice(0, valueSlashIndex);
   const labelRaw = valueSlashIndex === -1 ? '' : value.slice(valueSlashIndex + 1);
 
-  const token = decodeURIComponent(tokenRaw);
+  const token = decodePart(tokenRaw);
   if (!token) return null;
 
   return {
     type,
     name: token,
-    ...(labelRaw ? { label: decodeURIComponent(labelRaw) } : {}),
+    ...(labelRaw ? { label: decodePart(labelRaw) } : {}),
   };
 }
 
@@ -108,7 +117,7 @@ export function parseHashSettingsSection(): SettingsSection | null {
     return null;
   }
 
-  const section = decodeURIComponent(hash.slice('settings/'.length)) as SettingsSection;
+  const section = decodePart(hash.slice('settings/'.length)) as SettingsSection;
   return SETTINGS_SECTIONS.includes(section) ? section : null;
 }
 

@@ -1,7 +1,7 @@
+import { copyWithToast } from '../utils/copyText';
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../api';
-import { toast } from './ui/sonner';
 import { Button } from './ui/button';
 import { Bell, Info, Route, Star, Trash2 } from 'lucide-react';
 import { DirectTraceIcon } from './DirectTraceIcon';
@@ -149,8 +149,7 @@ export function RepeaterDashboard({
   const isFav = contact?.favorite ?? false;
 
   const handleRepeaterLogin = async (nextPassword: string) => {
-    await login(nextPassword);
-    persistAfterLogin(nextPassword);
+    if (await login(nextPassword)) persistAfterLogin(nextPassword);
   };
   const handleRepeaterGuestLogin = async () => {
     await loginAsGuest();
@@ -202,8 +201,7 @@ export function RepeaterDashboard({
                 tabIndex={0}
                 onKeyDown={handleKeyboardActivate}
                 onClick={() => {
-                  navigator.clipboard.writeText(conversation.id);
-                  toast.success('Contact key copied!');
+                  void copyWithToast(conversation.id, 'Contact key copied!');
                 }}
                 title="Click to copy"
               >

@@ -428,4 +428,24 @@ describe('RoomServerPanel', () => {
       expect(mockApi.roomStatus).not.toHaveBeenCalled();
     });
   });
+
+  it('does not keep a password the room refused', async () => {
+    mockApi.roomLogin.mockResolvedValue({
+      status: 'error',
+      authenticated: false,
+      message: 'Room server refused this login',
+    });
+    render(<RoomServerPanel contact={roomContact} />);
+    await screen.findByText('Room server refused this login');
+    fireEvent.click(screen.getByLabelText('Remember password'));
+    fireEvent.change(screen.getByLabelText('Repeater password'), { target: { value: 'typo' } });
+    fireEvent.click(screen.getByText('Login with Password'));
+    await waitFor(() =>
+      expect(mockApi.roomLogin).toHaveBeenLastCalledWith(roomContact.public_key, 'typo')
+    );
+    await screen.findByText('Login with Password');
+    expect(
+      localStorage.getItem(`remoteterm-server-password:room:${roomContact.public_key}`)
+    ).toBeNull();
+  });
 });

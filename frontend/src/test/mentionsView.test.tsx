@@ -77,4 +77,25 @@ describe('MentionsView', () => {
       conversation_name: '#mesh',
     });
   });
+
+  it('says when mentions could not be loaded, and tries again', async () => {
+    mockGetMessages.mockRejectedValueOnce(new Error('offline'));
+    mockGetMessages.mockResolvedValue([mention(1, 100)]);
+    render(
+      <MentionsView
+        contacts={[]}
+        channels={[channel]}
+        myName="MyNode"
+        mentions={{}}
+        lastReadAts={{}}
+        refreshNonce={0}
+        onNavigateToMessage={vi.fn()}
+      />
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load mentions.');
+    expect(screen.queryByText('No mentions yet.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Mention in #mesh')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

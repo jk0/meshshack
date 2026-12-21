@@ -42,6 +42,11 @@ async def _current_repeat_mode(mc) -> int | None:
     return None if repeat is None else int(bool(repeat))
 
 
+def _require_accepted(result: Any, setting: str) -> None:
+    if result is not None and result.type == EventType.ERROR:
+        raise RadioCommandRejectedError(f"Failed to set {setting}: {result.payload}")
+
+
 async def apply_radio_config_update(
     mc,
     update,
@@ -96,18 +101,18 @@ async def apply_radio_config_update(
 
     if update.name is not None:
         logger.info("Setting radio name to %s", update.name)
-        await mc.commands.set_name(update.name)
+        _require_accepted(await mc.commands.set_name(update.name), "radio name")
 
     if update.lat is not None or update.lon is not None:
         current_info = mc.self_info
         lat = update.lat if update.lat is not None else current_info.get("adv_lat", 0.0)
         lon = update.lon if update.lon is not None else current_info.get("adv_lon", 0.0)
         logger.info("Setting radio coordinates to %f, %f", lat, lon)
-        await mc.commands.set_coords(lat=lat, lon=lon)
+        _require_accepted(await mc.commands.set_coords(lat=lat, lon=lon), "location")
 
     if update.tx_power is not None:
         logger.info("Setting TX power to %d dBm", update.tx_power)
-        await mc.commands.set_tx_power(val=update.tx_power)
+        _require_accepted(await mc.commands.set_tx_power(val=update.tx_power), "TX power")
 
     if update.radio is not None:
         logger.info(
@@ -117,13 +122,14 @@ async def apply_radio_config_update(
             update.radio.sf,
             update.radio.cr,
         )
-        await mc.commands.set_radio(
+        result = await mc.commands.set_radio(
             freq=update.radio.freq,
             bw=update.radio.bw,
             sf=update.radio.sf,
             cr=update.radio.cr,
             repeat=await _current_repeat_mode(mc),
         )
+        _require_accepted(result, "radio parameters")
 
     if update.path_hash_mode is not None:
         if not path_hash_mode_supported:

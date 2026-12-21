@@ -82,7 +82,7 @@ async def test_a_private_link_from_the_host_is_refused(test_db, client, host):
     host["reply"] = "http://127.0.0.1:1/a.png"
     await _use(client, host)
     response = await client.post("/api/attachments?filename=a.png", content=PNG)
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert response.json()["detail"] == "The link from 127.0.0.1 is not on a public address"
     assert (await AppSettingsRepository.get()).file_host.origins == []
     got = await client.get("/api/attachments/hosted", params={"url": "http://127.0.0.1:1/a.png"})
@@ -170,7 +170,7 @@ async def test_a_public_link_is_fetched_at_the_address_it_resolved_to(
 
     monkeypatch.setattr(attachments, "resolve_public_address", lost)
     link = "https://cdn.example:8443/b.png"
-    assert (await client.get("/api/attachments/hosted", params={"url": link})).status_code == 502
+    assert (await client.get("/api/attachments/hosted", params={"url": link})).status_code == 422
 
 
 async def test_other_places_are_never_fetched(test_db, client, host):
@@ -205,7 +205,7 @@ async def test_a_useless_answer_is_an_error(test_db, client, host, reply, code, 
     host.update(reply=reply, code=code)
     await _use(client, host)
     response = await client.post("/api/attachments?filename=a.png", content=PNG)
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert detail in response.json()["detail"]
 
 

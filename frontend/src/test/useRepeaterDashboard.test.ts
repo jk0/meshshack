@@ -524,4 +524,19 @@ describe('useRepeaterDashboard', () => {
     expect(secondMount.result.current.consoleHistory).toHaveLength(2);
     expect(secondMount.result.current.consoleHistory[1].response).toBe('v2.1.0');
   });
+
+  it('says whether the repeater refused a password', async () => {
+    const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+    const login = async (status: string, authenticated: boolean) => {
+      mockApi.repeaterLogin.mockResolvedValueOnce({ status, authenticated, message: null });
+      let accepted: boolean | undefined;
+      await act(async () => {
+        accepted = await result.current.login('secret');
+      });
+      return accepted;
+    };
+    expect(await login('ok', true)).toBe(true);
+    expect(await login('timeout', false)).toBe(true);
+    expect(await login('error', false)).toBe(false);
+  });
 });

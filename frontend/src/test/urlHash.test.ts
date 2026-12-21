@@ -18,6 +18,13 @@ import type { Channel, Contact } from '../types';
 import { PUBLIC_CHANNEL_KEY } from '../utils/publicChannel';
 
 describe('parseHashConversation', () => {
+  it('does not fail on a badly encoded link', () => {
+    window.location.hash = '#channel/50%ZZ';
+    expect(() => parseHashConversation()).not.toThrow();
+    expect(parseHashConversation()).toMatchObject({ type: 'channel' });
+    window.location.hash = '';
+  });
+
   let originalHash: string;
 
   beforeEach(() => {

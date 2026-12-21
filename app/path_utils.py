@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 MAX_PATH_SIZE = 64
+MAX_HOPS = 63  # the hop count has 6 bits
 
 
 @dataclass(frozen=True)
@@ -247,6 +248,8 @@ def parse_explicit_hop_route(route_text: str) -> tuple[str, int, int]:
             raise ValueError("Each hop must be valid hex") from exc
 
     hash_size = hop_chars // 2
+    if len(hops) > MAX_HOPS:
+        raise ValueError(f"Explicit path can have at most {MAX_HOPS} hops")
     if path_wire_len(len(hops), hash_size) > MAX_PATH_SIZE:
         raise ValueError(f"Explicit path exceeds MAX_PATH_SIZE={MAX_PATH_SIZE} bytes")
 

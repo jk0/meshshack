@@ -211,7 +211,13 @@ function PushDeviceManagement({
                     size="sm"
                     className="h-8 text-sm text-destructive hover:text-destructive"
                     onClick={() => {
-                      void deleteSubscription(sub.id).then(() => toast.success('Device removed'));
+                      deleteSubscription(sub.id).then(
+                        () => toast.success('Device removed'),
+                        (err) =>
+                          toast.error('Could not remove the device', {
+                            description: err instanceof Error ? err.message : 'Unknown error',
+                          })
+                      );
                     }}
                   >
                     Unsubscribe this device

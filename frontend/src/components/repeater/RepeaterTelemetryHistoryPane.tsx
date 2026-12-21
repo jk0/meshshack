@@ -15,7 +15,7 @@ import { Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
-import { lppDisplayUnit } from './repeaterPaneShared';
+import { lppChartUnit } from './repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BatteryForecastNote } from './BatteryForecastNote';
 import type { TelemetryHistoryEntry, TelemetryLppSensor, Contact } from '../../types';
@@ -278,7 +278,7 @@ export function TelemetryHistoryPane({
         info.type_name.slice(1).replace(/_/g, ' ') +
         ` Ch${info.channel}` +
         (info.occurrence > 1 ? ` (${info.occurrence})` : '');
-      const { unit } = lppDisplayUnit(info.type_name, 0, distanceUnit);
+      const { unit } = lppChartUnit(info.type_name, 0, distanceUnit);
       result.push({
         key: k,
         config: { label, unit, color: LPP_COLORS[colorIdx % LPP_COLORS.length] },
@@ -354,7 +354,7 @@ export function TelemetryHistoryPane({
       // Flatten LPP sensors into the point, converting units as needed
       for (const { sensor: s, key } of assignLppKeys(d.lpp_sensors ?? [])) {
         if (typeof s.value === 'number') {
-          point[key] = lppDisplayUnit(s.type_name, s.value, distanceUnit).value;
+          point[key] = lppChartUnit(s.type_name, s.value, distanceUnit).value;
         }
       }
       return point;

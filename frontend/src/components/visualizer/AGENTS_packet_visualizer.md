@@ -24,6 +24,8 @@ Packets → Parse → Canonical observations/adjacency → Projection by setting
 
 - Resolves packet source / repeater / destination nodes into a canonical path
 - Maintains canonical node, link, observation, and neighbor state independent of UI toggles
+- Keeps one observation per distinct path (a repeat only moves its time forward); pruning drops nodes, links and paths not heard since the cutoff
+- Knows our own DMs by the one key byte a packet carries (`myPrefix.startsWith(hash)`)
 - Applies ambiguous repeater heuristics and advert-path hints while building canonical data
 - Projects canonical paths into rendered links, including dashed bridges over hidden ambiguous runs
 - Exposes a reusable semantic surface for other consumers besides the 3D visualizer

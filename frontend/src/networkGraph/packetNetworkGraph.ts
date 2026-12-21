@@ -82,7 +82,8 @@ export interface PacketNetworkState {
   links: Map<string, PacketNetworkLink>;
   neighborIds: Map<string, Set<string>>;
   nodes: Map<string, PacketNetworkNode>;
-  observations: PacketNetworkObservation[];
+  /** Paths seen, by their nodes: a path heard again only moves its time forward. */
+  observations: Map<string, PacketNetworkObservation>;
   trafficPatterns: Map<string, RepeaterTrafficData>;
 }
 
@@ -172,7 +173,7 @@ export function createPacketNetworkState(selfName: string = 'Me'): PacketNetwork
     ]),
     links: new Map(),
     neighborIds: new Map(),
-    observations: [],
+    observations: new Map(),
     trafficPatterns: new Map(),
   };
 }
@@ -198,7 +199,7 @@ export function clearPacketNetworkState(
 ): void {
   state.links.clear();
   state.neighborIds.clear();
-  state.observations = [];
+  state.observations.clear();
   state.trafficPatterns.clear();
 
   const selfNode = state.nodes.get('self');
@@ -557,8 +558,10 @@ function buildCanonicalPathForPacket(
   const path: string[] = [];
   let packetSource: string | null = null;
   const isDm = parsed.payloadType === PayloadType.TextMessage;
-  const isOutgoingDm =
-    isDm && !!context.myPrefix && parsed.srcHash?.toLowerCase() === context.myPrefix;
+  // A packet carries only the first byte of each key.
+  const isMine = (hash: string | null) =>
+    !!hash && !!context.myPrefix?.startsWith(hash.toLowerCase());
+  const isOutgoingDm = isDm && isMine(parsed.srcHash) && !isMine(parsed.dstHash);
 
   if (parsed.payloadType === PayloadType.Advert && parsed.advertPubkey) {
     const nodeId = resolveNode(
@@ -587,7 +590,7 @@ function buildCanonicalPathForPacket(
       packetSource = nodeId;
     }
   } else if (parsed.payloadType === PayloadType.TextMessage && parsed.srcHash) {
-    if (context.myPrefix && parsed.srcHash.toLowerCase() === context.myPrefix) {
+    if (isOutgoingDm) {
       path.push('self');
       packetSource = 'self';
     } else {
@@ -642,9 +645,7 @@ function buildCanonicalPathForPacket(
   }
 
   if (parsed.payloadType === PayloadType.TextMessage && parsed.dstHash) {
-    if (context.myPrefix && parsed.dstHash.toLowerCase() === context.myPrefix) {
-      path.push('self');
-    } else if (!isOutgoingDm && path.length > 0) {
+    if (isMine(parsed.dstHash) || (!isOutgoingDm && path.length > 0)) {
       path.push('self');
     }
   } else if (path.length > 0) {
@@ -676,7 +677,13 @@ export function ingestPacketIntoPacketNetwork(
     }
   }
 
-  state.observations.push({ nodes: canonicalPath, activityAtMs });
+  const pathKey = canonicalPath.join('>');
+  const known = state.observations.get(pathKey);
+  if (known) {
+    known.activityAtMs = Math.max(known.activityAtMs, activityAtMs);
+  } else {
+    state.observations.set(pathKey, { nodes: canonicalPath, activityAtMs });
+  }
 
   for (let i = 0; i < canonicalPath.length - 1; i++) {
     if (canonicalPath[i] !== canonicalPath[i + 1]) {
@@ -707,7 +714,7 @@ function buildKnownSiblingRepeaterAliasMap(
   }
 
   const knownRepeaterNextHops = new Map<string, Set<string>>();
-  for (const observation of state.observations) {
+  for (const observation of state.observations.values()) {
     for (let i = 0; i < observation.nodes.length - 1; i++) {
       const currentNode = state.nodes.get(observation.nodes[i]);
       if (!currentNode || currentNode.type !== 'repeater' || currentNode.isAmbiguous) {
@@ -725,7 +732,7 @@ function buildKnownSiblingRepeaterAliasMap(
   }
 
   const aliases = new Map<string, string>();
-  for (const observation of state.observations) {
+  for (const observation of state.observations.values()) {
     for (let i = 0; i < observation.nodes.length - 1; i++) {
       const currentNodeId = observation.nodes[i];
       const currentNode = state.nodes.get(currentNodeId);
@@ -811,7 +818,7 @@ export function projectPacketNetwork(
 
   const links = new Map<string, ProjectedPacketNetworkLink>();
 
-  for (const observation of state.observations) {
+  for (const observation of state.observations.values()) {
     const projected = projectCanonicalPathWithAliases(
       state,
       observation.nodes,
@@ -872,6 +879,14 @@ export function projectPacketNetwork(
 export function prunePacketNetworkState(state: PacketNetworkState, cutoff: number): boolean {
   let pruned = false;
 
+  // A busy repeater never goes stale itself, but the paths through it do.
+  for (const [key, observation] of state.observations) {
+    if (observation.activityAtMs < cutoff) {
+      state.observations.delete(key);
+      pruned = true;
+    }
+  }
+
   for (const [id, node] of state.nodes) {
     if (id === 'self') continue;
     if (node.lastActivity < cutoff) {
@@ -885,14 +900,14 @@ export function prunePacketNetworkState(state: PacketNetworkState, cutoff: numbe
   }
 
   for (const [key, link] of state.links) {
-    if (!state.nodes.has(link.sourceId) || !state.nodes.has(link.targetId)) {
+    if (
+      link.lastActivity < cutoff ||
+      !state.nodes.has(link.sourceId) ||
+      !state.nodes.has(link.targetId)
+    ) {
       state.links.delete(key);
     }
   }
-
-  state.observations = state.observations.filter((observation) =>
-    observation.nodes.every((nodeId) => state.nodes.has(nodeId))
-  );
 
   state.neighborIds.clear();
   for (const link of state.links.values()) {

@@ -211,6 +211,7 @@ function CountyPicker({
   const [state, setState] = useState(counties[0]?.id.slice(0, 2) ?? '');
   const [choices, setChoices] = useState<AreaCounty[]>([]);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setChoices([]);
@@ -224,7 +225,7 @@ function CountyPicker({
     return () => {
       cancelled = true;
     };
-  }, [state]);
+  }, [state, attempt]);
 
   const chosen = new Set(counties.map((county) => county.id));
   return (
@@ -286,7 +287,10 @@ function CountyPicker({
       </div>
       {failed && (
         <p className="text-xs text-destructive" role="alert">
-          Could not load the counties. Pick the state again to retry.
+          Could not load the counties.{' '}
+          <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
         </p>
       )}
     </div>

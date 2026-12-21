@@ -135,10 +135,12 @@ export function usePushSubscription(): PushSubscriptionState {
       // when this particular browser isn't subscribed.
       const subsPromise = api.getPushSubscriptions().catch(() => [] as PushSubscriptionInfo[]);
 
-      // Check if THIS browser has an active push subscription and match it
-      // to a backend record.  Use a timeout so we don't hang forever when the
-      // service worker failed to install (e.g. mobile + self-signed cert).
-      withTimeout(navigator.serviceWorker.ready, 1_000, 'Service worker activation')
+      subsPromise.then(setAllSubscriptions);
+
+      // Check if THIS browser has an active push subscription and match it to a
+      // backend record. `ready` never settles when the service worker failed to
+      // install (e.g. mobile + self-signed cert), and nothing here waits for it.
+      navigator.serviceWorker.ready
         .then((reg) => reg.pushManager.getSubscription())
         .then(async (sub) => {
           const existing = await subsPromise;

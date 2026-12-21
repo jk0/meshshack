@@ -113,6 +113,15 @@ describe('NewMessageModal form reset', () => {
       expect(onClose).toHaveBeenCalled();
     });
 
+    it('accepts a name typed with its #', async () => {
+      const user = userEvent.setup();
+      renderModal();
+      await switchToTab(user, 'Hashtag Channel');
+      await user.type(screen.getByPlaceholderText('channel-name'), '#testchan');
+      await user.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(onCreateHashtagChannel).toHaveBeenCalledWith('#testchan', false));
+    });
+
     it('rejects extended characters when the extended toggle is off', async () => {
       const user = userEvent.setup();
       renderModal();

@@ -52,11 +52,15 @@ export function ChannelsHeardPanel() {
       const created = await api.createChannel(channel.name);
       toast.success(`Added ${channel.name}`);
       if (older) {
-        await api.decryptHistoricalPackets({
-          key_type: 'channel',
-          channel_key: created.key,
-          channel_name: created.name,
-        });
+        try {
+          await api.decryptHistoricalPackets({
+            key_type: 'channel',
+            channel_key: created.key,
+            channel_name: created.name,
+          });
+        } catch (err) {
+          toast.error('Could not look for older messages', { description: errorText(err) });
+        }
       }
     } catch (err) {
       toast.error(`Could not add ${channel.name}`, { description: errorText(err) });

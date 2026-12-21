@@ -36,7 +36,7 @@ async def get_counties(state: str = Query(pattern="^[A-Z]{2}$")) -> list[AreaCou
         return await list_counties(state)
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise HTTPException(
-            status_code=502, detail="Could not reach the National Weather Service"
+            status_code=422, detail="Could not reach the National Weather Service"
         ) from exc
 
 

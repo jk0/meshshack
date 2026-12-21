@@ -349,13 +349,32 @@ function MapBoundsHandler({
 }) {
   const map = useMap();
   const [hasInitialized, setHasInitialized] = useState(false);
+  const shownFocusRef = useRef<string | null>(null);
+
+  // A location answer can take seconds: by then the map may have been moved.
+  const movedRef = useRef(false);
+  useEffect(() => {
+    const onMove = () => {
+      movedRef.current = true;
+    };
+    const container = map.getContainer();
+    const inputs = ['pointerdown', 'wheel', 'keydown'] as const;
+    for (const name of inputs) container.addEventListener(name, onMove, { passive: true });
+    return () => {
+      for (const name of inputs) container.removeEventListener(name, onMove);
+    };
+  }, [map]);
 
   useEffect(() => {
     if (focusedContact && focusedContact.lat != null && focusedContact.lon != null) {
+      // Once per contact: hearing it again must not pull the map back to it.
+      if (shownFocusRef.current === focusedContact.public_key) return;
+      shownFocusRef.current = focusedContact.public_key;
       map.setView([focusedContact.lat, focusedContact.lon], 12);
       setHasInitialized(true);
       return;
     }
+    shownFocusRef.current = null;
 
     if (hasInitialized) return;
 
@@ -380,19 +399,29 @@ function MapBoundsHandler({
     };
 
     if ('geolocation' in navigator) {
+      let stale = false;
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          if (stale) return;
+          if (movedRef.current) {
+            setHasInitialized(true);
+            return;
+          }
           map.setView([position.coords.latitude, position.coords.longitude], 8);
           setHasInitialized(true);
         },
         () => {
-          fitToContacts();
+          if (stale) return;
+          if (movedRef.current) setHasInitialized(true);
+          else fitToContacts();
         },
         { timeout: 5000, maximumAge: 300000 }
       );
-    } else {
-      fitToContacts();
+      return () => {
+        stale = true;
+      };
     }
+    fitToContacts();
   }, [map, contacts, hasInitialized, focusedContact]);
 
   return null;
@@ -547,17 +576,6 @@ function ParticleOverlay({ particles }: { particles: MapParticle[] }) {
     animRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animRef.current);
   }, [map, particles]);
-
-  // Redraw on map move/zoom
-  useEffect(() => {
-    const redraw = () => {}; // Animation loop already redraws every frame
-    map.on('move', redraw);
-    map.on('zoom', redraw);
-    return () => {
-      map.off('move', redraw);
-      map.off('zoom', redraw);
-    };
-  }, [map]);
 
   return null;
 }
@@ -911,14 +929,15 @@ export function MapView({
     }
   }, [mappableContacts]);
 
+  const focusedMarkerKey = focusedContact?.public_key ?? null;
   useEffect(() => {
-    if (focusedContact && markerRefs.current[focusedContact.public_key]) {
+    if (focusedMarkerKey && markerRefs.current[focusedMarkerKey]) {
       const timer = setTimeout(() => {
-        markerRefs.current[focusedContact.public_key]?.openPopup();
+        markerRefs.current[focusedMarkerKey]?.openPopup();
       }, 100);
       return () => clearTimeout(timer);
     }
-  }, [focusedContact]);
+  }, [focusedMarkerKey]);
 
   // Gather unique link paths for static route lines when packet viz is on
   const routeLines = useMemo(() => {

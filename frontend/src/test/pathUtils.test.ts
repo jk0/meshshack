@@ -366,6 +366,14 @@ describe('resolvePath', () => {
     expect(result.totalDistances![0]).toBeGreaterThan(0);
   });
 
+  it('counts the leg from a direct sender straight to us', () => {
+    const result = resolvePath('', sender, contacts, config);
+    expect(result.totalDistances![0]).toBeCloseTo(
+      calculateDistance(sender.lat, sender.lon, config.lat, config.lon)!,
+      5
+    );
+  });
+
   it('returns null totalDistances when locations unknown', () => {
     const unknownRepeater = createContact({
       public_key: 'XX' + 'X'.repeat(62),

@@ -2,6 +2,7 @@
 
 import time
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -26,6 +27,11 @@ class ScheduledMessageCreate(BaseModel):
         default=None, description="When to send (Unix seconds); repeats keep this time"
     )
     repeat: Literal["once", "daily", "weekly"] = "once"
+    timezone: str | None = Field(
+        default=None,
+        max_length=64,
+        description="IANA time zone a repeat keeps its time of day in, such as America/Chicago",
+    )
     when_heard: bool = Field(
         default=False,
         description="Direct messages: send once the contact is next heard, instead of at a time",
@@ -56,6 +62,12 @@ async def create_scheduled_message(request: ScheduledMessageCreate) -> Scheduled
     if len(await ScheduledMessageRepository.list_all()) >= MAX_SCHEDULED:
         raise HTTPException(status_code=422, detail=f"At most {MAX_SCHEDULED} scheduled messages")
 
+    if request.timezone is not None:
+        try:
+            ZoneInfo(request.timezone)
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+            raise HTTPException(status_code=422, detail="Unknown time zone") from exc
+
     text = request.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Message is empty")
@@ -80,6 +92,7 @@ async def create_scheduled_message(request: ScheduledMessageCreate) -> Scheduled
         next_at=max(send_at, now),
         repeat=request.repeat,
         when_heard=request.when_heard,
+        timezone=request.timezone,
     )
 
 

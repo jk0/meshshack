@@ -92,7 +92,15 @@ export function ScheduleMessageButton({
         conversation_type: target.type,
         conversation_key: target.key,
         text: text.trim(),
-        ...(whenHeard ? { when_heard: true, repeat: 'once' } : { send_at: sendAt, repeat }),
+        ...(whenHeard
+          ? { when_heard: true, repeat: 'once' }
+          : {
+              send_at: sendAt,
+              repeat,
+              ...(repeat !== 'once' && {
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              }),
+            }),
       });
       toast.success('Message scheduled', {
         description: whenHeard

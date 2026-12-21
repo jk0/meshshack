@@ -669,7 +669,7 @@ async def request_contact_telemetry(public_key: str) -> ContactTelemetryResponse
         )
 
     if telemetry is None:
-        raise HTTPException(status_code=504, detail="No telemetry response from contact")
+        raise HTTPException(status_code=422, detail="No telemetry response from contact")
 
     sensors: list[LppSensor] = []
     for entry in telemetry:

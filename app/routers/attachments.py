@@ -201,7 +201,7 @@ async def upload_attachment(
                 response = await asyncio.to_thread(_post_to_quax, spool, clean_name, content_type)
         except httpx.HTTPError as exc:
             logger.warning("Attachment upload failed: %s", exc)
-            raise HTTPException(status_code=502, detail=f"Could not reach {name}") from exc
+            raise HTTPException(status_code=422, detail=f"Could not reach {name}") from exc
 
     url = _hosted_url(response) if host.upload_url else _uploaded_url(response)
     if url is None:
@@ -209,10 +209,10 @@ async def upload_attachment(
             "%s refused upload (%s): %s", name, response.status_code, response.text[:200]
         )
         why = f" (HTTP {response.status_code})" if host.upload_url else ""
-        raise HTTPException(status_code=502, detail=f"{name} refused the upload{why}")
+        raise HTTPException(status_code=422, detail=f"{name} refused the upload{why}")
     if len(url) > MAX_LINK_LENGTH:
         raise HTTPException(
-            status_code=502, detail=f"The link from {name} is too long for a mesh message"
+            status_code=422, detail=f"The link from {name} is too long for a mesh message"
         )
     if host.upload_url:
         # The file is already stored. A link that is neither this host nor a
@@ -220,7 +220,7 @@ async def upload_attachment(
         # of places pictures are fetched from.
         if _origin(url) != _origin(host.upload_url) and not await _on_public_address(url):
             raise HTTPException(
-                status_code=502, detail=f"The link from {name} is not on a public address"
+                status_code=422, detail=f"The link from {name} is not on a public address"
             )
         await _remember_origin(url)
     return AttachmentUpload(url=url, size=size)
@@ -383,7 +383,7 @@ async def get_file_info(file_id: str) -> AttachmentInfo:
             async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT, headers=_HEADERS) as client:
                 page = await client.get(f"{QUAX}/{file_id}")
         except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail="Could not reach qu.ax") from exc
+            raise HTTPException(status_code=422, detail="Could not reach qu.ax") from exc
         if page.status_code == 200:
             _remember_file(file_id, page.text)
     if file_id not in _files:
@@ -419,13 +419,13 @@ async def _picture_response(file_id: str) -> Response:
         try:
             picture = await asyncio.shield(fetch)
         except UnknownHost:
-            raise HTTPException(status_code=502, detail="Could not find the file host") from None
+            raise HTTPException(status_code=422, detail="Could not find the file host") from None
         except NotPublic:
             raise HTTPException(status_code=404, detail="Not on your file host") from None
         except httpx.HTTPError as exc:
             logger.info("Could not fetch %s: %s", file_id, exc)
             raise HTTPException(
-                status_code=502,
+                status_code=422,
                 detail=f"Could not reach {'the file host' if '/' in file_id else 'qu.ax'}",
             ) from exc
 

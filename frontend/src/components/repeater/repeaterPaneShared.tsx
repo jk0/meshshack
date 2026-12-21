@@ -241,6 +241,16 @@ export function lppDisplayUnit(
   return { unit: LPP_UNIT_MAP[typeName] ?? '', value };
 }
 
+/** As above, but in one unit whatever the value, so a chart's points compare. */
+export function lppChartUnit(
+  typeName: string,
+  value: number,
+  unitPref: 'metric' | 'imperial' | string
+): { unit: string; value: number } {
+  if (typeName === 'current') return { unit: 'mA', value: value * 1000 };
+  return lppDisplayUnit(typeName, value, unitPref);
+}
+
 export function formatLppLabel(typeName: string): string {
   return typeName.charAt(0).toUpperCase() + typeName.slice(1).replace(/_/g, ' ');
 }

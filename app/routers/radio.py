@@ -437,6 +437,10 @@ async def set_private_key(update: PrivateKeyUpdate) -> dict:
         key_bytes = bytes.fromhex(update.private_key)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid hex string for private key") from None
+    if len(key_bytes) != 64:
+        raise HTTPException(
+            status_code=400, detail="A private key is 128 hex characters (64 bytes)"
+        )
 
     logger.info("Importing private key")
     async with radio_manager.radio_operation("import_private_key") as mc:

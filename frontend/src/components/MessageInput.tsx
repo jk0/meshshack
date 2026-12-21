@@ -201,8 +201,8 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
   } => {
     if (!limits) return { limitState: 'normal', warningMessage: null };
 
-    if (textByteLen >= limits.hardLimit) {
-      return { limitState: 'error', warningMessage: 'likely truncated by radio' };
+    if (textByteLen > limits.hardLimit) {
+      return { limitState: 'error', warningMessage: 'too long for one message' };
     }
     if (textByteLen >= limits.dangerAt) {
       return { limitState: 'danger', warningMessage: 'may impact multi-repeater hop delivery' };
@@ -227,6 +227,9 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
         toast.error(isRadioNoResponse ? 'Radio did not confirm send' : 'Failed to send message', {
           description,
         });
+        // A channel message the radio did not confirm is kept in the chat, to
+        // resend from there. Typing it again would send a second one.
+        if (isRadioNoResponse && description.includes('stays in the chat')) return;
         if (draftKeyRef.current === sentFrom) {
           setText((prev) => prev || payload);
         } else if (!loadDraft(sentFrom)) {

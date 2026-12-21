@@ -93,6 +93,7 @@ export function SearchView({
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -136,6 +137,7 @@ export function SearchView({
     if (!debouncedQuery) {
       setResults([]);
       setHasMore(false);
+      setLoading(false);
       return;
     }
 
@@ -144,6 +146,7 @@ export function SearchView({
     abortRef.current = controller;
 
     setLoading(true);
+    setFailed(false);
     api
       .getMessages({ q: debouncedQuery, limit: SEARCH_PAGE_SIZE, offset: 0 }, controller.signal)
       .then((data) => {
@@ -154,10 +157,12 @@ export function SearchView({
       .catch((err) => {
         if (!isAbortError(err)) {
           console.error('Search failed:', err);
+          setFailed(true);
         }
       })
       .finally(() => {
-        setLoading(false);
+        // A search this one was replaced by is still running.
+        if (!controller.signal.aborted) setLoading(false);
       });
 
     return () => controller.abort();
@@ -171,6 +176,7 @@ export function SearchView({
     abortRef.current = controller;
 
     setLoading(true);
+    setFailed(false);
     api
       .getMessages({ q: debouncedQuery, limit: SEARCH_PAGE_SIZE, offset }, controller.signal)
       .then((data) => {
@@ -185,10 +191,11 @@ export function SearchView({
       .catch((err) => {
         if (!isAbortError(err)) {
           console.error('Search load more failed:', err);
+          setFailed(true);
         }
       })
       .finally(() => {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
   }, [debouncedQuery, loading, offset]);
 
@@ -263,7 +270,13 @@ export function SearchView({
           </div>
         )}
 
-        {debouncedQuery && results.length === 0 && !loading && (
+        {failed && !loading && (
+          <div className="p-4 text-center text-destructive text-sm" role="alert">
+            The search did not work. Check the connection and try again.
+          </div>
+        )}
+
+        {debouncedQuery && results.length === 0 && !loading && !failed && (
           <div className="p-8 text-center text-muted-foreground text-sm">
             No messages found for &ldquo;{debouncedQuery}&rdquo;
           </div>

@@ -1,3 +1,4 @@
+import { copyWithToast } from '../utils/copyText';
 import { useEffect, useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { Star } from 'lucide-react';
@@ -37,10 +38,8 @@ export function ChannelInfoPane({
 
   useEffect(() => {
     setShowKey(false);
-    if (!channelKey) {
-      setDetail(null);
-      return;
-    }
+    setDetail(null);
+    if (!channelKey) return;
 
     let cancelled = false;
     setLoading(true);
@@ -100,8 +99,7 @@ export function ChannelInfoPane({
                   tabIndex={0}
                   onKeyDown={handleKeyboardActivate}
                   onClick={() => {
-                    navigator.clipboard.writeText(channel.key);
-                    toast.success('Channel key copied!');
+                    void copyWithToast(channel.key, 'Channel key copied!');
                   }}
                   title="Click to copy"
                 >

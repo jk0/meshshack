@@ -1,6 +1,8 @@
 """Scheduled messages: sent when due, repeated, skipped when far too late."""
 
+from datetime import datetime
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import HTTPException
@@ -80,6 +82,39 @@ async def test_failed_send_is_retried_while_there_is_time(test_db):
     assert len(await ScheduledMessageRepository.list_all()) == 1
 
 
+def test_a_repeat_keeps_its_local_time_across_clock_changes():
+    zone = ZoneInfo("America/Chicago")
+
+    def at(*when: int) -> int:
+        return int(datetime(*when, tzinfo=zone).timestamp())
+
+    def following(first: int, now: int, repeat: str = "daily") -> int | None:
+        return sched.next_occurrence(
+            ScheduledMessage(
+                id=1,
+                conversation_type="channel",
+                conversation_key=CHAN,
+                text="net",
+                next_at=first,
+                repeat=repeat,  # type: ignore[arg-type]
+                created_at=first,
+                timezone="America/Chicago",
+            ),
+            now,
+        )
+
+    # Clocks went forward on March 8 and back on November 1, 2026.
+    assert following(at(2026, 3, 7, 19, 0), at(2026, 3, 7, 19, 0)) == at(2026, 3, 8, 19, 0)
+    assert following(at(2026, 10, 31, 19, 0), at(2026, 10, 31, 19, 1)) == at(2026, 11, 1, 19, 0)
+    weekly = following(at(2026, 10, 28, 19, 0), at(2026, 10, 28, 19, 0), "weekly")
+    assert weekly == at(2026, 11, 4, 19, 0)
+    # After weeks offline it is still in the future, and still at 19:00.
+    late = at(2026, 11, 20, 18, 59)
+    assert following(at(2026, 10, 1, 19, 0), late) == at(2026, 11, 20, 19, 0)
+    # March 8 has no 02:30.
+    assert following(at(2026, 3, 7, 2, 30), at(2026, 3, 7, 2, 30)) == at(2026, 3, 9, 2, 30)
+
+
 def test_next_occurrence_catches_up_past_missed_repeats():
     item = ScheduledMessage(
         id=1,
@@ -127,8 +162,12 @@ async def test_create_checks_time_target_and_length(test_db):
     with pytest.raises(HTTPException):
         await create_scheduled_message(request(text="x" * 500))
 
-    made = await create_scheduled_message(request())
+    with pytest.raises(HTTPException):
+        await create_scheduled_message(request(timezone="Mars/Olympus"))
+
+    made = await create_scheduled_message(request(timezone="America/Chicago"))
     assert (made.conversation_key, made.text, made.repeat) == (CHAN, "Net check-in", "weekly")
+    assert made.timezone == "America/Chicago"
     assert (await delete_scheduled_message(made.id))["status"] == "ok"
     with pytest.raises(HTTPException):
         await delete_scheduled_message(made.id)

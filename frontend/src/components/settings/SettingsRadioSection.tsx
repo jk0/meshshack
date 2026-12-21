@@ -845,7 +845,7 @@ export function SettingsRadioSection({
           autoComplete="off"
           value={privateKey}
           onChange={(e) => setPrivateKey(e.target.value)}
-          placeholder="64-character hex private key"
+          placeholder="128-character hex private key"
         />
         <Button
           onClick={handleSetPrivateKey}
@@ -1198,7 +1198,11 @@ export function SettingsRadioSection({
             id="auto-resend-channel"
             checked={appSettings.auto_resend_channel}
             onCheckedChange={(checked) =>
-              onSaveAppSettings({ auto_resend_channel: checked === true })
+              void onSaveAppSettings({ auto_resend_channel: checked === true }).catch((err) =>
+                toast.error('Failed to save setting', {
+                  description: err instanceof Error ? err.message : 'Unknown error',
+                })
+              )
             }
             className="mt-0.5"
           />

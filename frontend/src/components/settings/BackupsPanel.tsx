@@ -54,7 +54,15 @@ export function BackupsPanel({
       setKeep(String(savedKeep));
       return;
     }
-    if (value !== savedKeep) await onSaveAppSettings({ backup_keep: value });
+    if (value === savedKeep) return;
+    try {
+      await onSaveAppSettings({ backup_keep: value });
+    } catch (err) {
+      setKeep(String(savedKeep));
+      toast.error('Failed to save', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    }
   };
 
   return (

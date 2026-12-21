@@ -49,6 +49,8 @@ export function useVisualizer3DScene({
   const particleColorBufferRef = useRef<Float32Array>(new Float32Array(0));
   const raycasterRef = useRef(new THREE.Raycaster());
   const mouseRef = useRef(new THREE.Vector2());
+  // Without a pointer over the graph nothing is hovered, not the middle of it.
+  const mouseOverRef = useRef(false);
   const dataRef = useRef(data);
 
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
@@ -264,7 +266,12 @@ export function useVisualizer3DScene({
     const camera = cameraRef.current;
     if (!renderer || !camera) return;
 
+    const onMouseLeave = () => {
+      mouseOverRef.current = false;
+    };
+
     const onMouseMove = (event: MouseEvent) => {
+      mouseOverRef.current = true;
       const rect = renderer.domElement.getBoundingClientRect();
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -306,10 +313,12 @@ export function useVisualizer3DScene({
     };
 
     renderer.domElement.addEventListener('mousemove', onMouseMove);
+    renderer.domElement.addEventListener('mouseleave', onMouseLeave);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('mouseup', onMouseUp);
     return () => {
       renderer.domElement.removeEventListener('mousemove', onMouseMove);
+      renderer.domElement.removeEventListener('mouseleave', onMouseLeave);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       renderer.domElement.removeEventListener('mouseup', onMouseUp);
     };
@@ -387,9 +396,12 @@ export function useVisualizer3DScene({
         }
       }
 
-      raycasterRef.current.setFromCamera(mouseRef.current, camera);
-      const intersects = raycasterRef.current.intersectObjects(raycastTargetsRef.current, false);
-      const hitObject = intersects[0]?.object as THREE.Mesh | undefined;
+      let hitObject: THREE.Mesh | undefined;
+      if (mouseOverRef.current) {
+        raycasterRef.current.setFromCamera(mouseRef.current, camera);
+        hitObject = raycasterRef.current.intersectObjects(raycastTargetsRef.current, false)[0]
+          ?.object as THREE.Mesh | undefined;
+      }
       const hitId = (hitObject?.userData?.nodeId as string | undefined) ?? null;
       if (hitId !== hoveredNodeIdRef.current) {
         hoveredNodeIdRef.current = hitId;

@@ -1,3 +1,4 @@
+import { copyWithToast } from '../utils/copyText';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { ChannelCrypto, PayloadType } from '@michaelhart/meshcore-decoder';
@@ -9,7 +10,6 @@ import {
   inspectRawPacketWithOptions,
   type PacketByteField,
 } from '../utils/rawPacketInspector';
-import { toast } from './ui/sonner';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 
@@ -730,8 +730,7 @@ function RawPacketInspectionPanel({
             variant="outline"
             size="sm"
             onClick={() => {
-              navigator.clipboard.writeText(packet.data);
-              toast.success('Packet hex copied!');
+              void copyWithToast(packet.data, 'Packet hex copied!');
             }}
           >
             Copy

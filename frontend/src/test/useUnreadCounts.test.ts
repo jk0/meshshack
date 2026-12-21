@@ -877,4 +877,48 @@ describe('useUnreadCounts', () => {
     });
     expect(result.current.firstUnreadIds).toEqual({});
   });
+
+  describe('a message for the open conversation while nobody is looking', () => {
+    const key = getStateKey('channel', CHANNEL_KEY);
+    const channel = makeChannel(CHANNEL_KEY, '#local');
+    const open: Conversation = { type: 'channel', id: CHANNEL_KEY, name: '#local' };
+
+    async function arriveUnseen() {
+      const mocks = await getMockedApi();
+      const hook = renderWith({ channels: [channel], activeConversation: open });
+      await act(async () => {});
+      mocks.markChannelRead.mockClear();
+      const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      act(() =>
+        hook.result.current.recordMessageEvent({
+          msg: makeMessage({ id: 8, type: 'CHAN', conversation_key: CHANNEL_KEY }),
+          activeConversation: true,
+          isNewMessage: true,
+        })
+      );
+      return { mocks, focus, ...hook };
+    }
+
+    it('counts as unread until the reader comes back', async () => {
+      const { mocks, focus, result } = await arriveUnseen();
+      expect(result.current.unreadCounts[key]).toBe(1);
+      expect(mocks.markChannelRead).not.toHaveBeenCalled();
+
+      focus.mockReturnValue(true);
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+      expect(result.current.unreadCounts[key] ?? 0).toBe(0);
+      expect(mocks.markChannelRead).toHaveBeenCalledWith(CHANNEL_KEY);
+    });
+
+    it('is cleared when another device reads it', async () => {
+      const { result } = await arriveUnseen();
+      await act(async () =>
+        result.current.applyRemoteRead({ state_key: key, last_read_at: 1_800_000_000 })
+      );
+      expect(result.current.unreadCounts[key] ?? 0).toBe(0);
+    });
+  });
 });

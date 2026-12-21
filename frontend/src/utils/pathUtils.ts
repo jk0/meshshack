@@ -714,7 +714,7 @@ function calculateTotalDistances(
   // Sum up only unambiguous segments (where both endpoints are known and unambiguous)
   let totalDistance = 0;
   let hasAnyDistance = false;
-  let lastUnambiguousHopIndex = -1; // Track last unambiguous hop for receiver distance
+  let lastUnambiguousHopIndex = startHopIndex - 1; // Track last unambiguous hop for receiver distance
 
   for (let i = startHopIndex; i < hops.length; i++) {
     const hop = hops[i];

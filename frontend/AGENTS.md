@@ -425,12 +425,13 @@ The unread divider is anchored to `first_unread_ids` — the id of the oldest un
 
 Read state stays current and in sync:
 
-- Messages arriving in the open conversation are marked read on the server (one request per burst, flushed on leaving), and leaving a conversation drops its unread boundary so the next unread starts a fresh divider.
+- Messages arriving in the open conversation while the page is in view (`utils/pageInView.ts`: visible and focused) are marked read on the server (one request per burst, flushed on leaving); out of view they count as unread until the page has focus again, and leaving a conversation drops its unread boundary so the next unread starts a fresh divider.
 - Message menu extras: Quote reply (`formatQuote`: `@[sender] «first words…» ` in channels), Copy link (`#message/<id>`, opened by `useMessageLinks`, which jumps like a search result), and Mark unread from here (`useUnreadCounts.markUnreadFrom`; the open conversation stays unread when you leave it, new messages there count while it stays open, and other tabs are told via `read_state` so they keep it unread too). Earlier messages in the same second stay read.
 - `MessageInput` keeps unsent text per conversation (`draftKey`, `utils/drafts.ts`, localStorage `remoteterm-drafts`, newest 50). A send that fails after you switched away is saved as the draft of the conversation it came from.
 - Outgoing DM rows show `dm_delivery` progress ("trying 2 of 3…", then "Not delivered" with Retry) from `stores/dmDeliveryStore.ts`, so only that row re-renders. After a reload, `GET /api/messages/dm-retries` restores a DM the server is still retrying; an older unacknowledged DM shows as not delivered only once that list says it is not in flight. Retry sends the text again and deletes the failed copy.
 - Every mark-read broadcasts `read_state`; other tabs apply it locally with `applyRemoteRead` (no refetch, which would re-mark their own open conversation and echo forever) and never touch their own open conversation's divider.
 - A tab that becomes visible refreshes unreads, at most once a minute.
+- Copy with `copyText`/`copyWithToast` (`utils/copyText.ts`), never `navigator.clipboard` directly: browsers have no clipboard API over plain HTTP.
 
 Counts are incremented live over WebSocket while `first_unread_ids` only arrives with a full `/read-state/unreads` fetch, so `useUnreadCounts.incrementUnread` seeds the boundary itself on the read→unread transition. A channel going unread while the app is open would otherwise have a count but no boundary, and no divider at all.
 

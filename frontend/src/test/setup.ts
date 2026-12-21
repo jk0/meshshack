@@ -1,5 +1,8 @@
 import '@testing-library/jest-dom';
 
+// jsdom reports no focus until an element is focused. Tests act as a page in use.
+document.hasFocus = () => true;
+
 class ResizeObserver {
   observe() {}
   unobserve() {}

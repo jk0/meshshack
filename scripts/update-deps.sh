@@ -30,7 +30,7 @@ export MIN_RELEASE_AGE_DAYS="${MIN_RELEASE_AGE_DAYS:-14}"
 CUTOFF="$(python3 -c '
 import datetime as dt, os
 days = int(os.environ["MIN_RELEASE_AGE_DAYS"])
-print((dt.datetime.now(dt.UTC) - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"))
 ')"
 
 echo "Minimum release age: ${MIN_RELEASE_AGE_DAYS} days (ignoring anything published after ${CUTOFF})"

@@ -198,7 +198,7 @@ export interface UseRepeaterDashboardResult {
   paneStates: Record<PaneName, PaneState>;
   consoleHistory: ConsoleEntry[];
   consoleLoading: boolean;
-  login: (password: string) => Promise<void>;
+  login: (password: string) => Promise<boolean>;
   loginAsGuest: () => Promise<void>;
   resetLogin: () => void;
   refreshPane: (pane: PaneName) => Promise<void>;
@@ -224,7 +224,8 @@ export function useRepeaterDashboard(
 
   const [loggedIn, setLoggedIn] = useState(
     () =>
-      cachedState?.loggedIn ??
+      // The login may have been confirmed after leaving this page.
+      cachedState?.loggedIn ||
       (conversationId !== null && getBoolPreference(loggedInKey(conversationId)))
   );
   const [loginLoading, setLoginLoading] = useState(false);
@@ -300,10 +301,11 @@ export function useRepeaterDashboard(
     return activeConversation.id;
   }, [activeConversation]);
 
+  // Resolves false when the repeater answered and refused the password.
   const login = useCallback(
-    async (password: string) => {
+    async (password: string): Promise<boolean> => {
       const publicKey = getPublicKey();
-      if (!publicKey) return;
+      if (!publicKey) return false;
       const conversationId = publicKey;
       const method = password.trim().length > 0 ? 'password' : 'blank';
 
@@ -311,8 +313,9 @@ export function useRepeaterDashboard(
       setLoginError(null);
       try {
         const result = await api.repeaterLogin(publicKey, password);
+        const accepted = result.authenticated || result.status === 'timeout';
         setBoolPreference(loggedInKey(publicKey), result.authenticated);
-        if (activeIdRef.current !== conversationId) return;
+        if (activeIdRef.current !== conversationId) return accepted;
         setLastLoginAttempt(buildServerLoginAttemptFromResponse(method, result, 'repeater'));
         setLoggedIn(true);
         if (!result.authenticated) {
@@ -320,9 +323,10 @@ export function useRepeaterDashboard(
           setLoginError(msg);
           toast.error(getLoginToastTitle(result.status), { description: msg });
         }
+        return accepted;
       } catch (err) {
         setBoolPreference(loggedInKey(publicKey), false);
-        if (activeIdRef.current !== conversationId) return;
+        if (activeIdRef.current !== conversationId) return true;
         const msg = err instanceof Error ? err.message : 'Login failed';
         setLastLoginAttempt(buildServerLoginAttemptFromError(method, msg, 'repeater'));
         setLoggedIn(true);
@@ -330,6 +334,7 @@ export function useRepeaterDashboard(
         toast.error('Login request failed', {
           description: `${msg}. The dashboard is still available, but repeater operations may fail until a login succeeds.`,
         });
+        return true;
       } finally {
         if (activeIdRef.current === conversationId) {
           setLoginLoading(false);

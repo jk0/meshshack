@@ -1,3 +1,4 @@
+import { copyWithToast } from '../utils/copyText';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BatteryFull,
@@ -254,8 +255,7 @@ export function StatusBar({
             tabIndex={0}
             onKeyDown={handleKeyboardActivate}
             onClick={() => {
-              navigator.clipboard.writeText(config.public_key);
-              toast.success('Public key copied!');
+              void copyWithToast(config.public_key, 'Public key copied!');
             }}
             title="Click to copy public key"
             aria-label="Copy public key"

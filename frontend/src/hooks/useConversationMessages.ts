@@ -504,7 +504,12 @@ export function useConversationMessages(
           description: err instanceof Error ? err.message : 'Check your connection',
         });
       } finally {
-        if (showLoading) {
+        // Not for a load that another conversation or a reload replaced.
+        if (
+          showLoading &&
+          !signal?.aborted &&
+          fetchingConversationIdRef.current === conversationId
+        ) {
           setMessagesLoading(false);
         }
       }
@@ -614,9 +619,9 @@ export function useConversationMessages(
     } finally {
       if (olderAbortControllerRef.current === controller) {
         olderAbortControllerRef.current = null;
+        loadingOlderRef.current = false;
+        setLoadingOlder(false);
       }
-      loadingOlderRef.current = false;
-      setLoadingOlder(false);
     }
   }, [activeConversation, applyPendingAck, syncSeenContent]);
 
@@ -690,9 +695,9 @@ export function useConversationMessages(
     } finally {
       if (newerAbortControllerRef.current === controller) {
         newerAbortControllerRef.current = null;
+        loadingNewerRef.current = false;
+        setLoadingNewer(false);
       }
-      loadingNewerRef.current = false;
-      setLoadingNewer(false);
     }
   }, [activeConversation, applyPendingAck, reconcileFromBackend]);
 
@@ -761,6 +766,7 @@ export function useConversationMessages(
     loadingOlderRef.current = false;
     olderFetchedFromRef.current = null;
     setLoadingNewer(false);
+    loadingNewerRef.current = false;
     if (conversationChanged) {
       setHasNewerMessages(false);
     }
@@ -779,6 +785,7 @@ export function useConversationMessages(
 
     if (!isMessageConversation(activeConversation)) {
       setMessages([]);
+      setMessagesLoading(false);
       setHasOlderMessages(false);
       return;
     }
@@ -811,7 +818,7 @@ export function useConversationMessages(
           toast.error('Failed to jump to message');
         })
         .finally(() => {
-          setMessagesLoading(false);
+          if (!controller.signal.aborted) setMessagesLoading(false);
         });
     } else {
       const cached = conversationMessageCache.get(activeConversation.id);

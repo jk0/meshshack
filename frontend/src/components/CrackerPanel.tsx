@@ -323,6 +323,8 @@ export function CrackerPanel({
         abortedRef.current = false;
         isProcessingRef.current = false;
         setProgress(null);
+        // Started again before the stopped search had wound down.
+        if (isRunningRef.current) setTimeout(() => processNext(), 100);
         return;
       }
 
@@ -429,7 +431,6 @@ export function CrackerPanel({
     }
     setIsRunning(true);
     isRunningRef.current = true;
-    abortedRef.current = false;
     noSleepRef.current?.enable();
     processNext();
   };
@@ -437,7 +438,7 @@ export function CrackerPanel({
   const handleStop = () => {
     setIsRunning(false);
     isRunningRef.current = false;
-    abortedRef.current = true;
+    abortedRef.current = isProcessingRef.current;
     crackerRef.current?.abort();
     noSleepRef.current?.disable();
   };

@@ -27,6 +27,8 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "area_alerts", "TEXT NOT NULL DEFAULT '{}'"),
     # 1: waits for the contact to be heard; next_at is then when to give up.
     ("scheduled_messages", "when_heard", "INTEGER NOT NULL DEFAULT 0"),
+    # IANA zone a repeat keeps its time of day in; NULL steps in fixed 24 hours.
+    ("scheduled_messages", "timezone", "TEXT"),
     # JSON of app.models.FileHost; '{}' means its defaults (qu.ax).
     ("app_settings", "file_host", "TEXT NOT NULL DEFAULT '{}'"),
     # Set when a conversation was marked unread from one message: earlier rows

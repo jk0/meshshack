@@ -33,6 +33,7 @@ export function MentionsView({
   const [results, setResults] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
+  const [failed, setFailed] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchPage = useCallback((offset: number) => {
@@ -40,6 +41,7 @@ export function MentionsView({
     const controller = new AbortController();
     abortRef.current = controller;
     setLoading(true);
+    setFailed(false);
     api
       .getMessages({ mentions: true, limit: PAGE_SIZE, offset }, controller.signal)
       .then((data) => {
@@ -51,7 +53,9 @@ export function MentionsView({
         setHasMore(data.length >= PAGE_SIZE);
       })
       .catch((err) => {
-        if (!isAbortError(err)) console.error('Failed to load mentions:', err);
+        if (isAbortError(err)) return;
+        console.error('Failed to load mentions:', err);
+        setFailed(true);
       })
       .finally(() => {
         if (abortRef.current === controller) setLoading(false);
@@ -98,7 +102,21 @@ export function MentionsView({
       <div className="flex-1 overflow-y-auto">
         {loading && results.length === 0 && <ListSkeleton label="Loading mentions..." />}
 
-        {!loading && results.length === 0 && (
+        {failed && (
+          <div className="p-8 text-center text-sm text-muted-foreground" role="alert">
+            <p>Could not load mentions.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => fetchPage(results.length)}
+            >
+              Try again
+            </Button>
+          </div>
+        )}
+
+        {!loading && !failed && results.length === 0 && (
           <div className="p-8 text-center text-muted-foreground text-sm">
             <p>No mentions yet.</p>
             <p className="mt-2 text-xs">
@@ -130,7 +148,7 @@ export function MentionsView({
           </div>
         )}
 
-        {hasMore && !loading && (
+        {hasMore && !loading && !failed && (
           <div className="p-4 text-center">
             <Button variant="outline" size="sm" onClick={() => fetchPage(results.length)}>
               Load older mentions

@@ -12,7 +12,7 @@ ConversationType = Literal["channel", "contact"]
 
 _COLUMNS = (
     "id, conversation_type, conversation_key, text, next_at, repeat, created_at, "
-    "last_sent_at, last_error, when_heard"
+    "last_sent_at, last_error, when_heard, timezone"
 )
 
 
@@ -28,6 +28,9 @@ class ScheduledMessage(BaseModel):
     last_error: str | None = None
     # Waits until the contact is heard; next_at is then when to give up.
     when_heard: bool = False
+    # IANA zone a repeat keeps its time of day in. None: made before zones were
+    # kept, so it steps in fixed 24 hours.
+    timezone: str | None = None
 
 
 def _row(row) -> ScheduledMessage:
@@ -42,6 +45,7 @@ def _row(row) -> ScheduledMessage:
         last_sent_at=row[7],
         last_error=row[8],
         when_heard=bool(row[9]),
+        timezone=row[10],
     )
 
 
@@ -55,12 +59,13 @@ class ScheduledMessageRepository:
         next_at: int,
         repeat: Repeat,
         when_heard: bool = False,
+        timezone: str | None = None,
     ) -> ScheduledMessage:
         async with db.tx() as conn:
             async with conn.execute(
                 "INSERT INTO scheduled_messages (conversation_type, conversation_key, text, "
-                "next_at, repeat, created_at, when_heard) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING "
-                + _COLUMNS,
+                "next_at, repeat, created_at, when_heard, timezone) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING " + _COLUMNS,
                 (
                     conversation_type,
                     conversation_key,
@@ -69,6 +74,7 @@ class ScheduledMessageRepository:
                     repeat,
                     int(time.time()),
                     int(when_heard),
+                    timezone,
                 ),
             ) as cursor:
                 row = await cursor.fetchone()
@@ -102,7 +108,7 @@ class ScheduledMessageRepository:
                 "WHERE public_key = conversation_key) FROM scheduled_messages "
                 "WHERE when_heard = 1 ORDER BY id"
             ) as cursor:
-                return [(_row(row), int(row[10])) for row in await cursor.fetchall()]
+                return [(_row(row), int(row[11])) for row in await cursor.fetchall()]
 
     @staticmethod
     async def delete(schedule_id: int) -> bool:

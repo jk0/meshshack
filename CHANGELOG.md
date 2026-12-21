@@ -11,6 +11,24 @@
 * Bugfix: Enter to pick a word on a Japanese, Chinese or Korean keyboard no longer sends the message
 * Bugfix: request packets are named in the live packet feed instead of "Unknown"
 * Bugfix: a repeater that stopped relaying is reported once, also when it is next heard under a longer ID
+* Bugfix: a message that arrives in the open chat while the page is hidden or in the background counts as unread, and is marked read when you come back
+* Bugfix: a channel message the radio did not confirm stays in the chat, where you can resend it, instead of only going back into the message box. It may already have gone out
+* Bugfix: a repeating scheduled message keeps its local time when the clocks change
+* Bugfix: automatic retries of a direct message wait their turn like other sends, so they no longer collide with one
+* Bugfix: a name, location, transmit power or frequency the radio refuses is reported. It looked saved
+* Bugfix: behind Cloudflare, a failed radio command shows its reason instead of a general error page
+* Bugfix: the copy buttons work over plain HTTP, and say so when copying failed
+* Bugfix: a search or Mentions list that could not load says so, instead of showing no results
+* Bugfix: the map no longer jumps back while you look around, after opening it on a contact or when your location is found late
+* Bugfix: telemetry of tracked nodes loads in Settings every time, also for nodes you just added
+* Bugfix: telemetry charts of a contact use your units, and tell two sensors of the same kind apart
+* Bugfix: contact and channel details no longer briefly show those of the one opened before
+* Bugfix: the visualizer recognizes your own direct messages, forgets paths not heard lately, and no longer slows down when left open. "Me" is not highlighted until you point at it
+* Bugfix: a password that a repeater or room server refuses is not remembered
+* Bugfix: settings that could not be saved, and devices that could not be removed, show an error
+* Bugfix: a path's total distance includes its last leg, and a forced route of more than 63 hops is refused
+* Bugfix: a message of exactly the longest length is no longer called too long, and can be scheduled
+* Bugfix: a private key of the wrong length is refused before it reaches the radio
 
 ## [3.31.0+jk0.17] - 2026-12-21
 

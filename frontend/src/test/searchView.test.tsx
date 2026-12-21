@@ -351,4 +351,12 @@ describe('SearchView', () => {
       await Promise.resolve();
     });
   });
+
+  it('says when a search did not work, instead of "no results"', async () => {
+    mockGetMessages.mockRejectedValue(new Error('offline'));
+    render(<SearchView {...defaultProps} />);
+    await typeAndWaitForResults('hello');
+    expect(screen.getByRole('alert')).toHaveTextContent('The search did not work');
+    expect(screen.queryByText(/No messages found/i)).not.toBeInTheDocument();
+  });
 });

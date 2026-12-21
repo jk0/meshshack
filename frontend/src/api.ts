@@ -226,6 +226,7 @@ export const api = {
     text: string;
     send_at?: number;
     when_heard?: boolean;
+    timezone?: string;
     repeat: ScheduledMessage['repeat'];
   }) =>
     fetchJson<ScheduledMessage>('/scheduled-messages', {

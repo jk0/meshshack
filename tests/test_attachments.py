@@ -121,7 +121,7 @@ def test_reports_a_refused_upload(upload, reply):
 
     response = client.post("/api/attachments", params={"filename": "a.png"}, content=b"x")
 
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert response.json()["detail"] == "qu.ax refused the upload"
 
 
@@ -130,7 +130,7 @@ def test_reports_quax_unreachable(upload):
 
     response = client.post("/api/attachments", params={"filename": "a.png"}, content=b"x")
 
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert response.json()["detail"] == "Could not reach qu.ax"
 
 
@@ -269,13 +269,13 @@ def test_only_plain_file_ids_are_fetched(quax, bad):
     assert requests == []
 
 
-def test_quax_unreachable_is_a_502_and_not_remembered(quax):
+def test_quax_unreachable_is_an_error_and_not_remembered(quax):
     client, files, _, state = quax
     files["UjhuW"] = ("png", _PNG, "image/png")
     state["down"] = True
 
     response = client.get("/api/attachments/qu.ax/UjhuW")
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert response.json()["detail"] == "Could not reach qu.ax"
 
     state["down"] = False

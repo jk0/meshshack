@@ -446,7 +446,7 @@ function normalizeIntegrationConfigForSave(
 ): Record<string, unknown> {
   const normalized = { ...config };
 
-  if (configType === 'mqtt_private') {
+  if (configType === 'mqtt_private' || configType === 'mqtt_ha') {
     const port = normalized.broker_port;
     if (port === '' || port === undefined || port === null) {
       normalized.broker_port = 1883;
@@ -3192,7 +3192,7 @@ function WebhookConfigEditor({
     setHeadersText(text);
     try {
       const parsed = JSON.parse(text);
-      if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
         setHeadersError('Must be a JSON object');
         return;
       }
