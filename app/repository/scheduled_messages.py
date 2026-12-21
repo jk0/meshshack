@@ -12,7 +12,7 @@ ConversationType = Literal["channel", "contact"]
 
 _COLUMNS = (
     "id, conversation_type, conversation_key, text, next_at, repeat, created_at, "
-    "last_sent_at, last_error"
+    "last_sent_at, last_error, when_heard"
 )
 
 
@@ -26,6 +26,8 @@ class ScheduledMessage(BaseModel):
     created_at: int
     last_sent_at: int | None = None
     last_error: str | None = None
+    # Waits until the contact is heard; next_at is then when to give up.
+    when_heard: bool = False
 
 
 def _row(row) -> ScheduledMessage:
@@ -39,6 +41,7 @@ def _row(row) -> ScheduledMessage:
         created_at=row[6],
         last_sent_at=row[7],
         last_error=row[8],
+        when_heard=bool(row[9]),
     )
 
 
@@ -51,12 +54,22 @@ class ScheduledMessageRepository:
         text: str,
         next_at: int,
         repeat: Repeat,
+        when_heard: bool = False,
     ) -> ScheduledMessage:
         async with db.tx() as conn:
             async with conn.execute(
                 "INSERT INTO scheduled_messages (conversation_type, conversation_key, text, "
-                "next_at, repeat, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING " + _COLUMNS,
-                (conversation_type, conversation_key, text, next_at, repeat, int(time.time())),
+                "next_at, repeat, created_at, when_heard) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING "
+                + _COLUMNS,
+                (
+                    conversation_type,
+                    conversation_key,
+                    text,
+                    next_at,
+                    repeat,
+                    int(time.time()),
+                    int(when_heard),
+                ),
             ) as cursor:
                 row = await cursor.fetchone()
         assert row is not None
@@ -74,10 +87,22 @@ class ScheduledMessageRepository:
     async def get_due(now: int) -> list[ScheduledMessage]:
         async with db.readonly() as conn:
             async with conn.execute(
-                f"SELECT {_COLUMNS} FROM scheduled_messages WHERE next_at <= ? ORDER BY next_at, id",
+                f"SELECT {_COLUMNS} FROM scheduled_messages "
+                "WHERE next_at <= ? AND when_heard = 0 ORDER BY next_at, id",
                 (now,),
             ) as cursor:
                 return [_row(row) for row in await cursor.fetchall()]
+
+    @staticmethod
+    async def get_waiting() -> list[tuple[ScheduledMessage, int]]:
+        """Messages waiting for their contact, and when it was last heard (0: never)."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                f"SELECT {_COLUMNS}, (SELECT COALESCE(MAX(last_seen), 0) FROM contacts "
+                "WHERE public_key = conversation_key) FROM scheduled_messages "
+                "WHERE when_heard = 1 ORDER BY id"
+            ) as cursor:
+                return [(_row(row), int(row[10])) for row in await cursor.fetchall()]
 
     @staticmethod
     async def delete(schedule_id: int) -> bool:

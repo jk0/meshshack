@@ -45,6 +45,46 @@ describe('useWebSocket lifecycle', () => {
     vi.useRealTimers();
   });
 
+  it('says which conversation is being read, and when it no longer is', () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const send = vi.spyOn(MockWebSocket.prototype, 'send') as unknown as ReturnType<typeof vi.fn>;
+    const said = () =>
+      send.mock.calls
+        .map(([data]) => String(data))
+        .filter((data) => data.includes('viewing'))
+        .map((data) => JSON.parse(data).conversation);
+    const { rerender, unmount } = renderHook(({ viewing }) => useWebSocket({ viewing }), {
+      initialProps: { viewing: 'channel-A' as string | null },
+    });
+    act(() => MockWebSocket.instances[0].onopen?.());
+    rerender({ viewing: 'channel-A' });
+    rerender({ viewing: 'channel-B' });
+    expect(said()).toEqual(['channel-A', 'channel-B']);
+
+    act(() => void vi.advanceTimersByTime(30_000));
+    expect(said()).toHaveLength(3); // said again, as the server forgets
+
+    focus.mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+      vi.advanceTimersByTime(0);
+    });
+    expect(said().pop()).toBeNull();
+
+    focus.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event('focus')));
+    expect(said().pop()).toBe('channel-B');
+    // Left open with nobody touching it.
+    act(() => void vi.advanceTimersByTime(150_000));
+    expect(said().pop()).toBeNull();
+    act(() => void document.dispatchEvent(new Event('keydown')));
+    expect(said().pop()).toBe('channel-B');
+
+    unmount();
+    focus.mockRestore();
+    send.mockRestore();
+  });
+
   it('does not reconnect after hook unmount cleanup', () => {
     const { unmount } = renderHook(() => useWebSocket({}));
 

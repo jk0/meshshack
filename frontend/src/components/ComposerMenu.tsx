@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BarChart3, Loader2, MapPin, Paperclip, Plus } from 'lucide-react';
 
+import { useFileHost } from '../stores/fileHostStore';
 import { canShareLocation, getMyLocationLink } from '../utils/location';
 import { PollDialog } from './PollDialog';
 import { Button } from './ui/button';
@@ -28,6 +29,7 @@ export function ComposerMenu({
   onSendPoll: (text: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { name: fileHost } = useFileHost();
   const [locating, setLocating] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -103,7 +105,7 @@ export function ComposerMenu({
             <span>
               Attach a file
               <span className="block text-xs text-muted-foreground">
-                Uploaded to qu.ax; anyone with the link can open it
+                Uploaded to {fileHost}; anyone with the link can open it
               </span>
             </span>
           </button>

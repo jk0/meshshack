@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '../api';
+import { isOnFileHost } from '../stores/fileHostStore';
 import type { LinkPreview } from '../types';
 import { attachmentPictureSrc } from '../utils/attachmentLink';
 import { parseLocationLink } from '../utils/location';
@@ -23,7 +24,7 @@ function loadPreview(url: string): Promise<LinkPreview | null> {
 export function findPreviewLink(text: string): string | null {
   for (const [found] of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
     const url = found.replace(/[.,;:!?)\]]+$/, '');
-    if (!attachmentPictureSrc(url) && !parseLocationLink(url)) return url;
+    if (!attachmentPictureSrc(url) && !isOnFileHost(url) && !parseLocationLink(url)) return url;
   }
   return null;
 }

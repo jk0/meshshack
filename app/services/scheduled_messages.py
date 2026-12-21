@@ -12,6 +12,9 @@ its next time either way.
 
 Repeats step in fixed 24-hour (or 7-day) steps, so a repeat keeps its UTC
 time of day and moves by an hour, local time, across a daylight-saving change.
+
+A direct message can instead wait until its contact is next heard (an advert or
+a message from it), which is when it is most likely to get through.
 """
 
 import asyncio
@@ -28,6 +31,8 @@ logger = logging.getLogger(__name__)
 CHECK_INTERVAL_SECONDS = 20
 STARTUP_DELAY_SECONDS = 30
 MISSED_AFTER_SECONDS = 15 * 60
+# A contact heard this recently is still likely to be in reach.
+HEARD_WITHIN_SECONDS = 15 * 60
 REPEAT_SECONDS = {"daily": 86400, "weekly": 7 * 86400}
 
 
@@ -98,6 +103,28 @@ async def run_due(now: int | None = None) -> None:
             )
 
 
+async def run_heard(now: int | None = None) -> None:
+    """Send what was waiting for a contact that has been heard since."""
+    from app.websocket import broadcast_error
+
+    now = int(time.time()) if now is None else now
+    for schedule, heard_at in await ScheduledMessageRepository.get_waiting():
+        if now >= schedule.next_at:
+            name = await _target_name(schedule)
+            await ScheduledMessageRepository.delete(schedule.id)
+            broadcast_error(f"Message to {name} was not sent", "Not heard in time")
+            continue
+        if heard_at <= schedule.created_at or now - heard_at > HEARD_WITHIN_SECONDS:
+            continue
+        try:
+            await _send(schedule)
+        except Exception as exc:  # radio away: try again while the contact is near
+            detail = exc.detail if isinstance(exc, HTTPException) else exc
+            logger.info("Message %d for a heard contact not sent yet: %s", schedule.id, detail)
+            continue
+        await ScheduledMessageRepository.delete(schedule.id)
+
+
 class ScheduledMessageSender:
     def __init__(self) -> None:
         self._task: asyncio.Task | None = None
@@ -105,12 +132,11 @@ class ScheduledMessageSender:
     async def _loop(self) -> None:
         await asyncio.sleep(STARTUP_DELAY_SECONDS)
         while True:
-            try:
-                await run_due()
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception("Scheduled message check failed")
+            for run in (run_due, run_heard):
+                try:
+                    await run()
+                except Exception:
+                    logger.exception("Scheduled message check failed")
             await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
     def start(self) -> None:

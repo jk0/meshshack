@@ -9,6 +9,8 @@ import { toast } from './ui/sonner';
 export interface ScheduleTarget {
   type: 'channel' | 'contact';
   key: string;
+  /** A person, so a message can wait until they are next heard. */
+  canWait?: boolean;
 }
 
 const REPEAT_LABELS: Record<ScheduledMessage['repeat'], string> = {
@@ -56,6 +58,8 @@ export function ScheduleMessageButton({
   const [open, setOpen] = useState(false);
   const [when, setWhen] = useState(defaultTime);
   const [repeat, setRepeat] = useState<ScheduledMessage['repeat']>('once');
+  const [waiting, setWaiting] = useState(false);
+  const whenHeard = waiting && !!target.canWait;
   const [saving, setSaving] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -78,7 +82,7 @@ export function ScheduleMessageButton({
 
   const schedule = async () => {
     const sendAt = Math.floor(new Date(when).getTime() / 1000);
-    if (!Number.isFinite(sendAt)) {
+    if (!whenHeard && !Number.isFinite(sendAt)) {
       toast.error('Pick a date and time');
       return;
     }
@@ -88,11 +92,12 @@ export function ScheduleMessageButton({
         conversation_type: target.type,
         conversation_key: target.key,
         text: text.trim(),
-        send_at: sendAt,
-        repeat,
+        ...(whenHeard ? { when_heard: true, repeat: 'once' } : { send_at: sendAt, repeat }),
       });
       toast.success('Message scheduled', {
-        description: `${REPEAT_LABELS[repeat]}, ${formatWhen(sendAt)}`,
+        description: whenHeard
+          ? 'It goes out when they are next heard'
+          : `${REPEAT_LABELS[repeat]}, ${formatWhen(sendAt)}`,
       });
       setOpen(false);
       onScheduled();
@@ -129,32 +134,51 @@ export function ScheduleMessageButton({
           aria-label="Schedule message"
           className="absolute bottom-full right-0 z-30 mb-2 w-72 max-w-[85vw] space-y-2 rounded-md border border-border bg-popover p-3 text-sm shadow-lg"
         >
-          <label className="block space-y-1">
-            <span className="text-xs text-muted-foreground">Send at</span>
-            <input
-              type="datetime-local"
-              value={when}
-              onChange={(e) => setWhen(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-2 py-1"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs text-muted-foreground">Repeat</span>
-            <select
-              value={repeat}
-              onChange={(e) => setRepeat(e.target.value as ScheduledMessage['repeat'])}
-              className="w-full rounded-md border border-input bg-background px-2 py-1"
-            >
-              {Object.entries(REPEAT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {target.canWait && (
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Send</span>
+              <select
+                value={whenHeard ? 'heard' : 'time'}
+                onChange={(e) => setWaiting(e.target.value === 'heard')}
+                className="w-full rounded-md border border-input bg-background px-2 py-1"
+              >
+                <option value="time">At a time</option>
+                <option value="heard">When they are next heard</option>
+              </select>
+            </label>
+          )}
+          {!whenHeard && (
+            <>
+              <label className="block space-y-1">
+                <span className="text-xs text-muted-foreground">Send at</span>
+                <input
+                  type="datetime-local"
+                  value={when}
+                  onChange={(e) => setWhen(e.target.value)}
+                  className="w-full rounded-md border border-input bg-background px-2 py-1"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs text-muted-foreground">Repeat</span>
+                <select
+                  value={repeat}
+                  onChange={(e) => setRepeat(e.target.value as ScheduledMessage['repeat'])}
+                  className="w-full rounded-md border border-input bg-background px-2 py-1"
+                >
+                  {Object.entries(REPEAT_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <p className="text-xs text-muted-foreground">
-            RemoteTerm sends it, so the browser can be closed. A message that can&apos;t go out
-            within 15 minutes of its time is skipped.
+            RemoteTerm sends it, so the browser can be closed.{' '}
+            {whenHeard
+              ? 'It goes out soon after your radio next hears an advert or message from them. After 7 days it is dropped.'
+              : "A message that can't go out within 15 minutes of its time is skipped."}
           </p>
           <Button
             type="button"
@@ -196,7 +220,9 @@ export function ScheduledMessagesStrip({ target }: { target: ScheduleTarget }) {
           <Clock className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate" title={item.text}>
             <span className="text-muted-foreground">
-              {formatWhen(item.next_at)}
+              {item.when_heard
+                ? `When next heard, until ${formatWhen(item.next_at)}`
+                : formatWhen(item.next_at)}
               {item.repeat !== 'once' && `, ${REPEAT_LABELS[item.repeat].toLowerCase()}`}:
             </span>{' '}
             {item.text}

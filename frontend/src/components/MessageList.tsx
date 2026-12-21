@@ -49,7 +49,8 @@ import {
   type MessageMenuTarget,
 } from './MessageContextMenu';
 import { PollCard } from './PollCard';
-import { attachmentPictureSrc } from '../utils/attachmentLink';
+import { isOnFileHost, useFileHost } from '../stores/fileHostStore';
+import { attachmentPictureSrc, hostedPictureSrc } from '../utils/attachmentLink';
 import { findPreviewLink, LinkPreviewCard } from './LinkPreviewCard';
 import { parseLocationLink } from '../utils/location';
 import { linkReactions, type ReactionCount } from '../utils/messageReactions';
@@ -311,7 +312,10 @@ function Attachment({ url, src }: { url: string; src: string }) {
 
   const showFile = () => {
     setIsPicture(false);
-    api.getAttachmentInfo(src.slice(src.lastIndexOf('/') + 1)).then(setFile, () => {});
+    // Only qu.ax says what a file is called.
+    if (attachmentPictureSrc(url)) {
+      api.getAttachmentInfo(src.slice(src.lastIndexOf('/') + 1)).then(setFile, () => {});
+    }
   };
 
   if (file) {
@@ -344,6 +348,16 @@ function Attachment({ url, src }: { url: string; src: string }) {
         </a>
       )}
     </>
+  );
+}
+
+/** A link; with its picture when it is on the operator's own file host. */
+function OtherLink({ url }: { url: string }) {
+  const { origins } = useFileHost();
+  return isOnFileHost(url, origins) ? (
+    <Attachment url={url} src={hostedPictureSrc(url)} />
+  ) : (
+    <MessageLink url={url} />
   );
 }
 
@@ -461,7 +475,7 @@ function linkifyText(
     const place = parseLocationLink(url);
     if (pictureSrc) parts.push(<Attachment key={key} url={url} src={pictureSrc} />);
     else if (place) parts.push(<SharedLocation key={key} url={url} {...place} />);
-    else parts.push(<MessageLink key={key} url={url} />);
+    else parts.push(<OtherLink key={key} url={url} />);
     lastIndex = match.index + match[0].length;
   }
 

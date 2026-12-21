@@ -198,6 +198,8 @@ export interface ScheduledMessage {
   created_at: number;
   last_sent_at: number | null;
   last_error: string | null;
+  /** Waits until the contact is heard; next_at is then when it gives up. */
+  when_heard: boolean;
 }
 
 export const api = {
@@ -206,7 +208,7 @@ export const api = {
   /** Name and size of a qu.ax file that is not a picture. */
   getAttachmentInfo: (fileId: string) =>
     fetchJson<{ name: string; size: string }>(`/attachments/qu.ax/${fileId}/info`),
-  /** Upload a file to qu.ax; anyone with the returned link can open it. */
+  /** Upload a file to the chosen file host; anyone with the returned link can open it. */
   uploadAttachment: (file: File) =>
     fetchJson<{ url: string; size: number }>(
       `/attachments?filename=${encodeURIComponent(file.name || 'file')}`,
@@ -221,7 +223,8 @@ export const api = {
     conversation_type: 'channel' | 'contact';
     conversation_key: string;
     text: string;
-    send_at: number;
+    send_at?: number;
+    when_heard?: boolean;
     repeat: ScheduledMessage['repeat'];
   }) =>
     fetchJson<ScheduledMessage>('/scheduled-messages', {

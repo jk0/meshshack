@@ -25,6 +25,10 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "digest_last_sent", "INTEGER NOT NULL DEFAULT 0"),
     # JSON of app.models.AreaAlertSettings; '{}' means its defaults (off).
     ("app_settings", "area_alerts", "TEXT NOT NULL DEFAULT '{}'"),
+    # 1: waits for the contact to be heard; next_at is then when to give up.
+    ("scheduled_messages", "when_heard", "INTEGER NOT NULL DEFAULT 0"),
+    # JSON of app.models.FileHost; '{}' means its defaults (qu.ax).
+    ("app_settings", "file_host", "TEXT NOT NULL DEFAULT '{}'"),
     # Set when a conversation was marked unread from one message: earlier rows
     # in that same second stay read. NULL means the whole-second cursor.
     ("channels", "unread_from_id", "INTEGER"),

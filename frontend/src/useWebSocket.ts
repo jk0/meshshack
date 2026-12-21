@@ -40,13 +40,34 @@ export interface UseWebSocketOptions {
   onError?: (error: ErrorEvent) => void;
   onSuccess?: (success: SuccessEvent) => void;
   onReconnect?: () => void;
+  /** State key of the conversation on screen, whose messages need no push. */
+  viewing?: string | null;
 }
+
+/** Without a touch, key or scroll for this long, nobody is assumed to be reading. */
+const READING_MS = 2 * 60_000;
 
 export function useWebSocket(options: UseWebSocketOptions) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<number | null>(null);
   const shouldReconnectRef = useRef(true);
   const hasConnectedRef = useRef(false);
+  const lastInputRef = useRef(Date.now());
+  const sentViewingRef = useRef<string | null>(null);
+
+  /** Tell the server what is being read. It forgets after a while, so `repeat` says it again. */
+  const reportViewing = useCallback((repeat = false) => {
+    const ws = wsRef.current;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const reading =
+      document.visibilityState === 'visible' &&
+      document.hasFocus() &&
+      Date.now() - lastInputRef.current < READING_MS;
+    const viewing = (reading && optionsRef.current.viewing) || null;
+    if (viewing === sentViewingRef.current && !(repeat && viewing)) return;
+    sentViewingRef.current = viewing;
+    ws.send(JSON.stringify({ type: 'viewing', conversation: viewing }));
+  }, []);
 
   // Store options in ref to avoid stale closures in WebSocket handlers.
   // The onmessage callback captures this ref, and we keep the ref updated
@@ -57,7 +78,8 @@ export function useWebSocket(options: UseWebSocketOptions) {
   // Keep the ref updated with latest options
   useEffect(() => {
     optionsRef.current = options;
-  }, [options]);
+    reportViewing();
+  }, [options, reportViewing]);
 
   // Connect function - uses ref for handlers to avoid stale closures
   // No dependencies needed since we access handlers through ref
@@ -87,6 +109,8 @@ export function useWebSocket(options: UseWebSocketOptions) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
       }
+      sentViewingRef.current = null;
+      reportViewing();
       // Retry notices sent while disconnected (or before a reload) were missed.
       void syncDmRetries(api.getDmRetries);
       void syncSavedMessages();
@@ -214,7 +238,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
     };
 
     wsRef.current = ws;
-  }, []); // No dependencies - handlers accessed through ref
+  }, [reportViewing]); // Handlers are accessed through a ref
 
   useEffect(() => {
     shouldReconnectRef.current = true;
@@ -225,11 +249,30 @@ export function useWebSocket(options: UseWebSocketOptions) {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send('ping');
       }
+      reportViewing(true);
     }, 30000);
+
+    const onInput = () => {
+      lastInputRef.current = Date.now();
+      reportViewing();
+    };
+    // Focus events fire before hasFocus() changes in some browsers.
+    const onFocusChange = () => window.setTimeout(() => reportViewing(), 0);
+    const inputs = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+    for (const name of inputs) document.addEventListener(name, onInput, { passive: true });
+    window.addEventListener('focus', onInput);
+    window.addEventListener('blur', onFocusChange);
+    // Sent at once: a phone may suspend the page right after hiding it.
+    const onVisibility = () => (document.hidden ? reportViewing() : onInput());
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       shouldReconnectRef.current = false;
       clearInterval(pingInterval);
+      for (const name of inputs) document.removeEventListener(name, onInput);
+      window.removeEventListener('focus', onInput);
+      window.removeEventListener('blur', onFocusChange);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
@@ -238,5 +281,5 @@ export function useWebSocket(options: UseWebSocketOptions) {
         wsRef.current.close();
       }
     };
-  }, [connect]);
+  }, [connect, reportViewing]);
 }

@@ -5,6 +5,8 @@ import { ChatHeader } from './ChatHeader';
 import { ChannelUnreadSummaryBanner } from './ChannelUnreadSummaryBanner';
 import { roomClockFastBySeconds } from '../utils/roomMessageOrder';
 import { MessageInput, type MessageInputHandle } from './MessageInput';
+import type { ReplyOffer } from '../hooks/useNotificationReply';
+import { ReplyOfferBar } from './ReplyOfferBar';
 import { ScheduledMessagesStrip } from './ScheduleMessage';
 import { MessageList } from './MessageList';
 import { RawPacketFeedView } from './RawPacketFeedView';
@@ -68,6 +70,9 @@ interface ConversationPaneProps {
   hasNewerMessages: boolean;
   loadingNewer: boolean;
   messageInputRef: Ref<MessageInputHandle>;
+  /** The message whose notification was tapped, to offer a reply to. */
+  replyOffer?: ReplyOffer | null;
+  onReplyOfferDone?: () => void;
   onTrace: () => Promise<void>;
   onRunTracePath: (
     hopHashBytes: 1 | 2 | 4,
@@ -239,6 +244,8 @@ export function ConversationPane({
   hasNewerMessages,
   loadingNewer,
   messageInputRef,
+  replyOffer,
+  onReplyOfferDone,
   onTrace,
   onRunTracePath,
   onPathDiscovery,
@@ -569,6 +576,18 @@ export function ConversationPane({
             target={{ type: activeConversation.type, key: activeConversation.id }}
           />
         )}
+      {showRoomChat &&
+        replyOffer &&
+        onReplyOfferDone &&
+        !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) && (
+          <ReplyOfferBar
+            offer={replyOffer}
+            isRoom={activeContactIsRoom}
+            contactName={activeConversation.name}
+            onQuote={handleQuoteReply}
+            onDone={onReplyOfferDone}
+          />
+        )}
       {showRoomChat && !(activeConversation.type === 'contact' && isPrefixOnlyActiveContact) ? (
         <MessageInput
           ref={messageInputRef}
@@ -580,7 +599,11 @@ export function ConversationPane({
           quickReplies={quickReplies}
           scheduleTarget={
             activeConversation.type === 'channel' || activeConversation.type === 'contact'
-              ? { type: activeConversation.type, key: activeConversation.id }
+              ? {
+                  type: activeConversation.type,
+                  key: activeConversation.id,
+                  canWait: activeConversation.type === 'contact' && !activeContactIsRoom,
+                }
               : undefined
           }
           placeholder={

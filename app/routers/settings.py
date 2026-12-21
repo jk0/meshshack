@@ -12,6 +12,7 @@ from app.models import (
     AppSettings,
     AreaAlertSettings,
     DigestSettings,
+    FileHost,
     QuietHours,
     TelemetryHistoryEntry,
 )
@@ -154,6 +155,9 @@ class AppSettingsUpdate(BaseModel):
     )
     digest: DigestSettings | None = Field(
         default=None, description="Scheduled summary of the mesh; replaces the whole schedule"
+    )
+    file_host: FileHost | None = Field(
+        default=None, description="Where attachments go; replaces all of its settings"
     )
     area_alerts: AreaAlertSettings | None = Field(
         default=None, description="Alerts for US counties; replaces all of its settings"
@@ -414,6 +418,9 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
             raise HTTPException(status_code=400, detail="Quiet hours need two different times")
         _require_timezone(quiet.timezone)
         kwargs["quiet_hours"] = quiet.model_dump()
+    if update.file_host is not None:
+        origins = (await AppSettingsRepository.get()).file_host.origins
+        kwargs["file_host"] = update.file_host.model_copy(update={"origins": origins}).model_dump()
     if update.area_alerts is not None:
         before = (await AppSettingsRepository.get()).area_alerts
         since = before.since if before.enabled else int(time.time())

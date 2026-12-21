@@ -403,6 +403,7 @@ export interface AppSettings {
   quiet_hours?: QuietHours;
   digest?: DigestSettings;
   area_alerts?: AreaAlertSettings;
+  file_host?: FileHost;
   quick_replies?: string[];
   discovery_blocked_types: number[];
   tracked_telemetry_repeaters: string[];
@@ -419,6 +420,14 @@ export interface AppSettings {
   reach_corescope_url: string;
   send_gap_seconds: number;
   room_keepalive_minutes: number;
+}
+
+/** Where attachments go; an empty `upload_url` means qu.ax. `origins` is set by the server. */
+export interface FileHost {
+  upload_url: string;
+  field: string;
+  authorization: string;
+  origins: string[];
 }
 
 export interface AreaCounty {
@@ -540,6 +549,7 @@ export interface AppSettingsUpdate {
   quiet_hours?: QuietHours;
   digest?: DigestSettings;
   area_alerts?: AreaAlertSettings;
+  file_host?: FileHost;
   quick_replies?: string[];
   discovery_blocked_types?: number[];
   telemetry_interval_hours?: number;

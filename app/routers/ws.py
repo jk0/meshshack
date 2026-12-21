@@ -1,5 +1,6 @@
 """WebSocket router for real-time updates."""
 
+import json
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -10,6 +11,19 @@ from app.websocket import ws_manager
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _note_viewing(websocket: WebSocket, data: str) -> None:
+    """`{"type":"viewing","conversation":"channel-<key>"}`, or null: nothing is being read."""
+    try:
+        event = json.loads(data)
+    except ValueError:
+        return
+    if isinstance(event, dict) and event.get("type") == "viewing":
+        conversation = event.get("conversation")
+        ws_manager.set_viewing(
+            websocket, conversation[:100] if isinstance(conversation, str) else None
+        )
 
 
 @router.websocket("/ws")
@@ -40,6 +54,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             # Client can send "ping" to keep alive
             if data == "ping":
                 await ws_manager.send_text(websocket, '{"type":"pong"}')
+            else:
+                _note_viewing(websocket, data)
     except WebSocketDisconnect:
         await ws_manager.disconnect(websocket)
     except Exception as e:

@@ -1067,6 +1067,30 @@ class DigestSettings(BaseModel):
     timezone: str = Field(default="UTC", max_length=64, description="IANA time zone of `time`")
 
 
+class FileHost(BaseModel):
+    """Where attachments go: qu.ax, or a host of the operator's own."""
+
+    upload_url: str = Field(
+        default="",
+        max_length=300,
+        pattern=r"^(https?://[^\s/?#@:\[\]]+(:\d{1,5})?([/?#]\S*)?)?$",
+        description="Takes a form upload and answers with the file's link; empty means qu.ax",
+    )
+    field: str = Field(
+        default="file", pattern=r"^[A-Za-z0-9_.\[\]-]{1,60}$", description="Form field of the file"
+    )
+    authorization: str = Field(
+        default="",
+        max_length=500,
+        pattern=r"^[\x20-\x7e]*$",
+        description="Authorization header sent with an upload, when the host needs one",
+    )
+    origins: list[str] = Field(
+        default_factory=list,
+        description="Set by the server: where uploads ended up, whose pictures show in the chat",
+    )
+
+
 class AreaCounty(BaseModel):
     """A US county by its National Weather Service id, such as NCC119."""
 
@@ -1229,6 +1253,9 @@ class AppSettings(BaseModel):
     digest: DigestSettings = Field(
         default_factory=DigestSettings,
         description="Scheduled summary of the mesh (off by default)",
+    )
+    file_host: FileHost = Field(
+        default_factory=FileHost, description="Where attachments are uploaded (default qu.ax)"
     )
     area_alerts: AreaAlertSettings = Field(
         default_factory=AreaAlertSettings,

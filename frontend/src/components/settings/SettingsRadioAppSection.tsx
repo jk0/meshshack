@@ -12,6 +12,7 @@ import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
 import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
 import { AreaAlertsSetting } from './AreaAlertsSetting';
+import { FileHostSetting } from './FileHostSetting';
 import { DigestSetting } from './DigestSetting';
 import { QuietHoursSetting } from './QuietHoursSetting';
 import { QuickRepliesEditor } from './QuickRepliesEditor';
@@ -223,6 +224,13 @@ export function SettingsRadioAppSection({
       <QuickRepliesEditor
         replies={appSettings.quick_replies ?? []}
         onSave={(quick_replies) => onSaveAppSettings({ quick_replies })}
+      />
+
+      <Separator />
+
+      <FileHostSetting
+        host={appSettings.file_host}
+        onSave={(file_host) => onSaveAppSettings({ file_host })}
       />
 
       <Separator />

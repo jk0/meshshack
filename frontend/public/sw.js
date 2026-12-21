@@ -163,7 +163,10 @@ self.addEventListener("push", (event) => {
     badge: "./favicon-96x96.png",
     tag: data.tag || "meshcore-push",
     renotify: Boolean(data.tag),
-    data: { url_hash: data.url_hash || "" },
+    data: { url_hash: data.url_hash || "", message_id: data.message_id || null },
+    // Browsers without buttons on notifications (Safari) leave it out; there the
+    // chat offers the reply once it is open.
+    ...(data.message_id && { actions: [{ action: "reply", title: "Reply" }] }),
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
@@ -171,7 +174,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const urlHash = event.notification.data?.url_hash || "";
+  const { url_hash: conversation = "", message_id: messageId } = event.notification.data || {};
+  // Read by the app (utils/notificationReply.ts): which message this was about.
+  const verb = event.action === "reply" ? "reply" : "from";
+  const urlHash = conversation && messageId ? `${conversation}/?${verb}=${messageId}` : conversation;
   // Use the SW registration scope as the base URL so subpath deployments
   // (e.g. archworks.co/meshcore/) navigate correctly.
   const base = self.registration.scope;

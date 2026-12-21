@@ -19,6 +19,7 @@ from app.repository.channels import ChannelRepository
 from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
 from app.services.quiet_hours import QuietDigest, holds_message, message_kind, quiet_now
+from app.websocket import ws_manager
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,8 @@ def _build_payload(data: dict, room_name: str | None = None) -> str:
             # message in a conversation showed no banner. The OS groups them.
             "tag": f"meshcore-{state_key}-{data.get('id', '')}",
             "url_hash": url_hash,
+            # Lets the notification offer a reply to this message.
+            "message_id": data.get("id"),
         }
     )
 
@@ -211,6 +214,8 @@ class PushManager:
         urgent = await _is_pushed_mention(data)
         if not wanted and not urgent:
             return
+        if ws_manager.is_viewed(state_key):
+            return  # someone is reading it as it arrives
 
         room_name = None
         if is_room_post(data):

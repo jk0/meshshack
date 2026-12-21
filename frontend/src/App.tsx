@@ -17,6 +17,8 @@ import { useBrowserNotifications } from './hooks/useBrowserNotifications';
 import { useFaviconBadge, useUnreadTitle } from './hooks/useFaviconBadge';
 import { toast } from './components/ui/sonner';
 import { useWhatsNew, WhatsNewDialog } from './components/WhatsNewDialog';
+import { useNotificationReply } from './hooks/useNotificationReply';
+import { setFileHost } from './stores/fileHostStore';
 import { useMessageLinks } from './hooks/useMessageLinks';
 import { AppShell } from './components/AppShell';
 import { getHealth, useRadioConnected } from './stores/healthStore';
@@ -377,6 +379,8 @@ export function App() {
     onNavigateToMessage: handleNavigateToMessage,
   });
 
+  const { replyOffer, clearReplyOffer } = useNotificationReply(activeConversation);
+
   // Custom hooks for conversation-specific functionality
   const {
     messages,
@@ -682,6 +686,8 @@ export function App() {
   const blockedKeys = appSettings?.blocked_keys ?? NO_STRINGS;
   const blockedNames = appSettings?.blocked_names ?? NO_STRINGS;
   const trackedTelemetryRepeaters = appSettings?.tracked_telemetry_repeaters ?? NO_STRINGS;
+  const fileHost = appSettings?.file_host;
+  useEffect(() => setFileHost(fileHost), [fileHost]);
   const trackedTelemetryContacts = appSettings?.tracked_telemetry_contacts ?? NO_STRINGS;
   const handleOpenSettings = useCallback(
     (section: SettingsSection) => {
@@ -708,7 +714,15 @@ export function App() {
   const handleDismissUnreadMarker = useCallback(() => setChannelUnreadMarker(null), []);
 
   // Connect to WebSocket
-  useWebSocket(wsHandlers);
+  // What is being read, so the server can leave out its push. Older messages on
+  // screen, or settings over the chat, do not count.
+  const viewing =
+    !showSettings &&
+    !hasNewerMessages &&
+    (activeConversation?.type === 'channel' || activeConversation?.type === 'contact')
+      ? getStateKey(activeConversation.type, activeConversation.id)
+      : null;
+  useWebSocket({ ...wsHandlers, viewing });
 
   // Initial fetch for config, settings, and data
   useEffect(() => {
@@ -822,6 +836,8 @@ export function App() {
           hasNewerMessages={hasNewerMessages}
           loadingNewer={loadingNewer}
           messageInputRef={messageInputRef}
+          replyOffer={replyOffer}
+          onReplyOfferDone={clearReplyOffer}
           onTrace={handleTrace}
           onRunTracePath={api.requestRadioTrace}
           onPathDiscovery={handlePathDiscovery}

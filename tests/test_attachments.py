@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.models import FileHost
 from app.routers import attachments
 
 
@@ -40,6 +41,14 @@ def _uploaded(url: str = "https://qu.ax/UjhuW") -> httpx.Response:
     return httpx.Response(
         200, json={"success": True, "files": [{"url": url, "size": 9, "expires": None}]}
     )
+
+
+@pytest.fixture(autouse=True)
+def _default_host(monkeypatch):
+    async def host():
+        return FileHost()
+
+    monkeypatch.setattr(attachments, "_file_host", host)
 
 
 @pytest.fixture

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from typing import Any
 
 from fastapi import WebSocket
@@ -15,6 +16,9 @@ logger = logging.getLogger(__name__)
 SEND_TIMEOUT_SECONDS = 5.0
 # close() waits for the same stalled write buffer, so it needs its own bound.
 CLOSE_TIMEOUT_SECONDS = 1.0
+# A client repeats what it shows every 30 s; without that, it no longer counts
+# (a suspended phone tab can keep its socket for minutes).
+VIEWING_SECONDS = 75.0
 
 
 class WebSocketManager:
@@ -27,6 +31,23 @@ class WebSocketManager:
         # ping replies run in different tasks; not every WebSocket implementation
         # tolerates concurrent writes on one socket (#25).
         self._send_locks: dict[WebSocket, asyncio.Lock] = {}
+        # The conversation someone is reading on each client, and since when.
+        self._viewing: dict[WebSocket, tuple[str, float]] = {}
+
+    def set_viewing(self, websocket: WebSocket, state_key: str | None) -> None:
+        """Note the conversation in front of an active user on this client, or none."""
+        if state_key:
+            self._viewing[websocket] = (state_key.lower(), time.monotonic())
+        else:
+            self._viewing.pop(websocket, None)
+
+    def is_viewed(self, state_key: str) -> bool:
+        """Whether someone is reading this conversation right now."""
+        since = time.monotonic() - VIEWING_SECONDS
+        return any(
+            key == state_key.lower() and at > since and client in self.active_connections
+            for client, (key, at) in self._viewing.items()
+        )
 
     async def send_text(self, websocket: WebSocket, message: str) -> None:
         """Write to one socket, serialized with every other write to it."""
@@ -45,6 +66,7 @@ class WebSocketManager:
             if websocket in self.active_connections:
                 self.active_connections.remove(websocket)
             self._send_locks.pop(websocket, None)
+            self._viewing.pop(websocket, None)
         logger.info("WebSocket client disconnected (%d remaining)", len(self.active_connections))
 
     async def broadcast(self, event_type: str, data: Any) -> None:

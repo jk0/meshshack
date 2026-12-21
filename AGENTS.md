@@ -407,6 +407,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/messages/saved/ids` | Ids of all saved messages |
 | PUT/DELETE | `/api/messages/{message_id}/saved` | Save or unsave a message; broadcasts `message_saved` |
 | GET | `/api/messages/{message_id}/reactions` | MeshCore Open reactions to a message (`target` is its 4-hex hash), oldest first, for poll votes |
+| GET | `/api/attachments/hosted` | A picture (`url`) from the operator's own file host |
 | GET | `/api/attachments/qu.ax/{id}/info` | Name and size of a qu.ax file that is not a picture |
 | GET | `/api/link-preview` | Title and description of the public web page at `url` |
 | GET | `/api/messages/dm-retries` | DMs whose background delivery retries are still running: `{max_attempts, retries: {message_id: attempt}}`, so a reloaded page shows them in progress |

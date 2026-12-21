@@ -39,6 +39,27 @@ describe('scheduled messages', () => {
     expect(body.send_at).toBeGreaterThan(Date.now() / 1000);
   });
 
+  it('can wait until a person is next heard', async () => {
+    api.getScheduledMessages.mockResolvedValue([]);
+    api.createScheduledMessage.mockClear();
+    api.createScheduledMessage.mockResolvedValue({ id: 2 });
+    const person = { type: 'contact' as const, key: 'ab'.repeat(32), canWait: true };
+    render(<ScheduleMessageButton target={person} text="Call me" onScheduled={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule message' }));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: 'heard' } });
+    expect(screen.queryByLabelText('Repeat')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() =>
+      expect(api.createScheduledMessage).toHaveBeenCalledWith({
+        conversation_type: 'contact',
+        conversation_key: person.key,
+        text: 'Call me',
+        when_heard: true,
+        repeat: 'once',
+      })
+    );
+  });
+
   it('is unavailable until there is text', () => {
     render(<ScheduleMessageButton target={target} text="  " onScheduled={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Schedule message' })).toBeDisabled();

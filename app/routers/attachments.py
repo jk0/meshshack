@@ -1,8 +1,12 @@
-"""Attachments: upload a file to qu.ax, and show qu.ax pictures in the chat.
+"""Attachments: upload a file to qu.ax or a host of your own, and show pictures in the chat.
 
 qu.ax serves a picture only to requests that come from its own pages, so the
 browser cannot load one straight into the chat. The server fetches it instead
 (and keeps a copy for a while), which also means qu.ax never sees who reads.
+
+Pictures on a host of the operator's own go through the server too, but only
+from the origins its uploads ended up on, so a link in a message cannot make
+the server fetch from anywhere else.
 """
 
 import asyncio
@@ -16,6 +20,9 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
+
+from app.models import FileHost
+from app.repository import AppSettingsRepository
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +48,9 @@ _PICTURE_TYPES = {
     "webp": "image/webp",
     "avif": "image/avif",
 }
+# A mesh message has room for little more than this.
+MAX_LINK_LENGTH = 120
+MAX_ORIGINS = 10
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -65,6 +75,57 @@ def _post_to_quax(spool, filename: str, content_type: str) -> httpx.Response:
         )
 
 
+def _post_to_host(host: FileHost, spool, filename: str, content_type: str) -> httpx.Response:
+    headers = {"User-Agent": "RemoteTerm"}
+    if host.authorization:
+        headers["Authorization"] = host.authorization
+    with httpx.Client(timeout=_UPLOAD_TIMEOUT, headers=headers) as client:
+        return client.post(host.upload_url, files={host.field: (filename, spool, content_type)})
+
+
+def _hosted_url(response: httpx.Response) -> str | None:
+    """The link in a host's answer: plain text, or one of the usual JSON shapes."""
+    if not response.is_success:
+        return None
+    try:
+        body = response.json()
+    except ValueError:
+        body = response.text.strip().split("\n", 1)[0].strip()
+    while isinstance(body, (dict, list)):
+        if isinstance(body, list):
+            body = body[0] if body else None
+        else:
+            body = next((body[k] for k in ("url", "link", "files", "data") if body.get(k)), None)
+    if not isinstance(body, str) or not re.fullmatch(r"https?://[^\s<>\"]+", body):
+        return None
+    return body
+
+
+def _origin(url: str) -> str | None:
+    try:
+        parsed = httpx.URL(url)
+    except httpx.InvalidURL:
+        return None
+    if parsed.scheme not in ("http", "https") or not parsed.host or parsed.userinfo:
+        return None
+    return f"{parsed.scheme}://{parsed.netloc.decode('ascii')}"
+
+
+async def _file_host() -> FileHost:
+    return (await AppSettingsRepository.get()).file_host
+
+
+async def _remember_origin(url: str) -> None:
+    """Pictures from where uploads end up show in the chat, also after a change of host."""
+    host = await _file_host()
+    origin = _origin(url)
+    if origin and origin not in host.origins:
+        origins = [origin, *host.origins][:MAX_ORIGINS]
+        await AppSettingsRepository.update(
+            file_host=host.model_copy(update={"origins": origins}).model_dump()
+        )
+
+
 def _uploaded_url(response: httpx.Response) -> str | None:
     if response.status_code != 200:
         return None
@@ -81,7 +142,9 @@ async def upload_attachment(
     request: Request,
     filename: str = Query(min_length=1, max_length=255),
 ) -> AttachmentUpload:
-    """Upload the request body as a file to qu.ax. Anyone with the link can open it."""
+    """Upload the request body to the chosen file host. Anyone with the link can open it."""
+    host = await _file_host()
+    name = httpx.URL(host.upload_url).host if host.upload_url else "qu.ax"
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_ATTACHMENT_BYTES:
         raise HTTPException(status_code=413, detail="File is larger than 95 MB")
@@ -99,17 +162,30 @@ async def upload_attachment(
         spool.seek(0)
 
         try:
-            response = await asyncio.to_thread(
-                _post_to_quax, spool, _clean_filename(filename), content_type
-            )
+            clean_name = _clean_filename(filename)
+            if host.upload_url:
+                response = await asyncio.to_thread(
+                    _post_to_host, host, spool, clean_name, content_type
+                )
+            else:
+                response = await asyncio.to_thread(_post_to_quax, spool, clean_name, content_type)
         except httpx.HTTPError as exc:
             logger.warning("Attachment upload failed: %s", exc)
-            raise HTTPException(status_code=502, detail="Could not reach qu.ax") from exc
+            raise HTTPException(status_code=502, detail=f"Could not reach {name}") from exc
 
-    url = _uploaded_url(response)
+    url = _hosted_url(response) if host.upload_url else _uploaded_url(response)
     if url is None:
-        logger.warning("qu.ax refused upload (%s): %s", response.status_code, response.text[:200])
-        raise HTTPException(status_code=502, detail="qu.ax refused the upload")
+        logger.warning(
+            "%s refused upload (%s): %s", name, response.status_code, response.text[:200]
+        )
+        why = f" (HTTP {response.status_code})" if host.upload_url else ""
+        raise HTTPException(status_code=502, detail=f"{name} refused the upload{why}")
+    if len(url) > MAX_LINK_LENGTH:
+        raise HTTPException(
+            status_code=502, detail=f"The link from {name} is too long for a mesh message"
+        )
+    if host.upload_url:
+        await _remember_origin(url)
     return AttachmentUpload(url=url, size=size)
 
 
@@ -204,9 +280,29 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
     return bytes(body), media_type
 
 
-async def _fetch_and_keep(file_id: str) -> tuple[bytes, str] | None:
-    picture = await _fetch_picture(file_id)
-    _pictures.put(file_id, picture)
+async def _fetch_hosted_picture(url: str) -> tuple[bytes, str] | None:
+    """The picture at a link on the operator's own host, or None when it is not one."""
+    async with httpx.AsyncClient(
+        timeout=_FETCH_TIMEOUT, headers={"User-Agent": "RemoteTerm"}
+    ) as client:
+        async with client.stream("GET", url) as raw:  # redirects are not followed
+            if raw.status_code >= 500:
+                raw.raise_for_status()
+            media_type = raw.headers.get("content-type", "").split(";")[0].strip().lower()
+            if raw.status_code != 200 or media_type not in _PICTURE_TYPES.values():
+                return None
+            body = bytearray()
+            async for chunk in raw.aiter_bytes():
+                body += chunk
+                if len(body) > MAX_PICTURE_BYTES:
+                    return None
+    return bytes(body), media_type
+
+
+async def _fetch_and_keep(key: str) -> tuple[bytes, str] | None:
+    """``key`` is a qu.ax file id, or a link on the operator's own host."""
+    picture = await (_fetch_hosted_picture(key) if "/" in key else _fetch_picture(key))
+    _pictures.put(key, picture)
     return picture
 
 
@@ -233,7 +329,18 @@ async def get_picture(file_id: str) -> Response:
     """A qu.ax picture for the chat; 404 when the file is not a picture."""
     if not FILE_ID.match(file_id):
         raise HTTPException(status_code=404, detail="Not a qu.ax file")
+    return await _picture_response(file_id)
 
+
+@router.get("/hosted")
+async def get_hosted_picture(url: str = Query(max_length=300)) -> Response:
+    """A picture from the operator's own file host; 404 for any other link."""
+    if _origin(url) not in (await _file_host()).origins:
+        raise HTTPException(status_code=404, detail="Not on your file host")
+    return await _picture_response(url)
+
+
+async def _picture_response(file_id: str) -> Response:
     cached, picture = _pictures.get(file_id)
     if not cached:
         fetch = _fetching.get(file_id)
@@ -245,8 +352,11 @@ async def get_picture(file_id: str) -> Response:
         try:
             picture = await asyncio.shield(fetch)
         except httpx.HTTPError as exc:
-            logger.info("Could not fetch qu.ax/%s: %s", file_id, exc)
-            raise HTTPException(status_code=502, detail="Could not reach qu.ax") from exc
+            logger.info("Could not fetch %s: %s", file_id, exc)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not reach {'the file host' if '/' in file_id else 'qu.ax'}",
+            ) from exc
 
     if not picture:
         raise HTTPException(status_code=404, detail="Not a picture")
@@ -255,7 +365,7 @@ async def get_picture(file_id: str) -> Response:
         content=body,
         media_type=media_type,
         headers={
-            # A qu.ax file never changes; let the browser keep it.
+            # An uploaded file never changes; let the browser keep it.
             "Cache-Control": "private, max-age=604800, immutable",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",

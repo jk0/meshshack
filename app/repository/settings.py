@@ -12,6 +12,7 @@ from app.models import (
     AppSettings,
     AreaAlertSettings,
     DigestSettings,
+    FileHost,
     QuietHours,
 )
 from app.path_utils import bucket_path_hash_widths, bucket_region_scope, parse_packet_envelope
@@ -39,6 +40,7 @@ _JSON_COLUMNS = frozenset(
         "quiet_hours",
         "digest",
         "area_alerts",
+        "file_host",
         "discovery_blocked_types",
         "tracked_telemetry_repeaters",
         "tracked_telemetry_contacts",
@@ -66,6 +68,7 @@ class SettingsUpdate(TypedDict, total=False):
     digest: dict[str, Any] | None
     digest_last_sent: int | None
     area_alerts: dict[str, Any] | None
+    file_host: dict[str, Any] | None
     discovery_blocked_types: list[int] | None
     tracked_telemetry_repeaters: list[str] | None
     tracked_telemetry_contacts: list[str] | None
@@ -164,6 +167,7 @@ class AppSettingsRepository:
             quick_replies=_json_column(row, "quick_replies", []),
             quiet_hours=_model_column(row, "quiet_hours", QuietHours),
             digest=_model_column(row, "digest", DigestSettings),
+            file_host=_model_column(row, "file_host", FileHost),
             area_alerts=_model_column(row, "area_alerts", AreaAlertSettings),
             digest_last_sent=_number_column(row, "digest_last_sent", int, 0),
             discovery_blocked_types=_json_column(row, "discovery_blocked_types", []),

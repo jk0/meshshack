@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { Loader2, Paperclip, Upload } from 'lucide-react';
 import { api } from '../api';
+import { noteUploaded, useFileHost } from '../stores/fileHostStore';
 import { Button } from './ui/button';
 import { ComposerMenu } from './ComposerMenu';
 import { EmojiMenu } from './EmojiMenu';
@@ -109,9 +110,10 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
   }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { name: fileHost } = useFileHost();
   const [uploading, setUploading] = useState(0);
 
-  /** Upload files to qu.ax and add their links to the message. */
+  /** Upload files and add their links to the message. */
   const attachFiles = useCallback((files: FileList | File[]) => {
     const list = Array.from(files);
     if (list.length === 0) return;
@@ -121,6 +123,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
       prepareAttachment(file)
         .then((ready) => api.uploadAttachment(ready))
         .then(({ url }) => {
+          noteUploaded(url);
           const add = (prev: string) => (prev.trim() ? `${prev.trimEnd()} ${url}` : url);
           if (draftKeyRef.current === into) {
             setText(add);
@@ -391,7 +394,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             <Upload className="h-10 w-10" aria-hidden="true" />
             <span className="text-lg font-semibold">Drop to attach</span>
             <span className="text-sm text-muted-foreground">
-              Uploaded to qu.ax; anyone with the link can open it
+              Uploaded to {fileHost}; anyone with the link can open it
             </span>
           </div>
         </div>
@@ -438,7 +441,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           className="hidden flex-shrink-0 sm:inline-flex"
           disabled={disabled}
           aria-label={uploading > 0 ? 'Uploading attachment' : 'Attach a file'}
-          title="Attach a file (uploaded to qu.ax; anyone with the link can open it)"
+          title={`Attach a file (uploaded to ${fileHost}; anyone with the link can open it)`}
           onClick={() => fileInputRef.current?.click()}
         >
           {uploading > 0 ? (

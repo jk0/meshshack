@@ -5,12 +5,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
-from app.repository import ChannelRepository, ScheduledMessageRepository
+from app.models import ContactUpsert
+from app.repository import ChannelRepository, ContactRepository, ScheduledMessageRepository
 from app.repository.scheduled_messages import ScheduledMessage
 from app.services import scheduled_messages as sched
 
 CHAN = "AB" * 16
 NOW = 1_800_000_000
+PERSON = "ab" * 32
 
 
 async def _schedule(next_at: int, repeat: str = "once"):
@@ -130,3 +132,72 @@ async def test_create_checks_time_target_and_length(test_db):
     assert (await delete_scheduled_message(made.id))["status"] == "ok"
     with pytest.raises(HTTPException):
         await delete_scheduled_message(made.id)
+
+
+async def _wait_for(contact_heard_at: int | None, created_at: int = NOW - 100):
+    await ContactRepository.upsert(
+        ContactUpsert(public_key=PERSON, name="Bo", type=1, last_seen=contact_heard_at)
+    )
+    with patch("app.repository.scheduled_messages.time.time", return_value=created_at):
+        await ScheduledMessageRepository.create(
+            conversation_type="contact",
+            conversation_key=PERSON,
+            text="Call me",
+            next_at=NOW + 1000,
+            repeat="once",
+            when_heard=True,
+        )
+
+
+async def test_waits_until_the_contact_is_heard(test_db):
+    await _wait_for(NOW - 200)
+    with patch.object(sched, "_send", new=AsyncMock()) as send:
+        await sched.run_due(NOW + 5000)  # never sent by the clock
+        await sched.run_heard(NOW)
+        send.assert_not_awaited()
+
+        await ContactRepository.touch_last_seen(PERSON, NOW - 10)
+        send.side_effect = HTTPException(status_code=503, detail="Radio not connected")
+        await sched.run_heard(NOW)
+        assert len(await ScheduledMessageRepository.list_all()) == 1
+
+        # Heard, but too long ago by the time the radio is back.
+        send.side_effect = None
+        send.reset_mock()
+        with patch.object(sched, "HEARD_WITHIN_SECONDS", 5):
+            await sched.run_heard(NOW)
+        send.assert_not_awaited()
+
+        await sched.run_heard(NOW)
+        send.assert_awaited_once()
+    assert await ScheduledMessageRepository.list_all() == []
+
+
+async def test_gives_up_on_a_contact_never_heard(test_db):
+    await _wait_for(None)
+    with (
+        patch.object(sched, "_send", new=AsyncMock()) as send,
+        patch("app.websocket.broadcast_error") as error,
+    ):
+        await sched.run_heard(NOW + 1000)
+    send.assert_not_awaited()
+    assert "Bo" in error.call_args.args[0]
+    assert await ScheduledMessageRepository.list_all() == []
+
+
+async def test_only_a_single_message_to_a_person_can_wait(test_db, client):
+    await ChannelRepository.upsert(key=CHAN, name="#local")
+    await ContactRepository.upsert(ContactUpsert(public_key=PERSON, name="Bo", type=1))
+    await ContactRepository.upsert(ContactUpsert(public_key="cd" * 32, name="Room", type=3))
+    body = {"conversation_type": "contact", "conversation_key": PERSON, "text": "Hi"}
+
+    async def post(**extra):
+        return await client.post("/api/scheduled-messages", json={**body, **extra})
+
+    made = await post(when_heard=True)
+    assert made.status_code == 200 and made.json()["when_heard"] is True
+    assert (await post()).status_code == 422
+    assert (await post(when_heard=True, repeat="daily")).status_code == 422
+    assert (await post(when_heard=True, conversation_key="cd" * 32)).status_code == 422
+    channel = {"conversation_type": "channel", "conversation_key": CHAN}
+    assert (await post(when_heard=True, **channel)).status_code == 422
