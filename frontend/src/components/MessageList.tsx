@@ -264,7 +264,6 @@ function AttachmentPicture({ url, src }: { url: string; src: string }) {
       <img
         src={src}
         alt="Attached image"
-        loading="lazy"
         onError={() => setFailed(true)}
         className="max-h-64 max-w-full rounded-md border border-border object-contain"
       />
