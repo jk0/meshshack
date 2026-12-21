@@ -1,3 +1,7 @@
+## [3.31.0+jk0.12] - 2026-12-21
+
+* Bugfix: pictures attached to messages now show in the chat on iPhone and iPad
+
 ## [3.31.0+jk0.11] - 2026-12-20
 
 * Feature: display settings are kept on the server, so every browser and device shares them: theme, font size, GIFs and reactions, text replacements, sidebar, map and visualizer options, notification bells and the rest. Settings a browser already has are uploaded the first time it opens this version. Drafts and remembered passwords stay on each device

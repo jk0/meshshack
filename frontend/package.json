@@ -1,7 +1,7 @@
 {
   "name": "remoteterm-meshcore-frontend",
   "private": true,
-  "version": "3.31.0+jk0.11",
+  "version": "3.31.0+jk0.12",
   "type": "module",
   "scripts": {
     "dev": "vite",
