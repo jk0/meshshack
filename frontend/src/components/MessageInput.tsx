@@ -14,6 +14,7 @@ import {
 import { Loader2, Paperclip, Upload } from 'lucide-react';
 import { api } from '../api';
 import { Button } from './ui/button';
+import { EmojiMenu } from './EmojiMenu';
 import { QuickReplyMenu } from './QuickReplyMenu';
 import { ScheduleMessageButton, type ScheduleTarget } from './ScheduleMessage';
 import { toast } from './ui/sonner';
@@ -338,6 +339,22 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     };
   }, [attachFiles, disabled]);
 
+  /** Put text at the cursor (replacing a selection), keeping the cursor after it. */
+  const insertAtCursor = useCallback((inserted: string) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? null;
+    const end = el?.selectionEnd ?? null;
+    setText((prev) => {
+      if (start === null || end === null || start > prev.length) return prev + inserted;
+      return prev.slice(0, start) + inserted + prev.slice(end);
+    });
+    if (el) {
+      const at = (start ?? el.value.length) + inserted.length;
+      el.focus();
+      requestAnimationFrame(() => el.setSelectionRange(at, at));
+    }
+  }, []);
+
   const canSubmit = text.trim().length > 0 && uploading === 0;
 
   // Show counter for messages (not raw).
@@ -416,6 +433,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             <Paperclip className="h-4 w-4" aria-hidden="true" />
           )}
         </Button>
+        <EmojiMenu disabled={disabled} onPick={insertAtCursor} />
         <QuickReplyMenu
           replies={quickReplies}
           disabled={disabled}
