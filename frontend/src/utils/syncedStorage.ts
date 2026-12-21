@@ -13,10 +13,20 @@ const FLUSH_DELAY_MS = 300;
 const RETRY_DELAY_MS = 10_000;
 
 /** The preferences kept on the server. */
-export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
+const SYNCED_KEYS = [
   'meshcore_browser_notifications_enabled_by_conversation',
   'meshcore_security_warning_acknowledged',
+  'remoteterm-add-channel-exact-name',
+  'remoteterm-add-channel-try-stored',
   'remoteterm-auto-focus-input',
+  'remoteterm-bulk-delete-sort',
+  'remoteterm-channels-heard-older',
+  'remoteterm-contact-telemetry-metric',
+  'remoteterm-cracker-decrypt-stored',
+  'remoteterm-cracker-max-length',
+  'remoteterm-cracker-retry-longer',
+  'remoteterm-cracker-turbo',
+  'remoteterm-cracker-word-pairs',
   'remoteterm-distance-unit',
   'remoteterm-font-scale',
   'remoteterm-last-seen-version',
@@ -24,13 +34,20 @@ export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
   'remoteterm-local-label',
   'remoteterm-map-color-by',
   'remoteterm-map-layer',
+  'remoteterm-map-packets',
   'remoteterm-map-since',
+  'remoteterm-mesh-report-days',
+  'remoteterm-packet-feed-autoscroll',
+  'remoteterm-packet-feed-hidden-types',
   'remoteterm-packet-feed-stats-hidden',
+  'remoteterm-packet-feed-stats-window',
   'remoteterm-recent-emoji',
   'remoteterm-recent-trace-nodes',
   'remoteterm-recent-traces',
   'remoteterm-render-rich-payloads',
   'remoteterm-reopen-last-conversation',
+  'remoteterm-repeater-neighbors-sort',
+  'remoteterm-repeater-telemetry-metric',
   'remoteterm-show-battery-percent',
   'remoteterm-show-battery-voltage',
   'remoteterm-show-path-hop-width',
@@ -43,8 +60,13 @@ export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
   'remoteterm-text-replace-enabled',
   'remoteterm-text-replace-map',
   'remoteterm-theme',
+  'remoteterm-trace-sort',
   'remoteterm-visualizer-settings',
-]);
+] as const;
+
+export type SyncedPreferenceKey = (typeof SYNCED_KEYS)[number];
+
+export const SYNCED_PREFERENCE_KEYS: ReadonlySet<string> = new Set(SYNCED_KEYS);
 
 let pending: Record<string, string | null> = {};
 let sending: Record<string, string | null> = {};

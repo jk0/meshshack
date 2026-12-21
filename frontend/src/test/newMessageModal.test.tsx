@@ -30,6 +30,7 @@ describe('NewMessageModal form reset', () => {
   const onBulkAddHashtagChannels = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
+    localStorage.clear();
     vi.clearAllMocks();
   });
 
@@ -301,10 +302,10 @@ describe('NewMessageModal form reset', () => {
     });
   });
 
-  describe('tryHistorical checkbox resets', () => {
-    it('resets tryHistorical when switching tabs', async () => {
+  describe('tryHistorical checkbox', () => {
+    it('stays as it was left, also in a dialog opened later', async () => {
       const user = userEvent.setup();
-      renderModal();
+      const { unmount } = renderModal();
       await switchToTab(user, 'Hashtag Channel');
 
       // Check the "Try decrypting" checkbox
@@ -318,8 +319,12 @@ describe('NewMessageModal form reset', () => {
       await switchToTab(user, 'Contact');
       await switchToTab(user, 'Hashtag Channel');
 
-      // The streaming message should be gone (tryHistorical was reset)
-      expect(screen.queryByText(/Messages will stream in/)).toBeNull();
+      expect(screen.getByText(/Messages will stream in/)).toBeTruthy();
+
+      unmount();
+      renderModal();
+      await switchToTab(user, 'Hashtag Channel');
+      expect(screen.getByRole('checkbox', { name: /Try decrypting/ })).toBeChecked();
     });
   });
 });

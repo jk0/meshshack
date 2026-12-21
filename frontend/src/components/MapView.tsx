@@ -35,6 +35,7 @@ import {
   hopsLabel,
   snrQuality,
 } from '../utils/coverage';
+import { useSavedFlag } from '../hooks/useSavedSetting';
 import { storeSet, storeRemove } from '../utils/syncedStorage';
 
 interface MapViewProps {
@@ -625,7 +626,8 @@ export function MapView({
     };
   }, [colorBy]);
 
-  const [showPackets, setShowPackets] = useState(false);
+  const [showPackets, setShowPackets] = useSavedFlag('remoteterm-map-packets');
+  // Not kept: it empties the map until packets are heard, so each visit starts without it.
   const [discoveryMode, setDiscoveryMode] = useState(false);
   const [discoveredKeys, setDiscoveredKeys] = useState<Set<string>>(new Set());
   const [particles, setParticles] = useState<MapParticle[]>([]);

@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+
+import { useSavedSort } from '../../hooks/useSavedSetting';
 import { api } from '../../api';
 import { getContactDisplayName } from '../../utils/pubkey';
 import { Button } from '../ui/button';
@@ -17,6 +19,14 @@ const CONTACT_TYPE_LABELS: Record<number, string> = {
 
 type SortField = 'name' | 'type' | 'key' | 'first_seen' | 'last_seen';
 type SortDir = 'asc' | 'desc';
+
+const FIRST_DIR: Record<SortField, SortDir> = {
+  name: 'asc',
+  type: 'desc',
+  key: 'asc',
+  first_seen: 'desc',
+  last_seen: 'desc',
+};
 
 function formatDate(ts: number): string {
   return new Date(ts * 1000).toLocaleDateString([], {
@@ -81,22 +91,14 @@ export function BulkDeleteContactsModal({
   const [lastHeardAfter, setLastHeardAfter] = useState('');
   const [lastHeardBefore, setLastHeardBefore] = useState('');
   const [typeFilter, setTypeFilter] = useState<number | 'all'>('all');
-  const [sortField, setSortField] = useState<SortField>('first_seen');
-  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  // Only the order is kept. A filter left over from last time could hide what gets deleted.
+  const [{ field: sortField, dir: sortDir }, handleSort] = useSavedSort<SortField>(
+    'remoteterm-bulk-delete-sort',
+    { field: 'first_seen', dir: 'desc' },
+    FIRST_DIR
+  );
   const [deleting, setDeleting] = useState(false);
   const lastClickedKeyRef = useRef<string | null>(null);
-
-  const handleSort = useCallback(
-    (field: SortField) => {
-      if (sortField === field) {
-        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-      } else {
-        setSortField(field);
-        setSortDir(field === 'name' || field === 'key' ? 'asc' : 'desc');
-      }
-    },
-    [sortField]
-  );
 
   const resetAndClose = useCallback(() => {
     setStep('select');
@@ -106,8 +108,6 @@ export function BulkDeleteContactsModal({
     setLastHeardAfter('');
     setLastHeardBefore('');
     setTypeFilter('all');
-    setSortField('first_seen');
-    setSortDir('desc');
     lastClickedKeyRef.current = null;
     onClose();
   }, [onClose]);

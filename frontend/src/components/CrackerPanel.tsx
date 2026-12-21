@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+
+import { useSavedFlag, useSavedSetting } from '../hooks/useSavedSetting';
 import { GroupTextCracker, type ProgressReport } from 'meshcore-hashtag-cracker';
 import NoSleep from 'nosleep.js';
 import type { RawPacket, Channel } from '../types';
@@ -38,12 +40,21 @@ export function CrackerPanel({
 }: CrackerPanelProps) {
   const packets = useRawPackets();
   const [isRunning, setIsRunning] = useState(false);
-  const [maxLength, setMaxLength] = useState(6);
-  const [maxLengthInput, setMaxLengthInput] = useState('6');
-  const [retryFailedAtNextLength, setRetryFailedAtNextLength] = useState(false);
-  const [decryptHistorical, setDecryptHistorical] = useState(true);
-  const [turboMode, setTurboMode] = useState(false);
-  const [twoWordMode, setTwoWordMode] = useState(false);
+  const [maxLength, setMaxLength] = useSavedSetting(
+    'remoteterm-cracker-max-length',
+    6,
+    (value) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 10
+  );
+  const [maxLengthInput, setMaxLengthInput] = useState(String(maxLength));
+  const [retryFailedAtNextLength, setRetryFailedAtNextLength] = useSavedFlag(
+    'remoteterm-cracker-retry-longer'
+  );
+  const [decryptHistorical, setDecryptHistorical] = useSavedFlag(
+    'remoteterm-cracker-decrypt-stored',
+    true
+  );
+  const [turboMode, setTurboMode] = useSavedFlag('remoteterm-cracker-turbo');
+  const [twoWordMode, setTwoWordMode] = useSavedFlag('remoteterm-cracker-word-pairs');
   const [progress, setProgress] = useState<ProgressReport | null>(null);
   const [queue, setQueue] = useState<Map<number, QueueItem>>(new Map());
   const [crackedChannels, setCrackedChannels] = useState<CrackedChannel[]>([]);

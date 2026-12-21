@@ -1,3 +1,7 @@
+## [Unreleased]
+
+* Bugfix: more choices are kept after a refresh and shared by all your devices: showing older messages when adding a channel (Channels heard and the New dialog), exact channel names, Visualize packets on the map, all Channel Finder options, the packet feed's types, autoscroll and stats window, the period of the mesh report, the sensor shown in telemetry charts, and the sort order of traces, repeater neighbors and bulk delete
+
 ## [3.31.0+jk0.15] - 2026-12-21
 
 * Bugfix: a file host that answers with a link on another private address is refused, and a private host is not fetched after you switch away from it. A picture on a public host is fetched at the address that host resolves to

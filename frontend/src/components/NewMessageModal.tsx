@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+
+import { useSavedFlag } from '../hooks/useSavedSetting';
 import { Dice5 } from 'lucide-react';
 import {
   Dialog,
@@ -111,8 +113,8 @@ export function NewMessageModal({
   const [contactKey, setContactKey] = useState('');
   const [channelKey, setChannelKey] = useState('');
   const [bulkChannelText, setBulkChannelText] = useState('');
-  const [tryHistorical, setTryHistorical] = useState(false);
-  const [permitExtended, setPermitExtended] = useState(false);
+  const [tryHistorical, setTryHistorical] = useSavedFlag('remoteterm-add-channel-try-stored');
+  const [permitExtended, setPermitExtended] = useSavedFlag('remoteterm-add-channel-exact-name');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const hashtagInputRef = useRef<HTMLInputElement>(null);
@@ -124,8 +126,6 @@ export function NewMessageModal({
     setContactKey('');
     setChannelKey('');
     setBulkChannelText('');
-    setTryHistorical(false);
-    setPermitExtended(false);
     setError('');
   };
 
@@ -140,8 +140,6 @@ export function NewMessageModal({
       setContactKey('');
       setChannelKey('');
       setBulkChannelText('');
-      setTryHistorical(false);
-      setPermitExtended(false);
       setError('');
       setLoading(false);
       requestAnimationFrame(() => {
@@ -156,8 +154,6 @@ export function NewMessageModal({
       setContactKey('');
       setChannelKey('');
       setBulkChannelText('');
-      setTryHistorical(false);
-      setPermitExtended(false);
       setError('');
       setLoading(false);
       requestAnimationFrame(() => {

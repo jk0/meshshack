@@ -27,9 +27,11 @@ import {
 } from './ui/dialog';
 import { Input } from './ui/input';
 import { cn } from '@/lib/utils';
+import { useSavedSetting } from '../hooks/useSavedSetting';
 import { storeSet } from '../utils/syncedStorage';
 
-type TraceSortMode = 'alpha' | 'recent' | 'distance' | 'traced';
+const TRACE_SORT_MODES = ['alpha', 'recent', 'distance', 'traced'] as const;
+type TraceSortMode = (typeof TRACE_SORT_MODES)[number];
 type CustomHopBytes = 1 | 2 | 4;
 
 const RECENT_TRACES_KEY = 'remoteterm-recent-traces';
@@ -239,7 +241,11 @@ function TraceNodeRow({
 export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) {
   const { distanceUnit } = useDistanceUnit();
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortMode, setSortMode] = useState<TraceSortMode>('alpha');
+  const [sortMode, setSortMode] = useSavedSetting<TraceSortMode>(
+    'remoteterm-trace-sort',
+    'alpha',
+    (value) => TRACE_SORT_MODES.includes(value as TraceSortMode)
+  );
   const [draftHops, setDraftHops] = useState<TraceDraftHop[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

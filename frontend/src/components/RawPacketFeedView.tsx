@@ -6,6 +6,7 @@ import { MeshCoreDecoder, Utils } from '@michaelhart/meshcore-decoder';
 import { usePreferenceSync } from '../utils/livePreferences';
 import { RawPacketList } from './RawPacketList';
 import { DockedPacketInspector, RawPacketInspectorDialog } from './RawPacketDetailModal';
+import { useSavedFlag, useSavedSetting } from '../hooks/useSavedSetting';
 import { PacketRangeDetails, PacketRangeSelect } from './PacketRangePicker';
 import { Button } from './ui/button';
 import type { Channel, Contact, RawPacket } from '../types';
@@ -546,6 +547,8 @@ function getEmptyMessage(history: PacketHistory['state'], loadedCount: number): 
     : 'No stored packets in this range.';
 }
 
+const NO_TYPES: string[] = [];
+
 export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps) {
   const livePackets = useRawPackets();
   const liveStatsSession = useRawPacketStatsSession();
@@ -563,7 +566,11 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
     if (getBoolPreference(STATS_HIDDEN_KEY)) setStatsOpen(false);
     else if (window.matchMedia?.('(min-width: 768px)').matches) setStatsOpen(true);
   }, STATS_HIDDEN_KEY);
-  const [selectedWindow, setSelectedWindow] = useState<RawPacketStatsWindow>('10m');
+  const [selectedWindow, setSelectedWindow] = useSavedSetting<RawPacketStatsWindow>(
+    'remoteterm-packet-feed-stats-window',
+    '10m',
+    (value) => RAW_PACKET_STATS_WINDOWS.includes(value as RawPacketStatsWindow)
+  );
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [selectedPacket, setSelectedPacket] = useInspectedPacket(historyState !== null);
   const closeInspector = useCallback(() => setSelectedPacket(null), [setSelectedPacket]);
@@ -571,9 +578,17 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
   const statsVisible = statsOpen && selectedPacket === null;
   const [analyzeModalOpen, setAnalyzeModalOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [enabledTypes, setEnabledTypes] = useState<Set<string>>(() => new Set(KNOWN_PAYLOAD_TYPES));
-  // Autoscroll defaults on; intentionally not persisted across refreshes.
-  const [autoScroll, setAutoScroll] = useState(true);
+  // The hidden types are kept, not the shown ones, so a type added later shows up.
+  const [hiddenTypes, setHiddenTypes] = useSavedSetting<string[]>(
+    'remoteterm-packet-feed-hidden-types',
+    NO_TYPES,
+    (value) => Array.isArray(value) && value.every((type) => typeof type === 'string')
+  );
+  const enabledTypes = useMemo(
+    () => new Set<string>(KNOWN_PAYLOAD_TYPES.filter((type) => !hiddenTypes.includes(type))),
+    [hiddenTypes]
+  );
+  const [autoScroll, setAutoScroll] = useSavedFlag('remoteterm-packet-feed-autoscroll', true);
   // Raw-hex substring filter over the in-memory feed buffer (session-only).
   const [hexFilter, setHexFilter] = useState('');
 
@@ -611,23 +626,19 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
   }, [packetsWithTypes, enabledTypes, packets, allTypesEnabled, hexQuery, hexInvalid]);
 
   const handleToggleAll = () => {
-    setEnabledTypes(allTypesEnabled ? new Set() : new Set(KNOWN_PAYLOAD_TYPES));
+    setHiddenTypes(allTypesEnabled ? [...KNOWN_PAYLOAD_TYPES] : NO_TYPES);
   };
 
   const handleToggleType = (type: string) => {
-    setEnabledTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
+    setHiddenTypes(
+      hiddenTypes.includes(type)
+        ? hiddenTypes.filter((hidden) => hidden !== type)
+        : [...hiddenTypes, type]
+    );
   };
 
   const handleOnly = (type: string) => {
-    setEnabledTypes(new Set([type]));
+    setHiddenTypes(KNOWN_PAYLOAD_TYPES.filter((known) => known !== type));
   };
 
   useEffect(() => {

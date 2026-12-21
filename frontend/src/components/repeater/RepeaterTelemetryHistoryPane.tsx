@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
+
+import { useSavedSetting } from '../../hooks/useSavedSetting';
 import {
   AreaChart,
   Area,
@@ -244,7 +246,11 @@ export function TelemetryHistoryPane({
   onToggleTrackedTelemetry,
 }: TelemetryHistoryPaneProps) {
   const { distanceUnit } = useDistanceUnit();
-  const [metric, setMetric] = useState<string>('battery_volts');
+  const [metric, setMetric] = useSavedSetting<string>(
+    'remoteterm-repeater-telemetry-metric',
+    'battery_volts',
+    (value) => typeof value === 'string'
+  );
   const [toggling, setToggling] = useState(false);
   const [brushRange, setBrushRange] = useState<{ start: number; end: number } | null>(null);
 

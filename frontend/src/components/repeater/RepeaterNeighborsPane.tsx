@@ -1,4 +1,6 @@
-import { useMemo, useState, useCallback, lazy, Suspense } from 'react';
+import { useMemo, lazy, Suspense } from 'react';
+
+import { useSavedSort } from '../../hooks/useSavedSetting';
 import { cn } from '@/lib/utils';
 import { RepeaterPane, NotFetched, formatDuration } from './repeaterPaneShared';
 import { isValidLocation, calculateDistance, formatDistance } from '../../utils/pathUtils';
@@ -114,19 +116,10 @@ export function NeighborsPane({
           ? 'Waiting for repeater position'
           : 'No repeater position available';
 
-  const [sortField, setSortField] = useState<SortField>('snr');
-  const [sortDir, setSortDir] = useState<SortDir>('desc');
-
-  const handleSort = useCallback(
-    (field: SortField) => {
-      if (sortField === field) {
-        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-      } else {
-        setSortField(field);
-        setSortDir(DEFAULT_DIR[field]);
-      }
-    },
-    [sortField]
+  const [{ field: sortField, dir: sortDir }, handleSort] = useSavedSort<SortField>(
+    'remoteterm-repeater-neighbors-sort',
+    { field: 'snr', dir: 'desc' },
+    DEFAULT_DIR
   );
 
   // Resolve contact data for each neighbor in a single pass — used for coords

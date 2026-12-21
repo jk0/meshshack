@@ -1,4 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+
+import { useSavedSetting } from '../hooks/useSavedSetting';
 import {
   Activity,
   Ban,
@@ -1099,8 +1101,15 @@ function ContactTelemetrySection({
     }));
   }, [telemetryHistory]);
 
-  const [selectedMetric, setSelectedMetric] = useState<string | null>(null);
-  const activeMetric = selectedMetric ?? (sensorSeries.length > 0 ? sensorSeries[0].key : null);
+  const [selectedMetric, setSelectedMetric] = useSavedSetting<string | null>(
+    'remoteterm-contact-telemetry-metric',
+    null,
+    (value) => typeof value === 'string'
+  );
+  // Another contact may not have the sensor chosen last.
+  const activeMetric = sensorSeries.some((s) => s.key === selectedMetric)
+    ? selectedMetric
+    : (sensorSeries[0]?.key ?? null);
 
   // Build chart data for selected metric
   const chartData = useMemo(() => {

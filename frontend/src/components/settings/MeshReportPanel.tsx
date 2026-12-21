@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { api } from '../../api';
+import { useSavedSetting } from '../../hooks/useSavedSetting';
 import type { MeshReport, ReportNode } from '../../types';
 import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from '../../types';
 import { formatShortAgo } from '../../utils/messageParser';
@@ -78,7 +79,9 @@ function nodeRows(nodes: ReportNode[], total: number): ReactNode[] {
 
 /** What happened on the mesh lately, and what changed, as this radio heard it. */
 export function MeshReportPanel() {
-  const [days, setDays] = useState<number>(7);
+  const [days, setDays] = useSavedSetting<number>('remoteterm-mesh-report-days', 7, (value) =>
+    PERIODS.some((period) => period.days === value)
+  );
   const [report, setReport] = useState<MeshReport | null>(null);
   const [failed, setFailed] = useState(false);
 
