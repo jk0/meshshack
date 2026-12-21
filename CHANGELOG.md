@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.16] - 2026-12-21
 
 * Feature: a poll shows who voted for what, and votes no longer fill the chat as separate messages. A vote of yours that was not delivered still shows, so you can send it again
 * Bugfix: more choices are kept after a refresh and shared by all your devices: showing older messages when adding a channel (Channels heard and the New dialog), exact channel names, Visualize packets on the map, all Channel Finder options, the packet feed's types, autoscroll and stats window, the period of the mesh report, the sensor shown in telemetry charts, and the sort order of traces, repeater neighbors and bulk delete
