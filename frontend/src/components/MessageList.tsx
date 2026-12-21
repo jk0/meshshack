@@ -126,6 +126,25 @@ function ReactionPayload({ emoji, targetSender }: { emoji: string; targetSender?
   );
 }
 
+/** Send a MeshCore Open reaction to a message; a failure shows a toast. */
+function sendReaction(
+  message: Message,
+  emoji: string,
+  radioName: string | undefined,
+  onSendReaction: (payload: string) => Promise<void>
+): void {
+  // meshcore-open hashes the target with its sender's name on channels, and
+  // without it in a 1:1 chat where the sender is implicit.
+  const targetSender = message.type === 'CHAN' ? (message.sender_name ?? radioName ?? null) : null;
+  const payload = encodeReaction(emoji, message.sender_timestamp!, targetSender, message.text);
+  if (!payload) return;
+  void onSendReaction(payload).catch((err) => {
+    toast.error('Failed to send reaction', {
+      description: err instanceof Error ? err.message : 'Check radio connection',
+    });
+  });
+}
+
 // One-tap reaction picker: the six quick emoji meshcore-open offers first. The
 // full 184-emoji table is only used for decoding what others send.
 function ReactionPicker({
@@ -139,19 +158,9 @@ function ReactionPicker({
 }) {
   const [open, setOpen] = useState(false);
 
-  // meshcore-open hashes the target with its sender's name on channels, and
-  // without it in a 1:1 chat where the sender is implicit.
-  const targetSender = message.type === 'CHAN' ? (message.sender_name ?? radioName ?? null) : null;
-
   const react = (emoji: string) => {
     setOpen(false);
-    const payload = encodeReaction(emoji, message.sender_timestamp!, targetSender, message.text);
-    if (!payload) return;
-    void onSendReaction(payload).catch((err) => {
-      toast.error('Failed to send reaction', {
-        description: err instanceof Error ? err.message : 'Check radio connection',
-      });
-    });
+    sendReaction(message, emoji, radioName, onSendReaction);
   };
 
   if (!open) {
@@ -874,6 +883,9 @@ const MessageRow = memo(function MessageRow({
     });
 
   const fromChannel = msg.type === 'CHAN' || (msg.type === 'PRIV' && isRoomServer);
+  // Gated on the rich-payload pref: with it off the reaction you just sent
+  // would render back to you as raw "r:..." text.
+  const canReact = !!onSendReaction && renderRichPayloads && msg.sender_timestamp != null;
   const hasPaths = !!msg.paths && msg.paths.length > 0;
   const buildMenuTarget = (): MessageMenuTarget => ({
     messageId: msg.id,
@@ -918,6 +930,9 @@ const MessageRow = memo(function MessageRow({
         ? () => onResendChannelMessage(msg.id, true)
         : undefined,
     onDelete: msg.outgoing && onDeleteMessage ? () => onDeleteMessage(msg.id) : undefined,
+    onReact: canReact
+      ? (emoji: string) => sendReaction(msg, emoji, radioName, onSendReaction)
+      : undefined,
   });
 
   const menuEnabled = !!onOpenMenu && !msg.pending;
@@ -1167,9 +1182,7 @@ const MessageRow = memo(function MessageRow({
             )}
           </div>
         </div>
-        {/* Gated on the rich-payload pref: with it off the reaction you
-            just sent would render back to you as raw "r:..." text. */}
-        {onSendReaction && renderRichPayloads && msg.sender_timestamp != null && (
+        {canReact && (
           <ReactionPicker message={msg} radioName={radioName} onSendReaction={onSendReaction} />
         )}
       </div>

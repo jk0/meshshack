@@ -3,6 +3,7 @@ import { AtSign, Copy, Info, Link, MailOpen, Quote, Route, Send, Trash2 } from '
 
 import { cn } from '@/lib/utils';
 import { messageLinkUrl } from '../utils/messageLink';
+import { QUICK_EMOJIS } from '../utils/meshcoreOpenPayloads';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -29,6 +30,8 @@ export interface MessageMenuTarget {
   onViewPaths?: () => void;
   onResend?: () => void;
   onDelete?: () => Promise<void>;
+  /** Send a MeshCore Open reaction with this emoji. */
+  onReact?: (emoji: string) => void;
 }
 
 export interface MessageMenuState {
@@ -163,6 +166,26 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
             visibility: position ? 'visible' : 'hidden',
           }}
         >
+          {target.onReact && (
+            <div
+              role="group"
+              aria-label="React"
+              className="mb-1 flex justify-between gap-0.5 border-b border-border px-1 pb-1"
+            >
+              {QUICK_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  role="menuitem"
+                  aria-label={`React with ${emoji}`}
+                  onClick={run(() => target.onReact?.(emoji))}
+                  className="flex h-10 w-10 items-center justify-center rounded-md text-xl outline-none transition-colors hover:bg-accent focus-visible:bg-accent sm:h-8 sm:w-8 sm:text-lg"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
           <MenuItem icon={<Copy className="h-4 w-4" />} onSelect={run(() => copyText(target.text))}>
             Copy text
           </MenuItem>

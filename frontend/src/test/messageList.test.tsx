@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { isPrependOf, MessageList } from '../components/MessageList';
 import { PathHopWidthProvider, SHOW_PATH_HOP_WIDTH_KEY } from '../contexts/PathHopWidthContext';
+import { RENDER_RICH_PAYLOADS_KEY, RichPayloadProvider } from '../contexts/RichPayloadContext';
 import { resetDmDeliveryState, setDmDelivery, syncDmRetries } from '../stores/dmDeliveryStore';
 import { CONTACT_TYPE_ROOM, type Contact, type Message } from '../types';
 
@@ -490,6 +491,46 @@ describe('MessageList channel sender rendering', () => {
       );
       expect(screen.queryByText('Not delivered')).not.toBeInTheDocument();
       expect(screen.queryByText(/trying/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('reactions from the message menu', () => {
+    afterEach(() => localStorage.removeItem(RENDER_RICH_PAYLOADS_KEY));
+
+    async function openMenuOn(text: string, onSendReaction: Mock) {
+      await renderList(
+        <RichPayloadProvider>
+          <MessageList
+            messages={[createMessage({ id: 7, text: `Alice: ${text}`, sender_name: 'Alice' })]}
+            contacts={[]}
+            loading={false}
+            onSendReaction={onSendReaction}
+          />
+        </RichPayloadProvider>
+      );
+      fireEvent.contextMenu(screen.getByText(text), { clientX: 20, clientY: 20 });
+    }
+
+    it('offers the quick reactions on press-and-hold or right-click, and sends one', async () => {
+      localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
+      const onSendReaction = vi.fn().mockResolvedValue(undefined);
+      await openMenuOn('see you on the net tonight', onSendReaction);
+
+      const group = screen.getByRole('group', { name: 'React' });
+      expect(group.querySelectorAll('[role="menuitem"]')).toHaveLength(6);
+
+      await userEvent.click(screen.getByRole('menuitem', { name: 'React with 👍' }));
+
+      expect(onSendReaction).toHaveBeenCalledTimes(1);
+      expect(onSendReaction.mock.calls[0][0]).toMatch(/^r:/);
+      expect(screen.queryByRole('menu', { name: 'Message actions' })).not.toBeInTheDocument();
+    });
+
+    it('leaves reactions out while rich payloads are off', async () => {
+      await openMenuOn('see you on the net tonight', vi.fn());
+
+      expect(screen.getByRole('menu', { name: 'Message actions' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'React' })).not.toBeInTheDocument();
     });
   });
 
