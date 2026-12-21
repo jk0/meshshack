@@ -474,7 +474,7 @@ export interface AreaAlertStatus {
     expires_at: number | null;
     /** False when it was in force before alerts were turned on. */
     announced: boolean;
-    channel_state: 'waiting' | 'sent' | 'missed' | 'limited' | null;
+    channel_state: 'waiting' | 'sent' | 'missed' | 'limited' | 'unconfirmed' | null;
   }[];
 }
 

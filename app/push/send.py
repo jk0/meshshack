@@ -24,8 +24,9 @@ DEFAULT_TIMEOUT = object()
 DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS = 3
 IPV4_FALLBACK_CONNECT_TIMEOUT_SECONDS = 10
 DEFAULT_PUSH_READ_TIMEOUT_SECONDS = 10
-# pywebpush defaults to TTL 0, which WNS (Edge) rejects with 400.
-PUSH_TTL_SECONDS = 60
+# How long the push service keeps a notification for a device that is asleep or
+# out of coverage. pywebpush defaults to 0, which WNS (Edge) rejects with 400.
+PUSH_TTL_SECONDS = 24 * 60 * 60
 
 
 def _create_ipv4_connection(

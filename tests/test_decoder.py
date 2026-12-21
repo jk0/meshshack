@@ -1072,3 +1072,15 @@ def test_parse_advertisement_name_null_terminator_and_controls():
     assert parse_advertisement(base + b"Alice\x01\x00junk").name == "Alice"  # type: ignore[union-attr]
     assert parse_advertisement(base + b" \x00Bob").name is None  # type: ignore[union-attr]
     assert parse_advertisement(base + b"\xffBo b ").name == "Bo b"  # type: ignore[union-attr]
+
+
+def test_text_cut_inside_a_character_loses_only_that_character():
+    from app.decoder import _decode_message_text
+
+    emoji = "\U0001f600".encode()
+    assert _decode_message_text(b"Bob: hi " + emoji[:3]) == "Bob: hi "
+    assert _decode_message_text(b"Bob: hi " + emoji[:3] + bytes(5)) == "Bob: hi "
+    assert _decode_message_text(b"Bob: hi " + emoji + bytes(5)) == "Bob: hi \U0001f600"
+    # Not text at all: a wrong key that matched the short MAC.
+    assert _decode_message_text(b"\xff\xfe\x80abc") is None
+    assert _decode_message_text(b"ab\x00\xff\x80") is None

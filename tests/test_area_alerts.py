@@ -248,3 +248,23 @@ async def test_settings_and_test_endpoint(test_db, client):
         assert (await client.post("/api/area-alerts/test?target=me")).status_code == 200
     assert notify.await_args.args[0].text.startswith("TEST")
     assert (await client.get("/api/area-alerts")).json()["recent"] == []
+
+
+async def test_an_unconfirmed_channel_send_is_not_repeated(test_db, feed):
+    from fastapi import HTTPException
+
+    from app.services.message_send import NO_RADIO_RESPONSE_AFTER_SEND_DETAIL as UNCONFIRMED
+
+    await AppSettingsRepository.update(area_alerts=_settings(channel_key=CHANNEL).model_dump())
+    feed["features"] = [_alert("Tornado Warning", "new")]
+    monitor = AreaAlertMonitor()
+    unconfirmed = AsyncMock(side_effect=HTTPException(status_code=422, detail=UNCONFIRMED))
+    with (
+        patch.object(area_alerts, "notify_user", new=AsyncMock()),
+        patch.object(area_alerts, "send_to_channel", new=unconfirmed) as send,
+    ):
+        await monitor.check_once(NOW)
+        await monitor.check_once(NOW + 60)
+    send.assert_awaited_once()
+    [alert] = await AreaAlertRepository.get_recent(1)
+    assert alert.channel_state == "unconfirmed"

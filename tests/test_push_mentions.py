@@ -216,3 +216,28 @@ async def test_a_flood_of_dms_is_summed_up_after_the_first_few(test_db):
         await asyncio.sleep(0.3)
         assert delivered[-1]["body"] == "2 more new messages"
         assert delivered[-1]["title"] == "Message from Al"
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_sender_never_pushes(test_db):
+    await AppSettingsRepository.update(push_mentions=True)
+    assert await _dispatch("Al: @[KE4RNY] ping")
+    await AppSettingsRepository.toggle_blocked_name("Al")
+    assert not await _dispatch("Al: @[KE4RNY] ping")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("status", "gone"), [(410, True), (404, True), (403, False), (500, False)])
+async def test_only_a_device_that_is_gone_is_dropped(status, gone):
+    import requests
+    from pywebpush import WebPushException
+
+    response = requests.Response()
+    response.status_code = status
+    failure = WebPushException("refused", response=response)
+    with (
+        patch("app.push.manager.send_push", new=AsyncMock(side_effect=failure)),
+        patch("app.push.manager.get_vapid_claims", return_value={}),
+    ):
+        result = await PushManager()._send_one(SUB, "{}", "key")
+    assert (result.success, result.expired) == (False, gone)

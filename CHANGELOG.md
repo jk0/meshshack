@@ -1,3 +1,17 @@
+## [Unreleased]
+
+* Bugfix: a message whose last emoji or accented letter was cut off by the sender's radio is shown, without that character, instead of not at all
+* Bugfix: a scheduled message, a message waiting for someone to be heard, or a weather alert is not sent again and again when the radio does not confirm it. It may already have gone out, so you are told instead
+* Bugfix: people you blocked no longer cause Web Push, Apprise, Pushbullet or Pushover notifications
+* Bugfix: a notification waits up to a day for a phone that is off or out of coverage. It was dropped after one minute
+* Bugfix: devices that no longer accept notifications are removed at once
+* Bugfix: the Docker container starts without internet access, and faster. It downloaded development tools each time it was created
+* Bugfix: after a long time away from a busy channel, messages missed in between are no longer skipped when scrolling up
+* Bugfix: the page reconnects within a minute when the connection died silently, such as after sleep
+* Bugfix: Enter to pick a word on a Japanese, Chinese or Korean keyboard no longer sends the message
+* Bugfix: request packets are named in the live packet feed instead of "Unknown"
+* Bugfix: a repeater that stopped relaying is reported once, also when it is next heard under a longer ID
+
 ## [3.31.0+jk0.17] - 2026-12-21
 
 * Feature: tapping a picture or GIF in a chat shows it full size over a darkened page. Tap anywhere or press Escape to close it; Cmd/Ctrl-click still opens the link

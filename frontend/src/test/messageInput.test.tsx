@@ -54,6 +54,16 @@ describe('MessageInput', () => {
     return screen.getByPlaceholderText('Type a message...') as HTMLTextAreaElement;
   }
 
+  it('does not send on the Enter that picks a word in an input method', () => {
+    renderInput({ conversationType: 'contact' });
+    fireEvent.change(getInput(), { target: { value: 'こんにちは' } });
+    fireEvent.keyDown(getInput(), { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(getInput(), { key: 'Enter', keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(getInput(), { key: 'Enter', keyCode: 13 });
+    expect(onSend).toHaveBeenCalledWith('こんにちは');
+  });
+
   function getSendButton() {
     return screen.getByRole('button', { name: /send/i }) as HTMLButtonElement;
   }

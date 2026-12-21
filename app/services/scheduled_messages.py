@@ -8,7 +8,8 @@ A message due while RemoteTerm was down, or that could not be sent (radio
 offline), is retried until it is MISSED_AFTER_SECONDS late, then skipped:
 sending a net check-in hours late would do more harm than good. A skipped
 or failed run is reported with a toast, and a repeating schedule moves on to
-its next time either way.
+its next time either way. A message the radio took without confirming is not
+retried, since it may already be on the air.
 
 Repeats step in fixed 24-hour (or 7-day) steps, so a repeat keeps its UTC
 time of day and moves by an hour, local time, across a daylight-saving change.
@@ -25,6 +26,7 @@ from fastapi import HTTPException
 
 from app.repository import ChannelRepository, ContactRepository, ScheduledMessageRepository
 from app.repository.scheduled_messages import ScheduledMessage
+from app.services.message_send import may_have_been_sent
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +90,7 @@ async def run_due(now: int | None = None) -> None:
     for schedule in await ScheduledMessageRepository.get_due(now):
         late = now - schedule.next_at
         error: str | None = None
-        sent = False
+        sent = unconfirmed = False
         if late > MISSED_AFTER_SECONDS:
             error = "Missed: it was due while the message could not be sent"
         else:
@@ -97,17 +99,19 @@ async def run_due(now: int | None = None) -> None:
                 sent = True
             except HTTPException as exc:
                 error = str(exc.detail)
+                unconfirmed = may_have_been_sent(exc)
             except Exception as exc:  # keep the scheduler alive
                 logger.exception("Scheduled message %d failed", schedule.id)
                 error = str(exc) or type(exc).__name__
-            if error and late <= MISSED_AFTER_SECONDS - CHECK_INTERVAL_SECONDS:
+            if error and not unconfirmed and late <= MISSED_AFTER_SECONDS - CHECK_INTERVAL_SECONDS:
                 # Still time to try again (the radio may reconnect).
                 logger.info("Scheduled message %d not sent yet: %s", schedule.id, error)
                 continue
 
         if error:
             name = await _target_name(schedule)
-            broadcast_error(f"Scheduled message to {name} was not sent", error)
+            outcome = "may not have been sent" if unconfirmed else "was not sent"
+            broadcast_error(f"Scheduled message to {name} {outcome}", error)
         upcoming = next_occurrence(schedule, now)
         if upcoming is None:
             await ScheduledMessageRepository.delete(schedule.id)
@@ -139,6 +143,11 @@ async def run_heard(now: int | None = None) -> None:
             await _send(schedule)
         except Exception as exc:  # radio away: try again while the contact is near
             detail = _error_text(exc)
+            if may_have_been_sent(exc):
+                name = await _target_name(schedule)
+                await ScheduledMessageRepository.delete(schedule.id)
+                broadcast_error(f"Message to {name} may not have been sent", detail)
+                continue
             logger.info("Message %d for a heard contact not sent yet: %s", schedule.id, detail)
             await ScheduledMessageRepository.note_error(schedule.id, detail)
             continue

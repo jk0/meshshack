@@ -30,6 +30,10 @@ COPY pyproject.toml uv.lock ./
 # Install dependencies (no dev/test deps)
 RUN uv sync --frozen --no-dev
 
+# Run what is installed above: `uv run` would otherwise download the dev tools
+# on every first start, and fail to start at all without internet access
+ENV UV_NO_SYNC=1
+
 # Copy application code
 COPY app/ ./app/
 

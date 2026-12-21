@@ -540,3 +540,27 @@ class TestWatchWordSettings:
 
         await AppSettingsRepository.update(watch_words=["net check"])
         assert (await AppSettingsRepository.get()).watch_words == ["net check"]
+
+
+@pytest.mark.asyncio
+async def test_blocked_senders_do_not_reach_apprise(test_db):
+    from unittest.mock import AsyncMock, patch
+
+    from app.fanout.apprise_mod import AppriseModule
+
+    key = "ab" * 32
+    await AppSettingsRepository.toggle_blocked_key(key)
+    await AppSettingsRepository.toggle_blocked_name("Spam")
+    module = AppriseModule("x", {"urls": "json://example.com"})
+    with patch.object(module, "_deliver", new=AsyncMock()) as deliver:
+        for message in (
+            {"type": "PRIV", "conversation_key": key.upper(), "text": "hi"},
+            {"type": "CHAN", "conversation_key": "CC", "sender_key": key, "text": "Al: hi"},
+            {"type": "CHAN", "conversation_key": "CC", "sender_name": "Spam", "text": "Spam: hi"},
+        ):
+            await module.on_message(message)
+        deliver.assert_not_awaited()
+        await module.on_message(
+            {"type": "CHAN", "conversation_key": "CC", "sender_name": "Al", "text": "Al: hi"}
+        )
+        deliver.assert_awaited_once()

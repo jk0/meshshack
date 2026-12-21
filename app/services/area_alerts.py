@@ -27,6 +27,7 @@ import httpx
 from app.models import AreaAlertSettings, AreaCounty
 from app.repository import AppSettingsRepository, AreaAlertRepository
 from app.repository.area_alerts import AreaAlert
+from app.services.message_send import may_have_been_sent
 
 logger = logging.getLogger(__name__)
 
@@ -447,8 +448,12 @@ class AreaAlertMonitor:
             try:
                 await send_to_channel(channel_key, waiting.text)
             except Exception as exc:  # radio away or channel gone: try again next time
-                logger.info("Area alert not sent to the channel yet: %s", exc)
-                return
+                if not may_have_been_sent(exc):
+                    logger.info("Area alert not sent to the channel yet: %s", exc)
+                    return
+                logger.warning("Area alert may not have reached the channel: %s", exc)
+                await AreaAlertRepository.set_channel_state(waiting.key, "unconfirmed", at=now)
+                continue
             await AreaAlertRepository.set_channel_state(waiting.key, "sent", at=now)
 
     async def _loop(self) -> None:

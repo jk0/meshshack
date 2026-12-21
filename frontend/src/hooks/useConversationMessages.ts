@@ -198,7 +198,17 @@ export function reconcileConversationMessages(
   if (!needsUpdate) return null;
 
   const fetchedIds = new Set(fetched.map((message) => message.id));
-  const olderMessages = current.filter((message) => !fetchedIds.has(message.id));
+  let olderMessages = current.filter((message) => !fetchedIds.has(message.id));
+  // A full page that does not reach back to what is loaded leaves messages
+  // missing in between. Keep only what follows it; scrolling up loads the rest.
+  if (fetched.length >= MESSAGE_PAGE_SIZE) {
+    const isBefore = (a: Message, b: Message) =>
+      a.received_at < b.received_at || (a.received_at === b.received_at && a.id < b.id);
+    const oldest = fetched.reduce((acc, message) => (isBefore(message, acc) ? message : acc));
+    if (!currentById.has(oldest.id)) {
+      olderMessages = olderMessages.filter((message) => !isBefore(message, oldest));
+    }
+  }
   return [...fetched, ...olderMessages];
 }
 

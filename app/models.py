@@ -1131,7 +1131,7 @@ class AreaAlertRecord(BaseModel):
     found_at: int
     expires_at: int | None
     announced: bool = Field(description="False when it was in force before alerts were turned on")
-    channel_state: Literal["waiting", "sent", "missed", "limited"] | None
+    channel_state: Literal["waiting", "sent", "missed", "limited", "unconfirmed"] | None
 
 
 class AreaAlertStatus(BaseModel):

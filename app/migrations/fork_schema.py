@@ -58,7 +58,8 @@ _FORK_TABLES: tuple[str, ...] = (
         saved_at INTEGER NOT NULL
     )
     """,
-    # channel_state: NULL (not for a channel), waiting, sent, missed or limited.
+    # channel_state: NULL (not for a channel), waiting, sent, missed, limited
+    # or unconfirmed (the radio did not say whether it went out).
     """
     CREATE TABLE IF NOT EXISTS area_alerts (
         key TEXT PRIMARY KEY,

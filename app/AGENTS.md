@@ -237,7 +237,8 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - **Being read**: a client sends `{"type":"viewing","conversation":"<state key>"}` over `/api/ws` while a conversation is on screen, focused and used in the last 2 minutes, repeated every 30 s (`null` when not). `PushManager` skips Web Push for such a conversation on every device; the note expires after 75 s (`ws_manager.is_viewed`).
 - **Reply**: a push carries `message_id`; `sw.js` opens `#channel/<key>/?from=<id>`, or `?reply=<id>` for its Reply button, and `useNotificationReply` offers or starts the quote.
 - **Quiet hours**: `services/quiet_hours.py`, from `app_settings.quiet_hours` (JSON of `models.QuietHours`, off by default, with its own IANA time zone because the server is often on UTC). `holds_message` decides whether a message waits; `QuietDigest` sends one summary when quiet hours end (kept in the fork table `quiet_digest`, one row per notifier, so a restart does not lose it; dropped after a day). Apprise-based integrations use it too, monitor alerts included, unless their `quiet_hours` option is false. The frontend applies the same rule to desktop notifications in `utils/quietHours.ts`; keep the two in step.
-- **Stale cleanup**: HTTP 404/410 from the push service triggers immediate subscription deletion.
+- **Stale cleanup**: HTTP 404/410 from the push service triggers immediate subscription deletion. A 403 does not: it means our own VAPID credentials were refused, so it only counts as a failure.
+- **Blocked senders**: Web Push and the Apprise-based integrations skip them (`app/services/block_list.py`, same rule as `isMessageBlocked` in the browser). MQTT, webhook, SQS and bots get every message.
 - **Subscriptions stored** in `push_subscriptions` table with `UNIQUE(endpoint)` for upsert semantics.
 - Requires HTTPS (self-signed OK) and outbound internet to reach browser push services.
 

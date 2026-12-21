@@ -54,6 +54,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
   const hasConnectedRef = useRef(false);
   const lastInputRef = useRef(Date.now());
   const sentViewingRef = useRef<string | null>(null);
+  const awaitingReplyRef = useRef(false);
 
   /** Tell the server what is being read. It forgets after a while, so `repeat` says it again. */
   const reportViewing = useCallback((repeat = false) => {
@@ -102,6 +103,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
     }
 
     const ws = new WebSocket(wsUrl);
+    awaitingReplyRef.current = false;
 
     ws.onopen = () => {
       // Connection established (or re-established after disconnect)
@@ -149,6 +151,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
     };
 
     ws.onmessage = (event) => {
+      awaitingReplyRef.current = false;
       try {
         const msg = parseWsEvent(event.data);
         // Access handlers through ref to always use current versions
@@ -244,9 +247,16 @@ export function useWebSocket(options: UseWebSocketOptions) {
     shouldReconnectRef.current = true;
     connect();
 
-    // Ping every 30 seconds to keep connection alive
+    // Ping every 30 seconds to keep connection alive. After sleep or a network
+    // change a dead socket can look open for minutes: when nothing at all came
+    // back since the last ping, connect again, which also fetches what was missed.
     const pingInterval = setInterval(() => {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
+        if (awaitingReplyRef.current) {
+          connect();
+          return;
+        }
+        awaitingReplyRef.current = true;
         wsRef.current.send('ping');
       }
       reportViewing(true);

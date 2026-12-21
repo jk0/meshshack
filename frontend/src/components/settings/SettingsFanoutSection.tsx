@@ -944,7 +944,10 @@ function MqttHaConfigEditor({
       .catch(console.error);
   }, []);
 
-  const selectedContacts = (config.tracked_contacts as string[]) || [];
+  const selectedContacts = useMemo(
+    () => (config.tracked_contacts as string[]) || [],
+    [config.tracked_contacts]
+  );
   const selectedRepeaters = (config.tracked_repeaters as string[]) || [];
 
   const contactOptions = useMemo(

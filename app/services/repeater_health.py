@@ -106,9 +106,10 @@ def _hop_grouper(
 ):
     """Map a last-hop hash to its group: `key:<public key>` when it resolves to
     one repeater (preferring the one heard direct), else `hop:<hash>`."""
+    groups: dict[str, str] = {}  # every hop seen, so each is matched only once
 
     def group_of(hop: str) -> str:
-        if hop not in resolved:
+        if hop not in groups:
             matches = [(key, name) for key, name in repeaters if key.startswith(hop)]
             if len(matches) > 1:
                 nearby = [m for m in matches if m[0] in heard_direct]
@@ -116,7 +117,8 @@ def _hop_grouper(
                     matches = nearby
             if len(matches) == 1:
                 resolved[hop] = matches[0]
-        return f"key:{resolved[hop][0]}" if hop in resolved else f"hop:{hop}"
+            groups[hop] = f"key:{resolved[hop][0]}" if hop in resolved else f"hop:{hop}"
+        return groups[hop]
 
     return group_of
 
@@ -263,8 +265,10 @@ class RepeaterHealthMonitor:
 
     async def check_once(self, now: int | None = None) -> None:
         for health in await compute_repeater_health(now):
-            if health.status == "quiet" and health.prefix not in self._alerted:
-                self._alerted.add(health.prefix)
+            # The prefix grows when a longer hash of the same repeater is heard.
+            alert_key = health.public_key or health.prefix
+            if health.status == "quiet" and alert_key not in self._alerted:
+                self._alerted.add(alert_key)
                 usual = round(100 * (health.baseline_share or 0))
                 recent = round(100 * (health.recent_share or 0))
                 logger.warning(
@@ -279,8 +283,8 @@ class RepeaterHealthMonitor:
                     details=f"It carried {recent}% of channel messages heard in the last "
                     f"{RECENT_SECONDS // 3600} hours, against {usual}% over the week before.",
                 )
-            elif health.status == "ok" and health.prefix in self._alerted:
-                self._alerted.discard(health.prefix)
+            elif health.status == "ok" and alert_key in self._alerted:
+                self._alerted.discard(alert_key)
                 raise_alert(f"{_label(health)} is relaying again", level="ok")
 
     async def _loop(self) -> None:

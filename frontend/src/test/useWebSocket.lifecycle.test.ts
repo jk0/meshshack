@@ -28,7 +28,12 @@ class MockWebSocket {
     this.onclose?.();
   }
 
-  send(): void {}
+  /** False for a connection that died without the browser noticing. */
+  answers = true;
+
+  send(data?: string): void {
+    if (data === 'ping' && this.answers) this.onmessage?.({ data: '{"type":"pong"}' });
+  }
 }
 
 const originalWebSocket = globalThis.WebSocket;
@@ -83,6 +88,24 @@ describe('useWebSocket lifecycle', () => {
     unmount();
     focus.mockRestore();
     send.mockRestore();
+  });
+
+  it('connects again when nothing comes back, and catches up', () => {
+    const onReconnect = vi.fn();
+    const { unmount } = renderHook(() => useWebSocket({ onReconnect }));
+    act(() => MockWebSocket.instances[0].onopen?.());
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(MockWebSocket.instances).toHaveLength(1);
+
+    MockWebSocket.instances[0].answers = false;
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(MockWebSocket.instances).toHaveLength(2);
+    expect(MockWebSocket.instances[0].readyState).toBe(MockWebSocket.CLOSED);
+    act(() => MockWebSocket.instances[1].onopen?.());
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(MockWebSocket.instances).toHaveLength(2);
+    unmount();
   });
 
   it('does not reconnect after hook unmount cleanup', () => {

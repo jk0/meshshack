@@ -3,6 +3,7 @@ MeshCore packet decoder for historical packet decryption.
 Based on https://github.com/michaelhart/meshcore-decoder
 """
 
+import codecs
 import hashlib
 import hmac
 import logging
@@ -153,6 +154,21 @@ def parse_packet(raw_packet: bytes) -> PacketInfo | None:
         return None
 
 
+def _decode_message_text(body: bytes) -> str | None:
+    """The null-terminated UTF-8 text of a decrypted message, or None if it is not text.
+
+    Firmware cuts long text by bytes, so the last character may be incomplete:
+    that much is dropped. Everything else must decode, padding included, because
+    that is what rejects a wrong key that happens to match the 2-byte MAC.
+    """
+    text, _, padding = body.partition(b"\0")
+    try:
+        padding.decode("utf-8")
+        return codecs.getincrementaldecoder("utf-8")().decode(text)
+    except UnicodeDecodeError:
+        return None
+
+
 def decrypt_group_text(payload: bytes, channel_key: bytes) -> DecryptedGroupText | None:
     """
     Decrypt a GroupText payload using the channel key.
@@ -202,14 +218,8 @@ def decrypt_group_text(payload: bytes, channel_key: bytes) -> DecryptedGroupText
     flags = decrypted[4]
 
     # Extract message text (UTF-8, null-terminated)
-    message_bytes = decrypted[5:]
-    try:
-        message_text = message_bytes.decode("utf-8")
-        # Remove null terminator and any padding
-        null_idx = message_text.find("\x00")
-        if null_idx >= 0:
-            message_text = message_text[:null_idx]
-    except UnicodeDecodeError:
+    message_text = _decode_message_text(decrypted[5:])
+    if message_text is None:
         return None
 
     # Parse "sender: message" format
@@ -559,13 +569,8 @@ def decrypt_direct_message(payload: bytes, shared_secret: bytes) -> DecryptedDir
             return None
         signed_sender_prefix = message_bytes[:4].hex()
         message_bytes = message_bytes[4:]
-    try:
-        message_text = message_bytes.decode("utf-8")
-        # Truncate at first null terminator (consistent with channel message handling)
-        null_idx = message_text.find("\x00")
-        if null_idx >= 0:
-            message_text = message_text[:null_idx]
-    except UnicodeDecodeError:
+    message_text = _decode_message_text(message_bytes)
+    if message_text is None:
         return None
 
     return DecryptedDirectMessage(

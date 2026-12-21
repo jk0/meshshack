@@ -326,6 +326,8 @@ export function ConversationPane({
   const roomClockDismissed = useMemo(() => {
     if (roomKey == null || roomClockFastBy == null) return false;
     return roomClockIsDismissed(roomKey, roomClockFastBy);
+    // The tick re-reads the dismissal, which is kept outside React.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomKey, roomClockFastBy, clockDismissTick]);
   const dismissRoomClockBanner = useCallback(() => {
     if (roomKey == null || roomClockFastBy == null) return;

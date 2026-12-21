@@ -227,3 +227,25 @@ async def test_only_a_single_message_to_a_person_can_wait(test_db, client):
     assert (await post(when_heard=True, conversation_key="cd" * 32)).status_code == 422
     channel = {"conversation_type": "channel", "conversation_key": CHAN}
     assert (await post(when_heard=True, **channel)).status_code == 422
+
+
+async def test_a_send_the_radio_did_not_confirm_is_not_repeated(test_db):
+    from app.services.message_send import NO_RADIO_RESPONSE_AFTER_SEND_DETAIL as UNCONFIRMED
+
+    await _schedule(NOW - 5)
+    await _schedule(NOW - 5, repeat="daily")
+    await _wait_for(NOW - 10)
+    unconfirmed = AsyncMock(side_effect=HTTPException(status_code=422, detail=UNCONFIRMED))
+    with (
+        patch.object(sched, "_send", new=unconfirmed) as send,
+        patch("app.websocket.broadcast_error") as error,
+    ):
+        for _ in range(2):
+            await sched.run_due(NOW)
+            await sched.run_heard(NOW)
+    assert send.await_count == 3
+    assert [c.args[0].endswith("may not have been sent") for c in error.call_args_list] == [
+        True
+    ] * 3
+    [daily] = await ScheduledMessageRepository.list_all()
+    assert daily.next_at == NOW - 5 + 86400

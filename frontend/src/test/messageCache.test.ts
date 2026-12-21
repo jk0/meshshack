@@ -458,6 +458,18 @@ describe('messageCache', () => {
       expect(merged!.map((m) => m.id)).toEqual([4, 3, 2, 1]);
     });
 
+    it('drops older messages when a full page leaves a gap before them', () => {
+      const at = (id: number) => createMessage({ id, received_at: 1700000000 + id });
+      const page = Array.from({ length: 200 }, (_, i) => at(700 - i)); // 700 down to 501
+      const ids = (current: Message[]) =>
+        reconcileConversationMessages(current, page)!.map((m) => m.id);
+
+      // 1-3 were loaded before a long disconnect; 701 arrived during the fetch.
+      expect(ids([at(701), at(3), at(2), at(1)])).toEqual([...page.map((m) => m.id), 701]);
+      // Loaded messages that reach into the page are kept.
+      expect(ids([at(501), at(500)])).toEqual([...page.map((m) => m.id), 500]);
+    });
+
     it('returns null for empty fetched and empty current', () => {
       expect(reconcileConversationMessages([], [])).toBeNull();
     });

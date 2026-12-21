@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from app.fanout.base import FanoutModule, get_fanout_message_text
 from app.path_utils import split_path_hex
+from app.services.block_list import is_blocked
 from app.services.quiet_hours import QuietDigest, holds_message, quiet_now
 
 logger = logging.getLogger(__name__)
@@ -238,6 +239,9 @@ class AppriseModule(FanoutModule):
 
         urls = self.config.get("urls", "")
         if not urls or not urls.strip():
+            return
+
+        if await is_blocked(data):
             return
 
         # DMs and opted-in outgoing messages are not filtered.

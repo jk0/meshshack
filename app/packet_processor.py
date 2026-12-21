@@ -306,7 +306,7 @@ async def process_raw_packet(
     # Parse packet to get type
     packet_info = parse_packet(raw_bytes)
     payload_type = packet_info.payload_type if packet_info else None
-    payload_type_name = payload_type.name if payload_type else "Unknown"
+    payload_type_name = payload_type.name if payload_type is not None else "Unknown"
 
     if packet_info is None and len(raw_bytes) > 2:
         logger.warning(

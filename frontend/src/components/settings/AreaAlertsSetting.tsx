@@ -36,6 +36,7 @@ const CHANNEL_STATES = {
   sent: 'sent to the channel',
   missed: 'not sent to the channel: the radio was away',
   limited: 'not sent to the channel: too many in an hour',
+  unconfirmed: 'sent to the channel, but the radio did not confirm it',
 } as const;
 
 function errorText(err: unknown): string {

@@ -2906,3 +2906,15 @@ class TestHistoricalChannelDecryptIntegration:
 
         # All packets now decrypted
         assert len([p async for p in RawPacketRepository.stream_all_undecrypted()]) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_request_packet_is_named(test_db):
+    """REQUEST is payload type 0, which is falsy."""
+    from app.packet_processor import process_raw_packet
+
+    with patch("app.packet_processor.broadcast_event") as broadcast:
+        # Direct route, type 0, no path, then some payload.
+        await process_raw_packet(bytes([0x02, 0x00]) + bytes(range(1, 21)), timestamp=1700000000)
+    [packet] = [c.args[1] for c in broadcast.call_args_list if c.args[0] == "raw_packet"]
+    assert packet["payload_type"] == "REQUEST"

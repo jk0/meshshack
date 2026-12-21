@@ -79,6 +79,14 @@ NO_RADIO_RESPONSE_AFTER_SEND_DETAIL = (
     "Send command was issued to the radio, but no response was heard back. "
     "The message may or may not have sent successfully."
 )
+
+
+def may_have_been_sent(exc: Exception) -> bool:
+    """True when the radio took the message but never said whether it went out.
+    Sending it again on its own could put it on the air twice."""
+    return isinstance(exc, HTTPException) and exc.detail == NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+
+
 TrackAckFn = Callable[[str, int, int], bool]
 NowFn = Callable[[], float]
 OutgoingReservationKey = tuple[str, str, str]

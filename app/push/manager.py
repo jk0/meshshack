@@ -18,6 +18,7 @@ from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.channels import ChannelRepository
 from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
+from app.services.block_list import is_blocked
 from app.services.quiet_hours import QuietDigest, holds_message, message_kind, quiet_now
 from app.websocket import ws_manager
 
@@ -194,6 +195,9 @@ class PushManager:
         if data.get("outgoing"):
             return
 
+        if await is_blocked(data):
+            return
+
         # Check the global conversation list
         state_key = _state_key_for_message(data)
         try:
@@ -318,9 +322,9 @@ class PushManager:
                 )
             result.success = True
         except WebPushException as e:
-            status = getattr(e, "response", None)
-            status_code = getattr(status, "status_code", 0) if status else 0
-            if status_code in (403, 404, 410):
+            # Not `if e.response`: a requests.Response is false for any error status.
+            status_code = getattr(e.response, "status_code", 0)
+            if status_code in (404, 410):
                 logger.info("Push subscription expired (HTTP %d), removing %s", status_code, sub_id)
                 result.expired = True
             else:
