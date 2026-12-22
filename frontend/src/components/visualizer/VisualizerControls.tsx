@@ -88,47 +88,52 @@ export function VisualizerControls({
     setPruneWindowInput(String(pruneStaleMinutes));
   }, [pruneStaleMinutes]);
 
+  // Beside the controls there is room for it; on a phone it goes under them.
+  const legend = (
+    <div className="flex gap-6">
+      <div className="flex flex-col gap-1.5">
+        <div className="text-muted-foreground font-medium mb-1">Packets</div>
+        {PACKET_LEGEND_ITEMS.map((item) => (
+          <div key={item.label} className="flex items-center gap-2">
+            <div
+              className="w-5 h-5 rounded-full flex items-center justify-center text-[0.5rem] font-bold text-white"
+              style={{ backgroundColor: item.color }}
+            >
+              {item.label}
+            </div>
+            <span>{item.description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <div className="text-muted-foreground font-medium mb-1">Nodes</div>
+        {NODE_LEGEND_ITEMS.map((item) => (
+          <div key={item.label} className="flex items-center gap-2">
+            <div
+              className="rounded-full"
+              style={{
+                width: item.size,
+                height: item.size,
+                backgroundColor: item.color,
+              }}
+            />
+            <span>{item.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <>
       {showControls && (
-        <div className="absolute bottom-4 left-4 bg-background/80 backdrop-blur-sm rounded-lg p-3 text-xs border border-border z-10">
-          <div className="flex gap-6">
-            <div className="flex flex-col gap-1.5">
-              <div className="text-muted-foreground font-medium mb-1">Packets</div>
-              {PACKET_LEGEND_ITEMS.map((item) => (
-                <div key={item.label} className="flex items-center gap-2">
-                  <div
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-[0.5rem] font-bold text-white"
-                    style={{ backgroundColor: item.color }}
-                  >
-                    {item.label}
-                  </div>
-                  <span>{item.description}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <div className="text-muted-foreground font-medium mb-1">Nodes</div>
-              {NODE_LEGEND_ITEMS.map((item) => (
-                <div key={item.label} className="flex items-center gap-2">
-                  <div
-                    className="rounded-full"
-                    style={{
-                      width: item.size,
-                      height: item.size,
-                      backgroundColor: item.color,
-                    }}
-                  />
-                  <span>{item.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="absolute bottom-4 left-4 z-10 hidden rounded-lg border border-border bg-background/80 p-3 text-xs backdrop-blur-sm md:block">
+          {legend}
         </div>
       )}
 
       <div
-        className={`absolute top-4 left-4 bg-background/80 backdrop-blur-sm rounded-lg p-3 text-xs border border-border z-10 transition-opacity ${!showControls ? 'opacity-40 hover:opacity-100' : ''}`}
+        className={`absolute top-4 left-4 max-h-[calc(100%-2rem)] overflow-y-auto bg-background/80 backdrop-blur-sm rounded-lg p-3 text-xs border border-border z-10 transition-opacity ${!showControls ? 'opacity-40 hover:opacity-100' : ''}`}
       >
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-2">
@@ -391,6 +396,7 @@ export function VisualizerControls({
                 <div>Nodes: {nodeCount}</div>
                 <div>Links: {linkCount}</div>
               </div>
+              <div className="mt-1 border-t border-border pt-2 md:hidden">{legend}</div>
             </>
           )}
         </div>

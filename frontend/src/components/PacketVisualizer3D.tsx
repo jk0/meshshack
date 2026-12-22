@@ -55,7 +55,10 @@ export function PacketVisualizer3D({
   const [particleSpeedMultiplier, setParticleSpeedMultiplier] = useState(
     savedSettings.particleSpeedMultiplier
   );
-  const [showControls, setShowControls] = useState(savedSettings.showControls);
+  // On a phone the open controls cover the graph: they start closed there, and
+  // opening them does not change what is saved for wider screens.
+  const [onPhone] = useState(() => window.innerWidth < 768);
+  const [showControls, setShowControls] = useState(!onPhone && savedSettings.showControls);
   const [autoOrbit, setAutoOrbit] = useState(savedSettings.autoOrbit);
   const [pruneStaleNodes, setPruneStaleNodes] = useState(savedSettings.pruneStaleNodes);
   const [pruneStaleMinutes, setPruneStaleMinutes] = useState(savedSettings.pruneStaleMinutes);
@@ -73,7 +76,7 @@ export function PacketVisualizer3D({
     setPruneStaleNodes(saved.pruneStaleNodes);
     setPruneStaleMinutes(saved.pruneStaleMinutes);
     setAutoOrbit(saved.autoOrbit);
-    setShowControls(saved.showControls);
+    if (!onPhone) setShowControls(saved.showControls);
   }, VISUALIZER_SETTINGS_KEY);
   // null until the first load finishes: the graph waits for it, since these
   // say which repeaters this radio hears directly.
@@ -96,9 +99,10 @@ export function PacketVisualizer3D({
       pruneStaleNodes,
       pruneStaleMinutes,
       autoOrbit,
-      showControls,
+      ...(onPhone ? {} : { showControls }),
     });
   }, [
+    onPhone,
     showAmbiguousPaths,
     showAmbiguousNodes,
     useAdvertPathHints,

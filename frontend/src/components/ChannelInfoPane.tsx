@@ -79,7 +79,7 @@ export function ChannelInfoPane({
           <div className="flex-1 overflow-y-auto">
             {/* Header */}
             <div className="px-5 pt-5 pb-4 border-b border-border">
-              <h2 className="text-lg font-semibold truncate">
+              <h2 className="truncate pr-6 text-lg font-semibold">
                 {channel.is_hashtag && !channel.name.startsWith('#')
                   ? `#${channel.name}`
                   : channel.name}

@@ -271,13 +271,17 @@ export function NeighborsPane({
                           </span>
                         )}
                       </td>
-                      <td className={cn('py-1 text-right font-mono', snrColor)}>{snrStr} dB</td>
+                      <td
+                        className={cn('whitespace-nowrap py-1 pl-2 text-right font-mono', snrColor)}
+                      >
+                        {snrStr} dB
+                      </td>
                       {hasDistances && (
-                        <td className="py-1 text-right text-muted-foreground font-mono">
+                        <td className="whitespace-nowrap py-1 pl-2 text-right text-muted-foreground font-mono">
                           {dist ?? '—'}
                         </td>
                       )}
-                      <td className="py-1 text-right text-muted-foreground">
+                      <td className="whitespace-nowrap py-1 pl-2 text-right text-muted-foreground">
                         {formatDuration(n.last_heard_seconds)} ago
                       </td>
                     </tr>

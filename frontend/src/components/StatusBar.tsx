@@ -189,7 +189,7 @@ export function StatusBar({
       {onMenuClick && (
         <button
           onClick={onMenuClick}
-          className="md:hidden p-0.5 bg-transparent border-none text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+          className="tap-area md:hidden p-0.5 bg-transparent border-none text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
           aria-label="Open menu"
         >
           <Menu className="h-4 w-4" />
@@ -287,7 +287,7 @@ export function StatusBar({
       </button>
       <button
         onClick={handleThemeToggle}
-        className="p-0.5 text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        className="tap-area p-0.5 text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         title={currentTheme === 'light' ? 'Switch to classic theme' : 'Switch to light theme'}
         aria-label={currentTheme === 'light' ? 'Switch to classic theme' : 'Switch to light theme'}
       >

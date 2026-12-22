@@ -74,7 +74,7 @@ export function FloodScopeOverrideModal({
 
         <div className="space-y-4">
           <div className="rounded-md border border-border bg-muted/20 p-3 text-sm">
-            <div className="font-medium">{roomName}</div>
+            <div className="break-words font-medium">{roomName}</div>
             <div className="mt-1 text-muted-foreground">
               Current setting: {currentOverrideLabel}
             </div>
@@ -96,7 +96,7 @@ export function FloodScopeOverrideModal({
           <div className="space-y-2">
             <Button
               type="button"
-              className="w-full"
+              className="h-auto min-h-10 w-full whitespace-normal [overflow-wrap:anywhere]"
               disabled={trimmedRegion.length === 0}
               onClick={() => {
                 onSetOverride(trimmedRegion);
@@ -110,7 +110,7 @@ export function FloodScopeOverrideModal({
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-10 w-full whitespace-normal [overflow-wrap:anywhere]"
               onClick={() => {
                 onSetOverride(UNSCOPED_OVERRIDE_MARKER);
                 onClose();
@@ -121,7 +121,7 @@ export function FloodScopeOverrideModal({
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-10 w-full whitespace-normal [overflow-wrap:anywhere]"
               onClick={() => {
                 onSetOverride('');
                 onClose();

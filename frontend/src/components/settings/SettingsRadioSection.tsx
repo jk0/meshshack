@@ -1130,16 +1130,16 @@ export function SettingsRadioSection({
         </div>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           onClick={handleSave}
           disabled={busy || rebooting}
           variant="outline"
-          className="flex-1"
+          className="sm:flex-1"
         >
           {busy && !rebooting ? 'Saving...' : 'Save Radio Config'}
         </Button>
-        <Button onClick={handleSaveAndReboot} disabled={busy || rebooting} className="flex-1">
+        <Button onClick={handleSaveAndReboot} disabled={busy || rebooting} className="sm:flex-1">
           {rebooting ? 'Rebooting...' : 'Save Radio Config & Reboot'}
         </Button>
       </div>

@@ -12,7 +12,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { Loader2, Paperclip, Upload } from 'lucide-react';
+import { Loader2, Paperclip, SendHorizontal, Upload } from 'lucide-react';
 import { api } from '../api';
 import { noteUploaded, useFileHost } from '../stores/fileHostStore';
 import { Button } from './ui/button';
@@ -479,8 +479,15 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             }}
           />
         )}
-        <Button type="submit" disabled={disabled || !canSubmit} className="flex-shrink-0">
-          Send
+        <Button
+          type="submit"
+          disabled={disabled || !canSubmit}
+          aria-label="Send"
+          className="flex-shrink-0 max-sm:px-3"
+        >
+          {/* An icon on phones: the word took room from the message box. */}
+          <SendHorizontal className="h-4 w-4 sm:hidden" aria-hidden="true" />
+          <span className="hidden sm:inline">Send</span>
         </Button>
       </div>
       {showCharCounter && (

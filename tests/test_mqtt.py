@@ -373,7 +373,7 @@ class TestConnectionLoop:
         mock_error.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_reconnects_after_connection_failure(self):
+    async def test_reconnects_after_connection_failure(self, caplog):
         """Connection loop should retry after a connection error with backoff."""
         import asyncio
 
@@ -426,6 +426,9 @@ class TestConnectionLoop:
             assert attempt_count == 2
             # Should have slept with initial backoff after first failure
             mock_sleep.assert_called_once_with(_BACKOFF_MIN)
+            # One line, not a trace, for an ordinary network failure
+            (warning,) = [r for r in caplog.records if "connection error" in r.getMessage()]
+            assert not warning.exc_info
 
             await pub.stop()
 

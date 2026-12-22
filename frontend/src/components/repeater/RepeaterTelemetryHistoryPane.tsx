@@ -627,7 +627,7 @@ export function TelemetryHistoryPane({
               variant="outline"
               onClick={handleToggle}
               disabled={toggling}
-              className="border-green-600/50 text-green-600 hover:bg-green-600/10"
+              className="h-auto min-h-9 whitespace-normal border-green-600/50 text-green-600 hover:bg-green-600/10"
             >
               {toggling ? 'Updating...' : 'Opt Repeater into Interval Metrics Tracking'}
             </Button>

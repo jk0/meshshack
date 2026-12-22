@@ -56,7 +56,7 @@ export function QuickReplyMenu({
         <ul
           role="menu"
           aria-label="Quick replies"
-          className="absolute bottom-full right-0 z-30 mb-2 max-h-64 w-72 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm shadow-lg"
+          className="absolute bottom-full right-0 z-30 mb-2 max-h-64 w-72 max-w-[calc(100vw-10rem)] overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm shadow-lg"
         >
           {replies.map((reply) => (
             <li key={reply} role="none">

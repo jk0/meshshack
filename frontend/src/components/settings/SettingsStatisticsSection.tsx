@@ -536,6 +536,10 @@ export function SettingsStatisticsSection({ className }: { className?: string })
                       tickLine={false}
                       axisLine={false}
                       width={100}
+                      // SVG text has no ellipsis: a long name lost its start.
+                      tickFormatter={(name: string) =>
+                        name.length > 15 ? `${name.slice(0, 14)}…` : name
+                      }
                     />
                     <RechartsTooltip
                       {...TOOLTIP_STYLE}

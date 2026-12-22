@@ -228,7 +228,7 @@ function ReactionBar({
           type="button"
           aria-label={`React with ${emoji}`}
           onClick={() => onReact(emoji)}
-          className="rounded px-1 text-base leading-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded px-1 text-base leading-none max-sm:p-1.5 max-sm:text-xl max-sm:leading-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {emoji}
         </button>
@@ -237,7 +237,7 @@ function ReactionBar({
         type="button"
         aria-label="Cancel reaction"
         onClick={onClose}
-        className="rounded px-1 text-xs leading-none text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded px-1 text-xs leading-none max-sm:p-2.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         ✕
       </button>
@@ -609,6 +609,8 @@ const BOTTOM_PADDING = 16;
 
 /** Distance in px from an edge that counts as "at" it (stick-to-bottom, paging). */
 const EDGE_THRESHOLD = 100;
+/** Closer to the end than this is at it (zoomed browsers report fractions). */
+const PINNED_PX = 4;
 
 interface ContactLookup {
   byKey: Map<string, Contact>;
@@ -1327,6 +1329,8 @@ export const MessageList = memo(function MessageList({
   const virtualizerRef = useRef<VirtualizerHandle>(null);
   // Whether the reader is at the newest message. New rows follow only then.
   const atBottomRef = useRef(true);
+  /** At the very end, not just near it: see the resize effect. */
+  const pinnedToEndRef = useRef(true);
   // The top visible message and how far into it the viewport starts, recorded on
   // every scroll. Lets an in-place change (a block filter, an unblock merge) put
   // the reader back on the same message instead of on the same pixel offset.
@@ -1482,12 +1486,16 @@ export const MessageList = memo(function MessageList({
   const scrollToIndex = useCallback(
     (index: number, align: 'start' | 'center' | 'end', offset = 0) => {
       if (index < 0) return;
+      pinnedToEndRef.current = false;
       virtualizerRef.current?.scrollToIndex(index, { align, offset });
     },
     []
   );
   const scrollToEnd = useCallback(
-    (last: number) => scrollToIndex(last, 'end', BOTTOM_PADDING),
+    (last: number) => {
+      scrollToIndex(last, 'end', BOTTOM_PADDING);
+      pinnedToEndRef.current = true;
+    },
     [scrollToIndex]
   );
 
@@ -1571,6 +1579,24 @@ export const MessageList = memo(function MessageList({
     scrolledTargetRef.current = targetMessageId;
     onTargetReached?.();
   }, [sortedMessages, targetMessageId, onTargetReached, scrollToIndex]);
+
+  // Stay at the end when the list gets shorter (the message box grows, the
+  // keyboard opens) or a message gets taller (a picture loads, the reaction bar
+  // opens). Only from the very end: rows measured while someone starts to scroll
+  // up must not pull them back.
+  const hasRows = !loading && messages.length > 0;
+  useEffect(() => {
+    const list = listRef.current;
+    if (!hasRows || !list) return;
+    const observer = new ResizeObserver(() => {
+      if (pinnedToEndRef.current && !hasNewerMessagesRef.current) {
+        scrollToEnd(sortedMessagesRef.current.length - 1);
+      }
+    });
+    observer.observe(list);
+    for (const child of Array.from(list.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [hasRows, scrollToEnd]);
 
   // Track resendable outgoing CHAN messages (within 30s window)
   useEffect(() => {
@@ -1737,6 +1763,9 @@ export const MessageList = memo(function MessageList({
 
       const nearBottom = isNearBottom();
       atBottomRef.current = nearBottom;
+      const list = listRef.current;
+      pinnedToEndRef.current =
+        !list || list.scrollHeight - list.scrollTop - list.clientHeight < PINNED_PX;
       setShowScrollToBottom(!nearBottom);
 
       if (

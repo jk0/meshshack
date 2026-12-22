@@ -706,9 +706,11 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
   return (
     <>
       <div className="border-b border-border px-4 py-2.5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div>
-            <h2 className="font-semibold text-base text-foreground">Raw Packet Feed</h2>
+            <h2 className="whitespace-nowrap font-semibold text-base text-foreground">
+              Raw Packet Feed
+            </h2>
             <p className="hidden md:block text-xs text-muted-foreground">{subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -717,9 +719,10 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
               type="button"
               variant="outline"
               size="sm"
+              aria-label="Analyze Packet"
               onClick={() => setAnalyzeModalOpen(true)}
             >
-              Analyze Packet
+              Analyze<span className="hidden sm:ml-1 sm:inline">Packet</span>
             </Button>
             <Button
               type="button"

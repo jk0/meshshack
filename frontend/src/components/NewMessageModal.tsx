@@ -280,11 +280,19 @@ export function NewMessageModal({
               showBulkAddChannelTab ? 'grid w-full grid-cols-4' : 'grid w-full grid-cols-3'
             }
           >
-            <TabsTrigger value="new-contact">Contact</TabsTrigger>
-            <TabsTrigger value="new-channel">Private Channel</TabsTrigger>
-            <TabsTrigger value="hashtag">Hashtag Channel</TabsTrigger>
+            <TabsTrigger className="px-1 text-xs sm:px-3 sm:text-sm" value="new-contact">
+              Contact
+            </TabsTrigger>
+            <TabsTrigger className="px-1 text-xs sm:px-3 sm:text-sm" value="new-channel">
+              Private Channel
+            </TabsTrigger>
+            <TabsTrigger className="px-1 text-xs sm:px-3 sm:text-sm" value="hashtag">
+              Hashtag Channel
+            </TabsTrigger>
             {showBulkAddChannelTab && (
-              <TabsTrigger value="bulk-hashtag">Bulk Add Channel</TabsTrigger>
+              <TabsTrigger className="px-1 text-xs sm:px-3 sm:text-sm" value="bulk-hashtag">
+                Bulk Add Channel
+              </TabsTrigger>
             )}
           </TabsList>
 

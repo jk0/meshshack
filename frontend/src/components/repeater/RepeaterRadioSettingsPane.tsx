@@ -92,7 +92,7 @@ export function RadioSettingsPane({
           onClick={onRefreshAdvert}
           disabled={disabled || advertState.loading}
           className={cn(
-            'p-1 rounded transition-colors disabled:opacity-50',
+            'tap-area p-1 rounded transition-colors disabled:opacity-50',
             disabled || advertState.loading
               ? 'text-muted-foreground'
               : 'text-success hover:bg-accent hover:text-success'

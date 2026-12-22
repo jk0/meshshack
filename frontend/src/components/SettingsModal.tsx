@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import type {
   AppSettings,
   AppSettingsUpdate,
@@ -158,6 +158,22 @@ export function SettingsModal(props: SettingsModalProps) {
     }));
   };
 
+  // On a phone the sections are a closed list. A link to one ("Settings → Local")
+  // opens it. Radio is what plain Settings starts on, so that stays a list.
+  const linkedSection =
+    externalSidebarNav && isMobileLayout && desktopSection !== 'radio' ? desktopSection : undefined;
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!linkedSection) return;
+    setExpandedSections((prev) => ({ ...prev, [linkedSection]: true }));
+    const frame = requestAnimationFrame(() =>
+      containerRef.current
+        ?.querySelector(`[data-settings-section="${linkedSection}"]`)
+        ?.scrollIntoView?.()
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [linkedSection]);
+
   const isSectionVisible = (section: SettingsSection) =>
     externalDesktopSidebarMode ? desktopSection === section : expandedSections[section];
 
@@ -185,6 +201,7 @@ export function SettingsModal(props: SettingsModalProps) {
       <button
         type="button"
         className={sectionButtonClasses}
+        data-settings-section={section}
         aria-expanded={expandedSections[section]}
         onClick={() => toggleSection(section)}
       >
@@ -204,7 +221,7 @@ export function SettingsModal(props: SettingsModalProps) {
   }
 
   return (
-    <div className={settingsContainerClass}>
+    <div ref={containerRef} className={settingsContainerClass}>
       {shouldRenderSection('radio') && (
         <section className={sectionWrapperClass}>
           {renderSectionHeader('radio')}

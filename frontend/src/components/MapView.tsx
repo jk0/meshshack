@@ -1221,7 +1221,7 @@ export function MapView({
           className="h-full w-full"
           style={{ background: activeLayer.background }}
         >
-          <LayersControl position="topright" collapsed={false}>
+          <LayersControl position="topright" collapsed={window.innerWidth < 768}>
             {TILE_LAYERS.map((layer) => (
               <LayersControl.BaseLayer
                 key={layer.id}

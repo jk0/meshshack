@@ -225,6 +225,31 @@ function openDatabaseSection() {
   fireEvent.click(databaseToggle);
 }
 
+describe('SettingsModal on a phone', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'getFanoutConfigs').mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  const expanded = (name: RegExp) =>
+    screen.getByRole('button', { name }).getAttribute('aria-expanded');
+
+  it('opens the section a link points to', () => {
+    renderModal({ externalSidebarNav: true, desktopSection: 'local', mobile: true });
+    expect(expanded(/Local Configuration/)).toBe('true');
+    expect(expanded(/^Radio$/)).toBe('false');
+  });
+
+  it('shows the plain list for Settings itself', () => {
+    renderModal({ externalSidebarNav: true, desktopSection: 'radio', mobile: true });
+    expect(expanded(/^Radio$/)).toBe('false');
+    expect(expanded(/Local Configuration/)).toBe('false');
+  });
+});
+
 describe('SettingsModal', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getFanoutConfigs').mockResolvedValue([]);

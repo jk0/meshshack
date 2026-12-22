@@ -250,7 +250,7 @@ export function ContactInfoPane({
                   size={56}
                 />
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-semibold truncate">
+                  <h2 className="truncate pr-6 text-lg font-semibold">
                     {analytics?.name ?? nameOnlyValue}
                   </h2>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -349,7 +349,7 @@ export function ContactInfoPane({
                   contactType={contact.type}
                 />
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-semibold truncate">
+                  <h2 className="truncate pr-6 text-lg font-semibold">
                     {getContactDisplayName(contact.name, contact.public_key, contact.last_advert)}
                   </h2>
                   <span

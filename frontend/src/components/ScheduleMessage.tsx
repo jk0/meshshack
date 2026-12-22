@@ -140,7 +140,7 @@ export function ScheduleMessageButton({
         <div
           role="dialog"
           aria-label="Schedule message"
-          className="absolute bottom-full right-0 z-30 mb-2 w-72 max-w-[85vw] space-y-2 rounded-md border border-border bg-popover p-3 text-sm shadow-lg"
+          className="absolute bottom-full right-0 z-30 mb-2 w-72 max-w-[calc(100vw-7rem)] space-y-2 rounded-md border border-border bg-popover p-3 text-sm shadow-lg"
         >
           {target.canWait && (
             <label className="block space-y-1">

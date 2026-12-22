@@ -1,3 +1,16 @@
+## [Unreleased]
+
+* Bugfix: on a phone, tapping a text field or list no longer zooms the page in
+* Bugfix: a chat stays at the newest message when the message box grows, the keyboard opens, a picture loads or the reactions open. The newest message was covered
+* Bugfix: the Regional Override dialog fits the screen with a long channel name. Its buttons ran off the side
+* Bugfix: on a phone, "Show Key" no longer covers the bell of a channel with a long name, the Schedule box no longer runs off a narrow screen, and the packet feed title, the neighbors table, the New Conversation tabs and the radio save buttons fit
+* Bugfix: on a phone, a link to a part of Settings opens that part instead of the closed list
+* Bugfix: on a phone, the visualizer starts with its controls closed, since they cover the graph, and the map shows its map styles behind a button
+* Bugfix: small buttons on a touchscreen (menu, theme, refresh, close, sort) take taps close to them too, and the reactions are larger
+* Misc: on a phone, Send is an icon, which leaves more room for the message
+* Bugfix: a long name in Busiest Channels keeps its beginning
+* Bugfix: a dropped connection of an MQTT feed is one line in the log instead of a full error trace
+
 ## [3.31.0+jk0.20] - 2026-12-22
 
 * Feature: right-click a channel, contact, room or repeater in the sidebar, or press and hold it on a phone, to mark it unread or read, add it to your favorites, mute it (channels), see its info, copy its key or delete it

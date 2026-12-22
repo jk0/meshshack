@@ -1375,4 +1375,57 @@ describe('isPrependOf', () => {
     expect(isPrependOf([], ids(1, 2))).toBe(false); // first load
     expect(isPrependOf(ids(1, 2), ids(2))).toBe(false); // removal
   });
+
+  describe('when the list or a message changes size', () => {
+    const Original = globalThis.ResizeObserver;
+    let resized: (() => void)[] = [];
+    beforeEach(() => {
+      resized = [];
+      globalThis.ResizeObserver = class {
+        constructor(callback: ResizeObserverCallback) {
+          resized.push(() => callback([], this as unknown as ResizeObserver));
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = Original;
+      vi.restoreAllMocks();
+    });
+
+    async function renderAt(scrollTop: number) {
+      const { container } = render(
+        <MessageList
+          messages={[createMessage({ id: 1, text: 'Al: one' })]}
+          contacts={[]}
+          loading={false}
+        />
+      );
+      await act(async () => {});
+      const list = container.querySelector<HTMLElement>('.overflow-y-auto')!;
+      Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 1000 });
+      Object.defineProperty(list, 'clientHeight', { configurable: true, value: 400 });
+      list.scrollTop = scrollTop;
+      fireEvent.scroll(list);
+      const moves: unknown[] = [];
+      const record = (...args: unknown[]) => void moves.push(args);
+      list.scrollTo = record as typeof list.scrollTo;
+      list.scrollBy = record as typeof list.scrollBy;
+      await act(async () => {
+        for (const run of resized) run();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      return moves.length;
+    }
+
+    it('stays at the end', async () => {
+      expect(await renderAt(600)).toBeGreaterThan(0);
+    });
+
+    it('leaves someone who scrolled up a little where they are', async () => {
+      expect(await renderAt(560)).toBe(0);
+    });
+  });
 });

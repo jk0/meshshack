@@ -65,3 +65,25 @@ body {
 .leaflet-control {
   z-index: 10 !important;
 }
+
+@media (hover: none) and (pointer: coarse) {
+  /* iOS zooms the page, and leaves it zoomed, on focusing text smaller than 16px. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea,
+  .cm-content {
+    font-size: max(16px, 1rem) !important;
+  }
+
+  /* A small button with free space around it takes taps close to it too. */
+  .tap-area {
+    position: relative;
+  }
+
+  .tap-area::after,
+  [data-sonner-toast] [data-close-button]::after {
+    content: '';
+    position: absolute;
+    inset: -0.625rem;
+  }
+}

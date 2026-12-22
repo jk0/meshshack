@@ -320,7 +320,8 @@ class BaseMqttPublisher(ABC):
                     self._integration_label(),
                     e,
                     backoff,
-                    exc_info=True,
+                    # A trace says nothing more about a dropped connection.
+                    exc_info=not isinstance(e, (aiomqtt.MqttError, OSError)),
                 )
 
                 try:
