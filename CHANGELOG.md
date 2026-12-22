@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.22] - 2026-12-22
 
 * Bugfix: a reaction from MeshCore One keeps its emoji on its own line in the chat. It was blank once the message it answers was loaded
 * Bugfix: a message can't be scheduled while a file is still uploading, which scheduled it without the link
