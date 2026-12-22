@@ -1,5 +1,6 @@
-# Stage 1: Build frontend
-FROM node:24-slim AS frontend-builder
+# Stage 1: Build frontend. Its output is the same for every platform, so it is
+# built once on the build machine's own, not again under slow emulation.
+FROM --platform=$BUILDPLATFORM node:24-slim AS frontend-builder
 
 ARG COMMIT_HASH=unknown
 
