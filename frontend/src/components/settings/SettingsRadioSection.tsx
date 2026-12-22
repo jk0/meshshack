@@ -236,14 +236,31 @@ export function SettingsRadioSection({
     setTelemetryModeEnv(config.telemetry_mode_env ?? 0);
   }, [config]);
 
-  useEffect(() => {
-    setAdvertIntervalHours(String(Math.round(appSettings.advert_interval / 3600)));
-    setFloodScope(stripRegionScopePrefix(appSettings.flood_scope));
-    setKnownRegions((appSettings.known_regions ?? []).join('\n'));
-    setMaxRadioContacts(String(appSettings.max_radio_contacts));
-    setSendGapSeconds(String(appSettings.send_gap_seconds));
-    setRoomKeepaliveMinutes(String(appSettings.room_keepalive_minutes));
-  }, [appSettings]);
+  // One effect per setting: saving one card must not reset what is typed in another.
+  useEffect(
+    () => setAdvertIntervalHours(String(Math.round(appSettings.advert_interval / 3600))),
+    [appSettings.advert_interval]
+  );
+  useEffect(
+    () => setFloodScope(stripRegionScopePrefix(appSettings.flood_scope)),
+    [appSettings.flood_scope]
+  );
+  useEffect(
+    () => setKnownRegions((appSettings.known_regions ?? []).join('\n')),
+    [appSettings.known_regions]
+  );
+  useEffect(
+    () => setMaxRadioContacts(String(appSettings.max_radio_contacts)),
+    [appSettings.max_radio_contacts]
+  );
+  useEffect(
+    () => setSendGapSeconds(String(appSettings.send_gap_seconds)),
+    [appSettings.send_gap_seconds]
+  );
+  useEffect(
+    () => setRoomKeepaliveMinutes(String(appSettings.room_keepalive_minutes)),
+    [appSettings.room_keepalive_minutes]
+  );
 
   const currentPreset = useMemo(() => {
     const freqNum = parseFloat(freq);
@@ -518,7 +535,7 @@ export function SettingsRadioSection({
   const handleAddDiscoveredRegions = () => {
     if (!regionDiscovery || regionDiscovery.regions.length === 0) return;
     const existing = knownRegions
-      .split('\n')
+      .split(/[\n,]/)
       .map((s) => s.trim())
       .filter(Boolean);
     const seen = new Set(existing.map((s) => s.toLowerCase()));

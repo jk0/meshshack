@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { takePrefetchOrFetch } from '../prefetch';
 import { toast } from '../components/ui/sonner';
+import { keepUnchanged } from '../utils/keepUnchanged';
 import { setHealth } from '../stores/healthStore';
 import type {
   HealthStatus,
@@ -34,19 +35,21 @@ export function useRadioControl() {
   const fetchConfig = useCallback(async () => {
     try {
       const data = await takePrefetchOrFetch('config', api.getRadioConfig);
-      setConfig(data);
+      setConfig((prev) => keepUnchanged(prev, data));
     } catch (err) {
       console.error('Failed to fetch config:', err);
     }
   }, []);
 
-  const handleSaveConfig = useCallback(
-    async (update: RadioConfigUpdate) => {
-      await api.updateRadioConfig(update);
-      await fetchConfig();
-    },
-    [fetchConfig]
-  );
+  const handleSaveConfig = useCallback(async (update: RadioConfigUpdate) => {
+    await api.updateRadioConfig(update);
+    try {
+      // A new object even when equal: the form then shows what the radio kept.
+      setConfig(await api.getRadioConfig());
+    } catch (err) {
+      console.error('Failed to fetch config:', err);
+    }
+  }, []);
 
   const handleSetPrivateKey = useCallback(
     async (key: string) => {

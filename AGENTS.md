@@ -294,6 +294,7 @@ PYTHONPATH=. uv run pytest tests/ -v
 
 Key test files:
 - `tests/test_api.py` - Broad API integration coverage across routers and read-state flows
+- `tests/test_audit_regressions.py` - Contact rows, radio contact loading, telemetry rounds, region tagging and add-on errors
 - `tests/test_packet_pipeline.py` - End-to-end packet processing, decrypt, dedup, and message creation
 - `tests/test_event_handlers.py` - ACK tracking, fallback DM handling, and event subscription cleanup
 - `tests/test_send_messages.py` - Outgoing DM/channel send workflows, retries, and bot-trigger wiring

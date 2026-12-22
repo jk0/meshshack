@@ -74,7 +74,8 @@ export function CrackerPanel({
   const decryptHistoricalRef = useRef(true);
   const turboModeRef = useRef(false);
   const twoWordModeRef = useRef(false);
-  const undecryptedIdsRef = useRef<Set<number>>(new Set());
+  const decryptedIdsRef = useRef<Set<number>>(new Set());
+  const seenIdsRef = useRef<Set<number>>(new Set());
   const seenPayloadsRef = useRef<Set<string>>(new Set());
   const existingChannelKeysRef = useRef<Set<string>>(new Set());
 
@@ -144,52 +145,32 @@ export function CrackerPanel({
     [packets]
   );
 
-  // Update queue when packets change (deduplicated by payload)
-  // Note: We intentionally depend on .length only to avoid re-running on every array identity change
+  // Queue new packets, each payload once
   useEffect(() => {
-    let newSkipped = 0;
-
-    setQueue((prev) => {
-      const newQueue = new Map(prev);
-      let changed = false;
-
-      for (const packet of undecryptedGroupText) {
-        if (!newQueue.has(packet.id)) {
-          // Extract payload and check for duplicates
-          const payload = extractPacketPayloadHex(packet.data);
-          if (payload && seenPayloadsRef.current.has(payload)) {
-            // Skip - we already have a packet with this payload queued
-            newSkipped++;
-            continue;
-          }
-
-          // Track this payload as seen
-          if (payload) {
-            seenPayloadsRef.current.add(payload);
-          }
-
-          newQueue.set(packet.id, {
-            packet,
-            attempts: 0,
-            lastAttemptLength: 0,
-            status: 'pending',
-          });
-          changed = true;
-        }
+    const added: RawPacket[] = [];
+    let skipped = 0;
+    for (const packet of undecryptedGroupText) {
+      if (seenIdsRef.current.has(packet.id)) continue;
+      seenIdsRef.current.add(packet.id);
+      const payload = extractPacketPayloadHex(packet.data);
+      if (payload && seenPayloadsRef.current.has(payload)) {
+        skipped++;
+        continue;
       }
-
-      if (changed) {
-        queueRef.current = newQueue;
-        return newQueue;
-      }
-      return prev;
-    });
-
-    if (newSkipped > 0) {
-      setSkippedDuplicates((prev) => prev + newSkipped);
+      if (payload) seenPayloadsRef.current.add(payload);
+      added.push(packet);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undecryptedGroupText.length]);
+    if (added.length > 0) {
+      setQueue((prev) => {
+        const next = new Map(prev);
+        for (const packet of added) {
+          next.set(packet.id, { packet, attempts: 0, lastAttemptLength: 0, status: 'pending' });
+        }
+        return next;
+      });
+    }
+    if (skipped > 0) setSkippedDuplicates((prev) => prev + skipped);
+  }, [undecryptedGroupText]);
 
   // Keep refs in sync with state
   useEffect(() => {
@@ -220,10 +201,11 @@ export function CrackerPanel({
     twoWordModeRef.current = twoWordMode;
   }, [twoWordMode]);
 
-  // Keep undecrypted IDs ref in sync - used to skip packets already decrypted by other means
+  // Packets decrypted by other means need no search. One that merely left the
+  // feed, which keeps only the newest, still does.
   useEffect(() => {
-    undecryptedIdsRef.current = new Set(undecryptedGroupText.map((p) => p.id));
-  }, [undecryptedGroupText]);
+    decryptedIdsRef.current = new Set(packets.filter((p) => p.decrypted).map((p) => p.id));
+  }, [packets]);
 
   // Notify parent of running state changes
   useEffect(() => {
@@ -275,9 +257,9 @@ export function CrackerPanel({
       return;
     }
 
-    // Check if this packet is still undecrypted - it may have been decrypted
-    // by historical decrypt when we cracked another packet from the same channel
-    if (!undecryptedIdsRef.current.has(nextId)) {
+    // It may have been decrypted meanwhile, by historical decrypt when we cracked
+    // another packet from the same channel
+    if (decryptedIdsRef.current.has(nextId)) {
       // Already decrypted by other means, remove from queue and continue
       setQueue((prev) => {
         const updated = new Map(prev);

@@ -350,6 +350,10 @@ function MapBoundsHandler({
   const map = useMap();
   const [hasInitialized, setHasInitialized] = useState(false);
   const shownFocusRef = useRef<string | null>(null);
+  // Read when the location answer is in: a contact heard meanwhile must not
+  // start the request over.
+  const contactsRef = useRef(contacts);
+  contactsRef.current = contacts;
 
   // A location answer can take seconds: by then the map may have been moved.
   const movedRef = useRef(false);
@@ -379,6 +383,7 @@ function MapBoundsHandler({
     if (hasInitialized) return;
 
     const fitToContacts = () => {
+      const contacts = contactsRef.current;
       if (contacts.length === 0) {
         map.setView([20, 0], 2);
         setHasInitialized(true);
@@ -422,7 +427,7 @@ function MapBoundsHandler({
       };
     }
     fitToContacts();
-  }, [map, contacts, hasInitialized, focusedContact]);
+  }, [map, hasInitialized, focusedContact]);
 
   return null;
 }

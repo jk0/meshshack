@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrackerPanel } from '../components/CrackerPanel';
 
@@ -33,6 +33,8 @@ vi.mock('../components/ui/sonner', () => ({
 }));
 
 import { api } from '../api';
+import { MAX_RAW_PACKETS, clearRawPackets, recordRawPacket } from '../stores/rawPacketStore';
+import type { RawPacket } from '../types';
 
 const mockedApi = vi.mocked(api);
 
@@ -53,5 +55,28 @@ describe('CrackerPanel', () => {
     fireEvent.change(maxLengthInput, { target: { value: '' } });
 
     expect(maxLengthInput.value).toBe('');
+  });
+
+  it('queues packets that arrive once the feed is full', async () => {
+    clearRawPackets();
+    const packet = (id: number): RawPacket => ({
+      id,
+      observation_id: id,
+      timestamp: 1_700_000_000 + id,
+      data: `1500${id.toString(16).padStart(8, '0')}`,
+      payload_type: 'GROUP_TEXT',
+      snr: null,
+      rssi: null,
+      decrypted: false,
+      decrypted_info: null,
+    });
+    for (let id = 1; id <= MAX_RAW_PACKETS; id++) recordRawPacket(packet(id));
+    render(<CrackerPanel channels={[]} onChannelCreate={vi.fn()} visible={false} />);
+    const pending = () => screen.getByText(/^Pending:/).textContent;
+    await waitFor(() => expect(pending()).toBe(`Pending: ${MAX_RAW_PACKETS}`));
+
+    act(() => recordRawPacket(packet(MAX_RAW_PACKETS + 1)));
+    await waitFor(() => expect(pending()).toBe(`Pending: ${MAX_RAW_PACKETS + 1}`));
+    act(() => clearRawPackets());
   });
 });

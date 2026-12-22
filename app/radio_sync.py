@@ -23,7 +23,7 @@ from app.channel_constants import PUBLIC_CHANNEL_KEY, PUBLIC_CHANNEL_NAME
 from app.config import settings
 from app.event_handlers import on_contact_message
 from app.models import _VALID_CONTACT_TYPES, Contact, ContactUpsert
-from app.radio import RadioOperationBusyError
+from app.radio import RadioDisconnectedError, RadioOperationBusyError
 from app.repository import (
     AmbiguousPublicKeyPrefixError,
     AppSettingsRepository,
@@ -1075,9 +1075,11 @@ CONTACT_SYNC_THROTTLE_SECONDS = 30  # Don't sync more than once per 30 seconds
 CONTACT_RECONCILE_BATCH_SIZE = 2
 CONTACT_RECONCILE_YIELD_SECONDS = 0.05
 CONTACT_RECONCILE_BUSY_BACKOFF_SECONDS = 2.0
+# After this many refusals a contact is left alone until the next full sync.
+CONTACT_RECONCILE_MAX_ATTEMPTS = 3
 
 
-def _evict_removed_contact_from_library_cache(mc: MeshCore, public_key: str) -> None:
+def evict_removed_contact_from_library_cache(mc: MeshCore, public_key: str) -> None:
     """Keep the library's contact cache consistent after a successful removal."""
     # LIBRARY INTERNAL FIXUP: The MeshCore library's remove_contact() sends the
     # remove command over the wire but does NOT update the library's in-memory
@@ -1188,6 +1190,10 @@ async def _reconcile_radio_contacts_in_background(
     autoevict_next_index = 0
     autoevict_full_pass_retries = 0
     _MAX_AUTOEVICT_RETRIES = 3
+    failures: dict[str, int] = {}
+
+    def given_up(public_key: str) -> bool:
+        return failures.get(public_key, 0) >= CONTACT_RECONCILE_MAX_ATTEMPTS
 
     try:
         while True:
@@ -1214,10 +1220,18 @@ async def _reconcile_radio_contacts_in_background(
                 contact.public_key.lower(): contact for contact in desired_fill_contacts
             }
             removable_keys = (
-                [] if autoevict else [key for key in radio_contacts if key not in desired_contacts]
+                []
+                if autoevict
+                else [
+                    key
+                    for key in radio_contacts
+                    if key not in desired_contacts and not given_up(key)
+                ]
             )
             missing_contacts = [
-                contact for key, contact in desired_contacts.items() if key not in radio_contacts
+                contact
+                for key, contact in desired_contacts.items()
+                if key not in radio_contacts and not given_up(key)
             ]
 
             if not autoevict and not removable_keys and not missing_contacts:
@@ -1227,7 +1241,6 @@ async def _reconcile_radio_contacts_in_background(
                 )
                 break
 
-            progressed = False
             autoevict_pass_complete = False
             autoevict_pass_failed = False
             try:
@@ -1256,7 +1269,7 @@ async def _reconcile_radio_contacts_in_background(
                         for public_key in list(radio_contacts):
                             if budget <= 0:
                                 break
-                            if public_key in desired_contacts:
+                            if public_key in desired_contacts or given_up(public_key):
                                 continue
 
                             remove_payload = (
@@ -1268,6 +1281,7 @@ async def _reconcile_radio_contacts_in_background(
                                 remove_result = await mc.commands.remove_contact(remove_payload)
                             except Exception as exc:
                                 failed += 1
+                                failures[public_key] = failures.get(public_key, 0) + 1
                                 budget -= 1
                                 logger.warning(
                                     "Error removing contact %s during background reconcile: %s",
@@ -1284,11 +1298,11 @@ async def _reconcile_radio_contacts_in_background(
                             )
                             if remove_result.type == EventType.OK or not_found:
                                 radio_contacts.pop(public_key, None)
-                                _evict_removed_contact_from_library_cache(mc, public_key)
+                                evict_removed_contact_from_library_cache(mc, public_key)
                                 removed += 1
-                                progressed = True
                             else:
                                 failed += 1
+                                failures[public_key] = failures.get(public_key, 0) + 1
                                 logger.warning(
                                     "Failed to remove contact %s during background reconcile: %s",
                                     public_key[:12],
@@ -1330,7 +1344,6 @@ async def _reconcile_radio_contacts_in_background(
                                 if add_result.type == EventType.OK:
                                     radio_contacts[public_key] = add_payload
                                     loaded += 1
-                                    progressed = True
                                 else:
                                     failed += 1
                                     autoevict_pass_failed = True
@@ -1366,7 +1379,7 @@ async def _reconcile_radio_contacts_in_background(
                             for public_key, contact in desired_contacts.items():
                                 if budget <= 0:
                                     break
-                                if public_key in radio_contacts:
+                                if public_key in radio_contacts or given_up(public_key):
                                     continue
 
                                 if mc.get_contact_by_key_prefix(public_key[:12]):
@@ -1378,6 +1391,7 @@ async def _reconcile_radio_contacts_in_background(
                                     add_result = await mc.commands.add_contact(add_payload)
                                 except Exception as exc:
                                     failed += 1
+                                    failures[public_key] = failures.get(public_key, 0) + 1
                                     budget -= 1
                                     logger.warning(
                                         "Error adding contact %s during background reconcile: %s",
@@ -1391,9 +1405,9 @@ async def _reconcile_radio_contacts_in_background(
                                 if add_result.type == EventType.OK:
                                     radio_contacts[public_key] = add_payload
                                     loaded += 1
-                                    progressed = True
                                 else:
                                     failed += 1
+                                    failures[public_key] = failures.get(public_key, 0) + 1
                                     reason = add_result.payload
                                     if isinstance(reason, dict) and reason.get("error_code") == 3:
                                         logger.warning(
@@ -1475,8 +1489,6 @@ async def _reconcile_radio_contacts_in_background(
                     break
 
             await asyncio.sleep(CONTACT_RECONCILE_YIELD_SECONDS)
-            if not progressed:
-                continue
     except asyncio.CancelledError:
         logger.info("Background contact reconcile task cancelled")
         raise
@@ -1982,9 +1994,9 @@ async def _run_telemetry_cycle(
                         success = await _collect_repeater_telemetry(mc, contact)
                     else:
                         success = await _collect_contact_telemetry(mc, contact)
-            except RadioOperationBusyError:
+            except (RadioOperationBusyError, RadioDisconnectedError):
                 logger.debug(
-                    "Telemetry collect: radio busy for %s (attempt %d/%d)",
+                    "Telemetry collect: radio busy or away for %s (attempt %d/%d)",
                     contact.public_key[:12],
                     attempt,
                     TELEMETRY_COLLECT_ATTEMPTS,
@@ -2055,8 +2067,15 @@ async def _maybe_run_scheduled_cycle(now: datetime) -> None:
             collect_repeaters=repeaters_due,
             collect_contacts=contacts_due,
         )
-    elif routed_hourly:
-        await _run_telemetry_cycle(routed_only=True)
+    # A list that wasn't due still gets its hourly routed poll.
+    routed_repeaters = routed_hourly and n_repeaters > 0 and not repeaters_due
+    routed_contacts = routed_hourly and n_contacts > 0 and not contacts_due
+    if routed_repeaters or routed_contacts:
+        await _run_telemetry_cycle(
+            routed_only=True,
+            collect_repeaters=routed_repeaters,
+            collect_contacts=routed_contacts,
+        )
 
 
 async def _telemetry_collect_loop() -> None:

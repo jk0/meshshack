@@ -1446,7 +1446,8 @@ class MessageRepository:
     ) -> list[ContactAnalyticsWeeklyBucket]:
         bucket_seconds = 7 * 24 * 3600
         current_day_start = (now // 86400) * 86400
-        start = current_day_start - (weeks - 1) * bucket_seconds
+        # The last bucket is the seven days ending today, so it compares with the rest.
+        start = current_day_start + 86400 - weeks * bucket_seconds
 
         async with db.readonly() as conn:
             async with conn.execute(

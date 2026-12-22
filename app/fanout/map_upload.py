@@ -308,8 +308,8 @@ class MapUploadModule(FanoutModule):
                 exc.response.text[:200],
             )
         except httpx.RequestError as exc:
-            self._set_last_error(str(exc))
-            logger.warning("MapUpload: request error for %s: %s", pubkey[:12], exc)
+            self._set_last_error(self._describe_error(exc))
+            logger.warning("MapUpload: request error for %s: %s", pubkey[:12], self.last_error)
 
     @property
     def status(self) -> str:

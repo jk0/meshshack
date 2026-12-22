@@ -54,7 +54,7 @@ describe('MessageInput attachments', () => {
   it('uploads a picked file and adds its link after the typed text', async () => {
     let finish: (v: { url: string; size: number }) => void = () => {};
     upload.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    const { input, send } = renderInput();
+    const { input, send, onSend } = renderInput();
     fireEvent.change(input, { target: { value: 'look' } });
 
     const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -64,6 +64,10 @@ describe('MessageInput attachments', () => {
     await waitFor(() => expect(upload).toHaveBeenCalledWith(file));
     expect(screen.getByRole('button', { name: 'Uploading attachment' })).toBeTruthy();
     expect(send.disabled).toBe(true);
+    // Enter waits as well: the message would go out without its link.
+    fireEvent.submit(input.closest('form')!);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input.value).toBe('look');
 
     await act(async () => finish({ url: 'https://qu.ax/Ab12c', size: 4 }));
 

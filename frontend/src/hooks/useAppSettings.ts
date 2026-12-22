@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { takePrefetchOrFetch } from '../prefetch';
 import { toast } from '../components/ui/sonner';
+import { keepUnchanged } from '../utils/keepUnchanged';
 import { initLastMessageTimes } from '../utils/conversationState';
 import type { AppSettings, AppSettingsUpdate } from '../types';
 
@@ -14,7 +15,7 @@ export function useAppSettings() {
   const fetchAppSettings = useCallback(async () => {
     try {
       const data = await takePrefetchOrFetch('settings', api.getSettings);
-      setAppSettings(data);
+      setAppSettings((prev) => keepUnchanged(prev, data));
       initLastMessageTimes(data.last_message_times ?? {});
     } catch (err) {
       console.error('Failed to fetch app settings:', err);
@@ -43,14 +44,14 @@ export function useAppSettings() {
 
     try {
       const updatedSettings = await api.toggleBlockedKey(key);
-      setAppSettings(updatedSettings);
+      setAppSettings((prev) => keepUnchanged(prev, updatedSettings));
       return updatedSettings;
     } catch (err) {
       console.error('Failed to toggle blocked key:', err);
       toast.error('Failed to update blocked key');
       try {
         const settings = await api.getSettings();
-        setAppSettings(settings);
+        setAppSettings((prev) => keepUnchanged(prev, settings));
         return settings;
       } catch {
         // If refetch also fails, leave optimistic state
@@ -70,14 +71,14 @@ export function useAppSettings() {
 
     try {
       const updatedSettings = await api.toggleBlockedName(name);
-      setAppSettings(updatedSettings);
+      setAppSettings((prev) => keepUnchanged(prev, updatedSettings));
       return updatedSettings;
     } catch (err) {
       console.error('Failed to toggle blocked name:', err);
       toast.error('Failed to update blocked name');
       try {
         const settings = await api.getSettings();
-        setAppSettings(settings);
+        setAppSettings((prev) => keepUnchanged(prev, settings));
         return settings;
       } catch {
         // If refetch also fails, leave optimistic state
@@ -105,7 +106,7 @@ export function useAppSettings() {
       console.error('Failed to toggle tracked telemetry:', err);
       try {
         const settings = await api.getSettings();
-        setAppSettings(settings);
+        setAppSettings((prev) => keepUnchanged(prev, settings));
       } catch {
         // If refetch also fails, leave optimistic state
       }
@@ -138,7 +139,7 @@ export function useAppSettings() {
       console.error('Failed to toggle tracked contact telemetry:', err);
       try {
         const settings = await api.getSettings();
-        setAppSettings(settings);
+        setAppSettings((prev) => keepUnchanged(prev, settings));
       } catch {
         // If refetch also fails, leave optimistic state
       }

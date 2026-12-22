@@ -27,7 +27,7 @@ class ContactUpsert(BaseModel):
     public_key: str = Field(description="Public key (64-char hex)")
     name: str | None = None
     type: int = 0
-    flags: int = 0
+    flags: int | None = None  # None = not known here; keeps the stored value
     direct_path: str | None = None
     direct_path_len: int | None = None
     direct_path_hash_mode: int | None = None
@@ -78,10 +78,13 @@ class ContactUpsert(BaseModel):
             lat = None
         if lon is not None and not (-180 <= lon <= 180):
             lon = None
+        # 0,0 is how a contact without a location is stored on the radio.
+        if lat == 0 and lon == 0:
+            lat = lon = None
 
         return cls(
             public_key=public_key,
-            name=radio_data.get("adv_name"),
+            name=radio_data.get("adv_name") or None,
             type=contact_type,
             flags=radio_data.get("flags", 0),
             direct_path=direct_path,

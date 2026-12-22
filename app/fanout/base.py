@@ -60,6 +60,12 @@ class FanoutModule:
         """Return the most recent retained operator-facing error, if any."""
         return self._last_error
 
+    @staticmethod
+    def _describe_error(exc: Exception) -> str:
+        """The error's text, or its type: timeouts often carry none, and an empty
+        error would read as "no error"."""
+        return str(exc).strip() or type(exc).__name__
+
     def _set_last_error(self, value: str | None) -> None:
         """Update the retained error and broadcast health when it changes."""
         if self._last_error == value:

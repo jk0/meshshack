@@ -92,13 +92,21 @@ export function SettingsRadioAppSection({
 
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 
-  useEffect(() => {
-    setDiscoveryBlockedTypes(appSettings.discovery_blocked_types ?? []);
-    setIntervalDraft(appSettings.telemetry_interval_hours);
-    setOllamaUrlDraft(appSettings.ollama_base_url);
-    setOllamaModelDraft(appSettings.ollama_model);
-    setCorescopeDraft(appSettings.reach_corescope_url);
-  }, [appSettings]);
+  // One effect per setting: saving one must not reset what is typed in another.
+  useEffect(
+    () => setDiscoveryBlockedTypes(appSettings.discovery_blocked_types ?? []),
+    [appSettings.discovery_blocked_types]
+  );
+  useEffect(
+    () => setIntervalDraft(appSettings.telemetry_interval_hours),
+    [appSettings.telemetry_interval_hours]
+  );
+  useEffect(() => setOllamaUrlDraft(appSettings.ollama_base_url), [appSettings.ollama_base_url]);
+  useEffect(() => setOllamaModelDraft(appSettings.ollama_model), [appSettings.ollama_model]);
+  useEffect(
+    () => setCorescopeDraft(appSettings.reach_corescope_url),
+    [appSettings.reach_corescope_url]
+  );
 
   useEffect(() => {
     let cancelled = false;

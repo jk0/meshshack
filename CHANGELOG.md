@@ -1,6 +1,24 @@
 ## [Unreleased]
 
 * Bugfix: a long "What's new" list is easy to close on a phone. The X stays in place while the list scrolls, and there is a "Got it" button at the bottom
+* Bugfix: Enter no longer sends a message while its attachment is still uploading, which sent it without the link
+* Bugfix: saving one setting no longer resets what you typed, but had not saved, in the others
+* Bugfix: "Jump to latest" while older or newer messages were still loading no longer leaves a gap in the chat
+* Bugfix: scheduling a message and then opening another chat no longer empties that chat's message box
+* Bugfix: the page checks its connection as soon as you come back to it, and reconnects within seconds when it was lost
+* Bugfix: on a phone or tablet, an open chat counts as read when you return to the app, without tapping it first
+* Bugfix: a contact the radio refuses no longer keeps the radio busy without end. It is skipped after three tries and the others still load
+* Bugfix: a contact you deleted and added again is loaded onto the radio again
+* Bugfix: a contact's advert no longer clears its flags, a contact stored on the radio without a name or location no longer erases the ones known here, and a favorite stays one when its full key arrives
+* Bugfix: hourly telemetry of routed nodes also runs for the repeaters or contacts that are not due that hour, and a lost radio connection no longer ends a telemetry round
+* Bugfix: Home Assistant readings no longer turn unavailable between collections when telemetry is collected less than every 10 hours
+* Bugfix: a webhook, map upload or SQS add-on that timed out shows an error instead of "connected"
+* Bugfix: an add-on whose saved settings are no longer accepted can be turned off
+* Bugfix: older messages found when adding several channels show their region
+* Bugfix: the last week in a contact's activity chart covers seven days like the others, instead of one
+* Bugfix: the Channel Finder picks up new packets at once in a busy feed, and no longer drops waiting ones that left it
+* Bugfix: Trace sorts "Heard" by when your radio heard a repeater. One with a clock set ahead stayed on top
+* Bugfix: the visualizer shows a repeater as one once it is known, and the map asks for your location once instead of again for each node heard
 
 ## [3.31.0+jk0.18] - 2026-12-21
 

@@ -74,11 +74,12 @@ class ContactRepository:
                                       route_override_hash_mode,
                                       last_advert, lat, lon, last_seen,
                                       on_radio, last_contacted, first_seen)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?1, ?2, ?3, COALESCE(?4, 0), ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+                        ?15, ?16, ?17, ?18)
                 ON CONFLICT(public_key) DO UPDATE SET
                     name = COALESCE(excluded.name, contacts.name),
                     type = CASE WHEN excluded.type = 0 THEN contacts.type ELSE excluded.type END,
-                    flags = excluded.flags,
+                    flags = COALESCE(?4, contacts.flags),
                     direct_path = COALESCE(excluded.direct_path, contacts.direct_path),
                     direct_path_len = COALESCE(excluded.direct_path_len, contacts.direct_path_len),
                     direct_path_hash_mode = COALESCE(
@@ -603,7 +604,8 @@ class ContactRepository:
         async with db.tx() as conn:
             async with conn.execute(
                 """
-                SELECT public_key, last_seen, last_contacted, first_seen, last_read_at
+                SELECT public_key, last_seen, last_contacted, first_seen, last_read_at,
+                       favorite
                 FROM contacts
                 WHERE length(public_key) < 64
                   AND ? LIKE public_key || '%'
@@ -676,7 +678,8 @@ class ContactRepository:
                                  AND (contacts.last_read_at IS NULL OR ? > contacts.last_read_at)
                             THEN NULL
                             ELSE contacts.unread_from_id
-                        END
+                        END,
+                        favorite = MAX(COALESCE(contacts.favorite, 0), ?)
                     WHERE public_key = ?
                     """,
                     (
@@ -698,6 +701,7 @@ class ContactRepository:
                         row["last_read_at"],
                         row["last_read_at"],
                         row["last_read_at"],
+                        row["favorite"] or 0,
                         normalized_full_key,
                     ),
                 ):

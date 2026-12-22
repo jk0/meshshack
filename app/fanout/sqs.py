@@ -147,10 +147,10 @@ class SqsModule(FanoutModule):
             await asyncio.to_thread(self._client.send_message, **request_kwargs)
             self._set_last_error(None)
         except (ClientError, BotoCoreError) as exc:
-            self._set_last_error(str(exc))
+            self._set_last_error(self._describe_error(exc))
             logger.warning("SQS %s send error: %s", self.config_id, exc)
         except Exception as exc:
-            self._set_last_error(str(exc))
+            self._set_last_error(self._describe_error(exc))
             logger.exception("Unexpected SQS send error for %s", self.config_id)
 
     @property

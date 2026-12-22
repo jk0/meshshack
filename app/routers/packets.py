@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.packet_processor import create_message_from_decrypted, run_historical_dm_decryption
 from app.path_utils import calculate_packet_hash
-from app.region_resolver import resolve_region
+from app.region_resolver import packet_region
 from app.repository import (
     AppSettingsRepository,
     ChannelRepository,
@@ -94,16 +94,7 @@ async def _run_historical_channel_decryption(
             path_hex = packet_info.path.hex() if packet_info else None
 
             # Resolve regional flood-scope if this is a transport-routed packet.
-            transport_code: int | None = None
-            region: str | None = None
-            if packet_info is not None and packet_info.transport_codes is not None:
-                transport_code = packet_info.transport_codes[0]
-                region = resolve_region(
-                    int(packet_info.payload_type),
-                    packet_info.payload,
-                    transport_code,
-                    known_regions,
-                )
+            transport_code, region = packet_region(packet_info, known_regions)
 
             msg_id = await create_message_from_decrypted(
                 packet_id=packet_id,
@@ -216,17 +207,8 @@ async def get_raw_packet(packet_id: int) -> RawPacketDetail:
     # Resolve regional flood-scope for transport-routed packets against the
     # current known-region list (we have the raw payload here, so this stays
     # accurate even if the stored message predates a region-list change).
-    transport_code: int | None = None
-    region: str | None = None
-    if packet_info is not None and packet_info.transport_codes is not None:
-        transport_code = packet_info.transport_codes[0]
-        settings = await AppSettingsRepository.get()
-        region = resolve_region(
-            int(packet_info.payload_type),
-            packet_info.payload,
-            transport_code,
-            settings.known_regions,
-        )
+    settings = await AppSettingsRepository.get()
+    transport_code, region = packet_region(packet_info, settings.known_regions)
 
     decrypted_info: RawPacketDecryptedInfo | None = None
     if message_id is not None:

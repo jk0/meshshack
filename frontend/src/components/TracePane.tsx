@@ -141,7 +141,8 @@ interface TracePaneProps {
 }
 
 function getHeardTimestamp(contact: Contact): number {
-  return Math.max(contact.last_seen ?? 0, contact.last_advert ?? 0);
+  // last_advert is on the sender's clock, so it only stands in when nothing else is known.
+  return contact.last_seen || contact.last_advert || 0;
 }
 
 function getDistanceKm(contact: Contact, config: RadioConfig | null): number | null {

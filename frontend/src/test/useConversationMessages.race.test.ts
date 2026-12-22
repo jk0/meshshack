@@ -743,6 +743,43 @@ describe('useConversationMessages forward pagination', () => {
     expect(result.current.messages[0].text).toBe('latest-msg');
   });
 
+  it('jumpToBottom ignores a page that was still loading', async () => {
+    const conv: Conversation = { type: 'channel', id: 'ch1', name: 'Channel' };
+    const message = (id: number) =>
+      createMessage({
+        id,
+        conversation_key: 'ch1',
+        text: `message-${id}`,
+        sender_timestamp: 1700000000 + id,
+        received_at: 1700000000 + id,
+      });
+    mockGetMessagesAround.mockResolvedValueOnce({
+      messages: [message(5)],
+      has_older: true,
+      has_newer: true,
+    });
+    const { result } = renderHook(() => useConversationMessages(conv, 5));
+    await waitFor(() => expect(result.current.messagesLoading).toBe(false));
+
+    const newer = createDeferred<Message[]>();
+    mockGetMessages.mockReturnValueOnce(newer.promise);
+    let loading: Promise<void> = Promise.resolve();
+    act(() => {
+      loading = result.current.fetchNewerMessages();
+    });
+    mockGetMessages.mockResolvedValueOnce([message(900)]);
+    act(() => result.current.jumpToBottom());
+    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual([900]));
+
+    await act(async () => {
+      newer.resolve(Array.from({ length: 200 }, (_, i) => message(6 + i)));
+      await loading;
+    });
+    expect(result.current.messages.map((m) => m.id)).toEqual([900]);
+    expect(result.current.hasNewerMessages).toBe(false);
+    expect(result.current.loadingNewer).toBe(false);
+  });
+
   it('jumpToBottom clears deferred reconnect reconcile without an extra reconcile fetch', async () => {
     const conv: Conversation = { type: 'channel', id: 'ch1', name: 'Channel' };
 

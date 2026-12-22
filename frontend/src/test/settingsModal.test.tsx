@@ -426,6 +426,11 @@ describe('SettingsModal', () => {
 
     // Existing 'nl-gr' preserved, only the new 'de-by' appended.
     expect(knownRegions.value).toBe('nl-gr\nde-by');
+
+    // Commas separate names here too, so neither is added again.
+    fireEvent.change(knownRegions, { target: { value: 'nl-gr, de-by' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Known Regions' }));
+    expect(knownRegions.value.match(/de-by/g)).toHaveLength(1);
   });
 
   it('saves advert location source through radio config save', async () => {

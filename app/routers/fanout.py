@@ -535,8 +535,10 @@ async def update_fanout_config(config_id: str, body: FanoutConfigUpdate) -> dict
     if body.scope is not None:
         kwargs["scope"] = _enforce_scope(existing["type"], body.scope)
 
-    config_to_validate = body.config if body.config is not None else existing["config"]
-    kwargs["config"] = _validate_and_normalize_config(existing["type"], config_to_validate)
+    # Turning one off must work even if its stored config no longer validates.
+    if body.config is not None or body.enabled is not False:
+        config_to_validate = body.config if body.config is not None else existing["config"]
+        kwargs["config"] = _validate_and_normalize_config(existing["type"], config_to_validate)
 
     updated = await FanoutConfigRepository.update(config_id, **kwargs)
     if updated is None:

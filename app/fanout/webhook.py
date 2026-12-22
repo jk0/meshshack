@@ -71,8 +71,8 @@ class WebhookModule(FanoutModule):
                 url,
             )
         except httpx.RequestError as exc:
-            self._set_last_error(str(exc))
-            logger.warning("Webhook %s request error: %s", self.config_id, exc)
+            self._set_last_error(self._describe_error(exc))
+            logger.warning("Webhook %s request error: %s", self.config_id, self.last_error)
 
     @property
     def status(self) -> str:

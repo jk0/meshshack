@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.packet_processor import start_historical_dm_decryption
 from app.path_utils import parse_explicit_hop_route
+from app.radio_sync import evict_removed_contact_from_library_cache
 from app.region_scope import parse_override_input
 from app.repository import (
     AmbiguousPublicKeyPrefixError,
@@ -78,6 +79,15 @@ async def _ensure_on_radio(mc, contact: Contact) -> None:
         raise HTTPException(
             status_code=422, detail=f"Failed to add contact to radio: {add_result.payload}"
         )
+
+
+async def _remove_from_radio(mc, radio_contact: dict, public_key: str) -> None:
+    """Remove a contact, and forget the library's copy so adding it back reaches the radio."""
+    result = await mc.commands.remove_contact(radio_contact)
+    if result is not None and result.type == EventType.ERROR:
+        logger.warning("Radio did not remove contact %s: %s", public_key[:12], result.payload)
+        return
+    evict_removed_contact_from_library_cache(mc, public_key)
 
 
 async def _best_effort_push_contact_to_radio(contact: Contact, operation_name: str) -> None:
@@ -387,7 +397,7 @@ async def bulk_delete_contacts(request: BulkDeleteRequest) -> dict:
                 for contact in contacts_to_delete:
                     radio_contact = mc.get_contact_by_key_prefix(contact.public_key[:12])
                     if radio_contact:
-                        await mc.commands.remove_contact(radio_contact)
+                        await _remove_from_radio(mc, radio_contact, contact.public_key)
         except Exception as e:
             logger.warning("Radio removal during bulk delete failed: %s", e)
 
@@ -415,7 +425,7 @@ async def delete_contact(public_key: str) -> dict:
                 logger.info(
                     "Removing contact %s from radio before deletion", contact.public_key[:12]
                 )
-                await mc.commands.remove_contact(radio_contact)
+                await _remove_from_radio(mc, radio_contact, contact.public_key)
 
     # Delete from database
     await ContactRepository.delete(contact.public_key)

@@ -85,6 +85,33 @@ function createPacket(data: string): RawPacket {
 }
 
 describe('packetNetworkGraph', () => {
+  it('shows a repeater as one once its contact is known', () => {
+    const key = '3'.repeat(64);
+    const self = createConfig('f'.repeat(64));
+    const state = createPacketNetworkState('Me');
+    const options = { config: self, repeaterAdvertPaths: [], splitAmbiguousByTraffic: false };
+    packetFixtures.set('graph-late-repeater', {
+      payloadType: PayloadType.Advert,
+      messageHash: 'graph-late-repeater',
+      pathBytes: [],
+      srcHash: null,
+      dstHash: null,
+      advertPubkey: key,
+      groupTextSender: null,
+      anonRequestPubkey: null,
+    });
+    const hear = (contacts: Contact[]) =>
+      ingestPacketIntoPacketNetwork(
+        state,
+        buildPacketNetworkContext({ ...options, contacts, useAdvertPathHints: false }),
+        createPacket('graph-late-repeater')
+      );
+    hear([]);
+    expect(state.nodes.get(key.slice(0, 12))?.type).toBe('client');
+    hear([createContact(key, 'Hill', CONTACT_TYPE_REPEATER)]);
+    expect(state.nodes.get(key.slice(0, 12))?.type).toBe('repeater');
+  });
+
   it('credits a shared short hash to the repeater heard direct', () => {
     const near = '1092190000000000000000000000000000000000000000000000000000000000';
     const far = '1034843c00000000000000000000000000000000000000000000000000000000';

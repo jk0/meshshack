@@ -20,6 +20,7 @@ from app.models import (
     ChannelUnreadSummaryResponse,
 )
 from app.packet_processor import create_message_from_decrypted
+from app.region_resolver import packet_region
 from app.region_scope import parse_override_input
 from app.repository import (
     AppSettingsRepository,
@@ -166,6 +167,7 @@ async def _run_historical_channel_decryption_for_channels(
         total,
         len(channels),
     )
+    known_regions = (await AppSettingsRepository.get()).known_regions
 
     async for (
         packet_id,
@@ -181,6 +183,7 @@ async def _run_historical_channel_decryption_for_channels(
             if result is None:
                 continue
 
+            transport_code, region = packet_region(packet_info, known_regions)
             msg_id = await create_message_from_decrypted(
                 packet_id=packet_id,
                 channel_key=channel_key_hex,
@@ -192,6 +195,8 @@ async def _run_historical_channel_decryption_for_channels(
                 path=path_hex,
                 path_len=path_len,
                 realtime=False,
+                transport_code=transport_code,
+                region=region,
             )
             if msg_id is not None:
                 decrypted_count += 1

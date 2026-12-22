@@ -588,7 +588,7 @@ export function useConversationMessages(
         controller.signal
       );
 
-      if (fetchingConversationIdRef.current !== conversationId) return;
+      if (controller.signal.aborted || fetchingConversationIdRef.current !== conversationId) return;
 
       olderFetchedFromRef.current = fetchedFrom;
       const dataWithPendingAck = data.map((msg) => applyPendingAck(msg));
@@ -662,7 +662,7 @@ export function useConversationMessages(
         controller.signal
       );
 
-      if (fetchingConversationIdRef.current !== conversationId) return;
+      if (controller.signal.aborted || fetchingConversationIdRef.current !== conversationId) return;
 
       const dataWithPendingAck = data.map((msg) => applyPendingAck(msg));
       const newMessages = dataWithPendingAck.filter(
@@ -703,6 +703,16 @@ export function useConversationMessages(
 
   const jumpToBottom = useCallback(() => {
     if (!activeConversation) return;
+    // A page still on its way belongs to the list being replaced. Landing later,
+    // it would leave a gap and could mark newer messages as still missing.
+    olderAbortControllerRef.current?.abort();
+    olderAbortControllerRef.current = null;
+    loadingOlderRef.current = false;
+    setLoadingOlder(false);
+    newerAbortControllerRef.current?.abort();
+    newerAbortControllerRef.current = null;
+    loadingNewerRef.current = false;
+    setLoadingNewer(false);
     setHasNewerMessages(false);
     conversationMessageCache.remove(activeConversation.id);
     void fetchLatestMessages(true);

@@ -108,6 +108,24 @@ describe('useWebSocket lifecycle', () => {
     unmount();
   });
 
+  it('checks the connection when the page is shown again', () => {
+    const { unmount } = renderHook(() => useWebSocket({}));
+    act(() => MockWebSocket.instances[0].onopen?.());
+    const show = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
+
+    show();
+    act(() => void vi.advanceTimersByTime(7000));
+    expect(MockWebSocket.instances).toHaveLength(1);
+
+    MockWebSocket.instances[0].answers = false;
+    show();
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(MockWebSocket.instances).toHaveLength(1);
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(MockWebSocket.instances).toHaveLength(2);
+    unmount();
+  });
+
   it('does not reconnect after hook unmount cleanup', () => {
     const { unmount } = renderHook(() => useWebSocket({}));
 

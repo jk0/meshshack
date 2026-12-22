@@ -20,6 +20,7 @@ from typing import Any
 
 from app.fanout.base import FanoutModule, get_fanout_message_text
 from app.fanout.mqtt_base import BaseMqttPublisher, build_tls_context
+from app.telemetry_interval import clamp_telemetry_interval
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,28 @@ _REPEATER_SENSORS: list[dict[str, Any]] = [
         "precision": 0,
     },
 ]
+
+# Telemetry arrives every 1 to 24 hours; a reading expires this long after the
+# next one was due, and never sooner than the minimum.
+_TELEMETRY_EXPIRY_MARGIN_SECONDS = 2 * 3600
+_MIN_TELEMETRY_EXPIRY_SECONDS = 10 * 3600
+
+
+async def _telemetry_expiry_seconds() -> int:
+    """How long a telemetry reading stays valid, from the collection interval in use."""
+    try:
+        from app.repository import AppSettingsRepository
+
+        settings = await AppSettingsRepository.get()
+        tracked = max(
+            len(settings.tracked_telemetry_repeaters), len(settings.tracked_telemetry_contacts)
+        )
+        hours = clamp_telemetry_interval(settings.telemetry_interval_hours, tracked)
+    except Exception:
+        logger.debug("HA MQTT: could not read the telemetry interval", exc_info=True)
+        return _MIN_TELEMETRY_EXPIRY_SECONDS
+    return max(_MIN_TELEMETRY_EXPIRY_SECONDS, hours * 3600 + _TELEMETRY_EXPIRY_MARGIN_SECONDS)
+
 
 # ── LPP sensor metadata ─────────────────────────────────────────────────
 
@@ -237,6 +260,8 @@ def _lpp_discovery_configs(
     device: dict,
     lpp_sensors: list[dict],
     state_topic: str,
+    *,
+    expire_after: int = _MIN_TELEMETRY_EXPIRY_SECONDS,
 ) -> list[tuple[str, dict]]:
     """Build HA discovery configs for a repeater's LPP sensors."""
     configs: list[tuple[str, dict]] = []
@@ -261,7 +286,7 @@ def _lpp_discovery_configs(
             "state_topic": state_topic,
             "value_template": "{{ value_json." + field + " }}",
             "state_class": "measurement",
-            "expire_after": 36000,
+            "expire_after": expire_after,
         }
         if meta.get("device_class"):
             cfg["device_class"] = meta["device_class"]
@@ -490,6 +515,8 @@ def _repeater_discovery_configs(
     pub_key: str,
     name: str,
     radio_key: str | None,
+    *,
+    expire_after: int = _MIN_TELEMETRY_EXPIRY_SECONDS,
 ) -> list[tuple[str, dict]]:
     """Build HA discovery config payloads for a tracked repeater."""
     nid = _node_id(pub_key)
@@ -513,8 +540,7 @@ def _repeater_discovery_configs(
             cfg["unit_of_measurement"] = sensor["unit"]
         if sensor.get("precision") is not None:
             cfg["suggested_display_precision"] = sensor["precision"]
-        # 10 hours — margin over the 8-hour auto-collect cycle
-        cfg["expire_after"] = 36000
+        cfg["expire_after"] = expire_after
 
         topic = f"homeassistant/sensor/meshcore_{nid}/{sensor['object_id']}/config"
         configs.append((topic, cfg))
@@ -582,6 +608,7 @@ class MqttHaModule(FanoutModule):
         self._publisher.set_integration_name(name or config_id)
         self._publisher._on_connected_callback = self._publish_discovery
         self._discovery_topics: list[str] = []
+        self._telemetry_expiry = _MIN_TELEMETRY_EXPIRY_SECONDS
         self._radio_key: str | None = None
         self._radio_name: str | None = None
 
@@ -618,6 +645,7 @@ class MqttHaModule(FanoutModule):
             # the first health heartbeat will provide it and trigger this.
             return
 
+        self._telemetry_expiry = expiry = await _telemetry_expiry_seconds()
         configs: list[tuple[str, dict]] = []
         cached_repeater_states: list[tuple[str, dict[str, Any]]] = []
         # Retained GPS-sensor configs published by older versions, to be cleared.
@@ -630,7 +658,9 @@ class MqttHaModule(FanoutModule):
         for pub_key in self._tracked_repeaters:
             rname = await self._resolve_contact_name(pub_key)
             configs.extend(
-                _repeater_discovery_configs(self._prefix, pub_key, rname, self._radio_key)
+                _repeater_discovery_configs(
+                    self._prefix, pub_key, rname, self._radio_key, expire_after=expiry
+                )
             )
             latest = await self._resolve_latest_telemetry(pub_key)
             latest_data = latest.get("data", {}) if latest else {}
@@ -641,7 +671,14 @@ class MqttHaModule(FanoutModule):
                 device = _device_payload(pub_key, rname, "Repeater", via_device_key=self._radio_key)
                 state_topic = f"{self._prefix}/{nid}/telemetry"
                 configs.extend(
-                    _lpp_discovery_configs(self._prefix, pub_key, device, lpp_sensors, state_topic)
+                    _lpp_discovery_configs(
+                        self._prefix,
+                        pub_key,
+                        device,
+                        lpp_sensors,
+                        state_topic,
+                        expire_after=expiry,
+                    )
                 )
                 legacy_geo_topics.extend(_legacy_geo_sensor_topics(nid, lpp_sensors))
             if latest_data:
@@ -668,7 +705,12 @@ class MqttHaModule(FanoutModule):
                 ct_state_topic = f"{self._prefix}/{ct_nid}/telemetry"
                 configs.extend(
                     _lpp_discovery_configs(
-                        self._prefix, pub_key, ct_device, ct_lpp_sensors, ct_state_topic
+                        self._prefix,
+                        pub_key,
+                        ct_device,
+                        ct_lpp_sensors,
+                        ct_state_topic,
+                        expire_after=expiry,
                     )
                 )
                 legacy_geo_topics.extend(_legacy_geo_sensor_topics(ct_nid, ct_lpp_sensors))
@@ -882,6 +924,10 @@ class MqttHaModule(FanoutModule):
             f"homeassistant/sensor/meshcore_{nid}/{key}/config" not in known_topics
             for _, key, _ in _assign_lpp_keys(lpp_sensors)
         )
+
+        # The collection interval was changed since discovery was published.
+        if await _telemetry_expiry_seconds() != self._telemetry_expiry:
+            rediscover = True
 
         # If new LPP sensor types appeared, re-publish discovery *before*
         # the state payload so HA already knows the entity when the value arrives.

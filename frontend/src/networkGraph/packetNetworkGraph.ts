@@ -250,6 +250,8 @@ function addOrUpdateNode(
   if (existing) {
     existing.lastActivity = Math.max(existing.lastActivity, activityAtMs);
     if (name) existing.name = name;
+    // First heard before its contact was known, it was taken for a client.
+    if (type === 'repeater') existing.type = type;
     if (probableIdentity !== undefined) existing.probableIdentity = probableIdentity;
     if (probableIdentityNodeId !== undefined) {
       existing.probableIdentityNodeId = probableIdentityNodeId;

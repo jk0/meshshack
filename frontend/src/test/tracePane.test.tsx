@@ -76,6 +76,25 @@ describe('TracePane', () => {
     expect(screen.getByText('Relay Alpha')).toBeInTheDocument();
   });
 
+  it('sorts by when a repeater was heard here, not by its own clock', () => {
+    render(
+      <TracePane
+        config={config}
+        onRunTracePath={vi.fn()}
+        contacts={[
+          makeContact('11'.repeat(32), 'Relay Fast', undefined, {
+            last_seen: 1000,
+            last_advert: 9_000_000_000,
+          }),
+          makeContact('22'.repeat(32), 'Relay Fresh', undefined, { last_seen: 2000 }),
+        ]}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Heard' }));
+    const names = screen.getAllByText(/^Relay F/).map((element) => element.textContent);
+    expect(names).toEqual(['Relay Fresh', 'Relay Fast']);
+  });
+
   it('adds, reorders, removes, and sends a trace path with known repeaters', async () => {
     const relayA = makeContact('11'.repeat(32), 'Relay Alpha');
     const relayB = makeContact('22'.repeat(32), 'Relay Beta');

@@ -112,6 +112,7 @@ class WebSocketManager:
                 for conn in disconnected:
                     if conn in self.active_connections:
                         self.active_connections.remove(conn)
+                    self._viewing.pop(conn, None)
                     self._send_locks.pop(conn, None)
             logger.debug("Removed %d disconnected WebSocket clients", len(disconnected))
             await asyncio.gather(*[self._close_failed(conn) for conn in disconnected])

@@ -245,7 +245,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
     (e: FormEvent) => {
       e.preventDefault();
       const trimmed = text.trim();
-      if (!trimmed || disabled) return;
+      if (!trimmed || disabled || uploading > 0) return;
       // A pasted Giphy link goes out as the short "g:<id>" payload MeshCore Open
       // clients render as a GIF — and which fits in a mesh message.
       const gifId = gifIdFromInput(trimmed);
@@ -254,7 +254,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
       setText('');
       send(gifId ? `g:${gifId}` : trimmed);
     },
-    [text, disabled, send]
+    [text, disabled, uploading, send]
   );
 
   /** Add to the end of the message, after a space. */
@@ -473,7 +473,10 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
             target={scheduleTarget}
             text={text}
             disabled={limitState === 'error'}
-            onScheduled={() => setText('')}
+            onScheduled={() => {
+              if (draftKeyRef.current === draftKey) setText('');
+              else saveDraft(draftKey, '');
+            }}
           />
         )}
         <Button type="submit" disabled={disabled || !canSubmit} className="flex-shrink-0">

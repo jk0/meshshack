@@ -8,6 +8,10 @@ import { setMessageSaved, syncSavedMessages } from './stores/savedMessagesStore'
 import type { Channel, HealthStatus, Contact, Message, MessagePath, RawPacket } from './types';
 import { parseWsEvent, type ReadStatePayload } from './wsEvents';
 import { applyLivePreferences } from './utils/livePreferences';
+import { isPageInView } from './utils/pageInView';
+
+/** How long a connection may take to answer when the page is shown again. */
+const WAKE_REPLY_MS = 6000;
 
 interface ErrorEvent {
   message: string;
@@ -60,10 +64,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
   const reportViewing = useCallback((repeat = false) => {
     const ws = wsRef.current;
     if (ws?.readyState !== WebSocket.OPEN) return;
-    const reading =
-      document.visibilityState === 'visible' &&
-      document.hasFocus() &&
-      Date.now() - lastInputRef.current < READING_MS;
+    const reading = isPageInView() && Date.now() - lastInputRef.current < READING_MS;
     const viewing = (reading && optionsRef.current.viewing) || null;
     if (viewing === sentViewingRef.current && !(repeat && viewing)) return;
     sentViewingRef.current = viewing;
@@ -262,6 +263,20 @@ export function useWebSocket(options: UseWebSocketOptions) {
       reportViewing(true);
     }, 30000);
 
+    // Shown again, on a phone often after sleep: find out now whether the
+    // connection survived, not at the second ping from here.
+    let wakeTimer: number | undefined;
+    const checkConnection = () => {
+      window.clearTimeout(wakeTimer);
+      const ws = wsRef.current;
+      if (ws?.readyState !== WebSocket.OPEN) return;
+      awaitingReplyRef.current = true;
+      ws.send('ping');
+      wakeTimer = window.setTimeout(() => {
+        if (wsRef.current === ws && awaitingReplyRef.current) connect();
+      }, WAKE_REPLY_MS);
+    };
+
     const onInput = () => {
       lastInputRef.current = Date.now();
       reportViewing();
@@ -273,12 +288,21 @@ export function useWebSocket(options: UseWebSocketOptions) {
     window.addEventListener('focus', onInput);
     window.addEventListener('blur', onFocusChange);
     // Sent at once: a phone may suspend the page right after hiding it.
-    const onVisibility = () => (document.hidden ? reportViewing() : onInput());
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearTimeout(wakeTimer);
+        reportViewing();
+        return;
+      }
+      onInput();
+      checkConnection();
+    };
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       shouldReconnectRef.current = false;
       clearInterval(pingInterval);
+      window.clearTimeout(wakeTimer);
       for (const name of inputs) document.removeEventListener(name, onInput);
       window.removeEventListener('focus', onInput);
       window.removeEventListener('blur', onFocusChange);

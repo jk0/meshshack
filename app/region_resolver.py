@@ -20,6 +20,7 @@ import functools
 import hashlib
 import hmac
 
+from app.decoder import PacketInfo
 from app.region_scope import normalize_region_scope
 
 
@@ -73,3 +74,15 @@ def resolve_region(
         if compute_transport_code(name, payload_type, payload) == transport_code:
             return name
     return None
+
+
+def packet_region(
+    packet_info: PacketInfo | None, region_names: list[str]
+) -> tuple[int | None, str | None]:
+    """A packet's transport code and region name; (None, None) when it carries no code."""
+    if packet_info is None or packet_info.transport_codes is None:
+        return None, None
+    code = packet_info.transport_codes[0]
+    return code, resolve_region(
+        int(packet_info.payload_type), packet_info.payload, code, region_names
+    )
