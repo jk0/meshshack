@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.19] - 2026-12-22
 
 * Bugfix: a long "What's new" list is easy to close on a phone. The X stays in place while the list scrolls, and there is a "Got it" button at the bottom
 * Bugfix: Enter no longer sends a message while its attachment is still uploading, which sent it without the link
