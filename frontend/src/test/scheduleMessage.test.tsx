@@ -61,6 +61,14 @@ describe('scheduled messages', () => {
     );
   });
 
+  it('waits, even when already open, while the text is not ready', () => {
+    const props = { target, text: 'look', onScheduled: vi.fn() };
+    const { rerender } = render(<ScheduleMessageButton {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule message' }));
+    rerender(<ScheduleMessageButton {...props} disabled />);
+    expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
+  });
+
   it('is unavailable until there is text', () => {
     render(<ScheduleMessageButton target={target} text="  " onScheduled={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Schedule message' })).toBeDisabled();

@@ -773,6 +773,7 @@ interface MessageRowProps {
   /** For a reaction: the message it answers, when loaded. */
   reactionTargetId?: number;
   reactionTargetText?: string;
+  reactionEmoji?: string;
   onJumpToMessage: (messageId: number) => void;
   selfSenderInfo: SenderInfo;
   canResendChannel: boolean;
@@ -869,6 +870,7 @@ const MessageRow = memo(function MessageRow({
   reactions,
   reactionTargetId,
   reactionTargetText,
+  reactionEmoji,
   onJumpToMessage,
   selfSenderInfo,
   canResendChannel,
@@ -985,10 +987,9 @@ const MessageRow = memo(function MessageRow({
       onVote={canReact ? (emoji) => sendReaction(msg, emoji, radioName, onSendReaction) : undefined}
     />
   );
-  const reactionBody = splitReplyMention(content)?.body ?? content;
   const linkedReaction = renderRichPayloads && reactionTargetId !== undefined && (
     <LinkedReaction
-      emoji={parseReaction(reactionBody)?.emoji ?? ''}
+      emoji={reactionEmoji ?? ''}
       targetText={reactionTargetText ?? ''}
       onOpen={() => onJumpToMessage(reactionTargetId)}
     />
@@ -1864,6 +1865,7 @@ export const MessageList = memo(function MessageList({
               reactions={linked.byMessage.get(msg.id)}
               reactionTargetId={linked.targets.get(msg.id)?.id}
               reactionTargetText={linked.targets.get(msg.id)?.text}
+              reactionEmoji={linked.targets.get(msg.id)?.emoji}
               onJumpToMessage={jumpToMessage}
               selfSenderInfo={selfSenderInfo}
               canResendChannel={!!onResendChannelMessage}

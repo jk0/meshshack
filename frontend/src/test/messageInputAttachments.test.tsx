@@ -32,6 +32,7 @@ function renderInput(onSend = vi.fn().mockResolvedValue(undefined)) {
       senderName="Me"
       draftKey="channel-attach"
       placeholder="Type a message..."
+      scheduleTarget={{ type: 'channel', key: 'AB'.repeat(16) }}
     />
   );
   return {
@@ -64,6 +65,7 @@ describe('MessageInput attachments', () => {
     await waitFor(() => expect(upload).toHaveBeenCalledWith(file));
     expect(screen.getByRole('button', { name: 'Uploading attachment' })).toBeTruthy();
     expect(send.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Schedule message' })).toBeDisabled();
     // Enter waits as well: the message would go out without its link.
     fireEvent.submit(input.closest('form')!);
     expect(onSend).not.toHaveBeenCalled();
@@ -73,6 +75,7 @@ describe('MessageInput attachments', () => {
 
     expect(input.value).toBe('look https://qu.ax/Ab12c');
     expect(send.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Schedule message' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Attach a file' })).toBeTruthy();
   });
 

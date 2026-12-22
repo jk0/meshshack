@@ -191,7 +191,7 @@ export function ScheduleMessageButton({
           <Button
             type="button"
             className="w-full"
-            disabled={saving}
+            disabled={saving || disabled || !text.trim()}
             onClick={() => void schedule()}
           >
             {saving ? 'Scheduling…' : 'Schedule'}

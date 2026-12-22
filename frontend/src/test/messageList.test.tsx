@@ -551,6 +551,32 @@ describe('MessageList channel sender rendering', () => {
     });
   });
 
+  it('keeps the emoji on the line of a MeshCore One reaction', async () => {
+    localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
+    try {
+      const hello = createMessage({
+        id: 7,
+        text: 'Alice: hello',
+        sender_name: 'Alice',
+        sender_timestamp: 1700000000,
+      });
+      const reaction = createMessage({
+        id: 8,
+        text: 'Bob: 👍@[Alice]\nv1z5wwvs',
+        sender_name: 'Bob',
+        received_at: hello.received_at + 5,
+      });
+      await renderList(
+        <RichPayloadProvider>
+          <MessageList messages={[hello, reaction]} contacts={[]} loading={false} />
+        </RichPayloadProvider>
+      );
+      expect(screen.getByRole('button', { name: /reacted to “hello”/ })).toHaveTextContent('👍');
+    } finally {
+      localStorage.removeItem(RENDER_RICH_PAYLOADS_KEY);
+    }
+  });
+
   it('shows reactions on the message they answer, and each one leads back to it', async () => {
     localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
     try {

@@ -472,7 +472,8 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
           <ScheduleMessageButton
             target={scheduleTarget}
             text={text}
-            disabled={limitState === 'error'}
+            // While a file uploads, its link is not in the text yet.
+            disabled={limitState === 'error' || uploading > 0}
             onScheduled={() => {
               if (draftKeyRef.current === draftKey) setText('');
               else saveDraft(draftKey, '');

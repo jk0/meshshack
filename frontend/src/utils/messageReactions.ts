@@ -19,8 +19,8 @@ export interface ReactionCount {
 export interface LinkedReactions {
   /** Message id -> its reactions as JSON, so a row re-renders only when they change. */
   byMessage: Map<number, string>;
-  /** Reaction message id -> the message it answers. */
-  targets: Map<number, { id: number; text: string }>;
+  /** Reaction message id -> its emoji, and the message it answers. */
+  targets: Map<number, { id: number; text: string; emoji: string }>;
   /** Reaction messages that are votes: the poll shows them, so the chat need not. */
   votes: Set<number>;
 }
@@ -151,7 +151,7 @@ export function linkReactions(
       }
     }
     if (!target) return;
-    targets.set(message.id, { id: target.id, text: messageContent(target) });
+    targets.set(message.id, { id: target.id, text: messageContent(target), emoji: reaction.emoji });
     const list = counts.get(target.id) ?? [];
     counts.set(target.id, list);
     const name = message.outgoing ? 'You' : message.sender_name || otherName || 'Someone';

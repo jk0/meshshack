@@ -43,7 +43,7 @@ describe('linkReactions', () => {
       { emoji: '🎉', names: ['You'] },
     ]);
     expect(byMessage.has(other.id)).toBe(false);
-    expect(targets.get(first.id)).toEqual({ id: hello.id, text: 'hello' });
+    expect(targets.get(first.id)).toMatchObject({ id: hello.id, text: 'hello' });
   });
 
   it('works in a direct chat, and leaves a reaction to an unloaded message alone', () => {
@@ -77,7 +77,7 @@ describe('linkReactions', () => {
       null
     );
     // The reaction can arrive before the message, and the newest copy of it wins.
-    expect(targets.get(early.id)).toEqual({ id: newer.id, text: 'hello' });
+    expect(targets.get(early.id)).toEqual({ id: newer.id, text: 'hello', emoji: '👍' });
     expect(targets.get(onAl.id)?.id).toBe(newer.id);
     expect(JSON.parse(byMessage.get(newer.id)!)).toEqual([
       { emoji: '👍', names: ['Bo'] },

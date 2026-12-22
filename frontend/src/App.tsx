@@ -1,6 +1,6 @@
 import { lazy, useEffect, useCallback, useRef, useState, useMemo, type MouseEvent } from 'react';
 import { useOfflineCopies } from './hooks/useOfflineCopies';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { takePrefetchOrFetch } from './prefetch';
 import { useWebSocket } from './useWebSocket';
 import { useAppShell } from './hooks/useAppShell';
@@ -694,11 +694,16 @@ export function App() {
     () => ({
       onMarkRead: markConversationRead,
       onMarkUnread: (type, id) => {
-        markConversationUnread(type, id).catch((err: unknown) =>
+        markConversationUnread(type, id).catch((err: unknown) => {
+          // Only your own messages are in it: not a failure, there is nothing to mark.
+          if (err instanceof ApiError && err.status === 409) {
+            toast.info('Nothing to mark as unread', { description: err.message });
+            return;
+          }
           toast.error('Failed to mark unread', {
             description: err instanceof Error ? err.message : undefined,
-          })
-        );
+          });
+        });
       },
       onToggleFavorite: (type, id) => void handleToggleFavorite(type, id),
       onToggleMute: (key) => void handleToggleMute(key),
