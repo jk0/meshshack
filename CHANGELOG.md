@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.21] - 2026-12-22
 
 * Bugfix: on a phone, tapping a text field or list no longer zooms the page in
 * Bugfix: a chat stays at the newest message when the message box grows, the keyboard opens, a picture loads or the reactions open. The newest message was covered
