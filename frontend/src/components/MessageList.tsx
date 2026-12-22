@@ -1125,7 +1125,7 @@ const MessageRow = memo(function MessageRow({
           {...menuHandlers}
           className={cn(
             'py-1.5 px-3 rounded-lg min-w-0',
-            menuEnabled && '[-webkit-touch-callout:none]',
+            menuEnabled && 'press-and-hold',
             msg.outgoing ? 'bg-msg-outgoing' : 'bg-msg-incoming',
             msg.pending && 'opacity-60',
             isHighlighted && 'message-highlight'

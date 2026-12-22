@@ -1,3 +1,7 @@
+## [Unreleased]
+
+* Bugfix: holding a message on an iPhone or iPad opens only the message menu. The Copy / Look Up / Translate bar also opened, on top of it. To copy a message, use "Copy text" in the menu
+
 ## [3.31.0+jk0.22] - 2026-12-22
 
 * Bugfix: a reaction from MeshCore One keeps its emoji on its own line in the chat. It was blank once the message it answers was loaded

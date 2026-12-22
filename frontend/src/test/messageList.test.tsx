@@ -806,6 +806,9 @@ describe('MessageList channel sender rendering', () => {
         fireEvent.touchStart(bubble, { touches: [{ clientX: 10, clientY: 10 }] });
         act(() => vi.advanceTimersByTime(600));
         expect(screen.getByRole('menu')).toBeInTheDocument();
+        // iOS would otherwise select this text and cover the menu with its own.
+        expect(bubble).toHaveClass('press-and-hold');
+        expect(screen.getByRole('menu')).toHaveClass('select-none');
       } finally {
         vi.useRealTimers();
       }

@@ -136,7 +136,7 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
           ref={menuRef}
           role="menu"
           aria-label="Message actions"
-          className="fixed z-50 min-w-[12rem] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+          className="fixed z-50 min-w-[12rem] select-none rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
           style={{
             left: position?.left ?? state.x,
             top: position?.top ?? state.y,
