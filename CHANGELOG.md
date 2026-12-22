@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.24] - 2026-12-22
 
 * Bugfix: pictures in a chat no longer load again each time you switch to it. Those you have seen stay loaded, and over HTTPS the browser keeps copies for the next visit
 * Bugfix: link previews are there at once when you switch back to a chat, instead of appearing a moment later and moving the messages
