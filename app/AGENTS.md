@@ -35,6 +35,7 @@ app/
 ├── services/            # Shared orchestration/domain services
 │   ├── messages.py              # Shared message creation, dedup, ACK application
 │   ├── message_send.py          # Direct send, channel send, resend workflows
+│   ├── read_state.py            # Mark a conversation unread again
 │   ├── dm_ingest.py             # Shared direct-message ingest / dedup seam for packet + fallback paths
 │   ├── dm_ack_apply.py          # Shared DM ACK application over pending/buffered ACK state
 │   ├── dm_ack_tracker.py        # Pending DM ACK state
@@ -272,6 +273,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `POST /contacts/bulk-delete`
 - `DELETE /contacts/{public_key}`
 - `POST /contacts/{public_key}/mark-read`
+- `POST /contacts/{public_key}/mark-unread` — from the newest received message
 - `POST /contacts/{public_key}/command`
 - `POST /contacts/{public_key}/routing-override`
 - `POST /contacts/{public_key}/flood-scope-override` — per-contact regional override for flood-routed DMs (same tri-state as the channel endpoint)
@@ -304,6 +306,7 @@ Web Push is a standalone subsystem in `app/push/`, separate from the fanout modu
 - `POST /channels/{key}/flood-scope-override`
 - `POST /channels/{key}/path-hash-mode-override`
 - `POST /channels/{key}/mark-read`
+- `POST /channels/{key}/mark-unread` — from the newest received message
 
 ### Messages
 - `GET /messages` — list with filters; supports `q` (full-text search), `mentions=true` (incoming messages containing `@[radio name]`, for the Mentions pane), `after`/`after_id` (forward cursor, ascending; either works alone: `after_id` alone is a plain id cursor)

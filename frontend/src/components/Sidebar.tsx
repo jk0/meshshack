@@ -51,7 +51,13 @@ import {
 } from '../utils/repeaterSidebarTelemetry';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import { api } from '../api';
+import { useLongPress } from '../hooks/useLongPress';
 import { ContactAvatar } from './ContactAvatar';
+import {
+  ConversationMenu,
+  type ConversationMenuActions,
+  type ConversationMenuState,
+} from './ConversationMenu';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { ListSkeleton } from './LoadingSkeletons';
@@ -122,6 +128,7 @@ type ConversationRow = {
   unreadCount: number;
   isMention: boolean;
   notificationsEnabled: boolean;
+  favorite: boolean;
   muted?: boolean;
   contact?: Contact;
 };
@@ -183,6 +190,8 @@ interface SidebarProps {
   isConversationNotificationsEnabled?: (type: 'channel' | 'contact', id: string) => boolean;
   blockedKeys?: string[];
   blockedNames?: string[];
+  /** Right-click or press-and-hold menu on a row; left out, rows have none. */
+  menuActions?: ConversationMenuActions;
 }
 
 function loadInitialSectionSortOrders(): SidebarSectionSortOrders {
@@ -219,7 +228,12 @@ export const Sidebar = memo(function Sidebar({
   isConversationNotificationsEnabled,
   blockedKeys = [],
   blockedNames = [],
+  menuActions,
 }: SidebarProps) {
+  const menuOn = useLongPress();
+  const [menu, setMenu] = useState<ConversationMenuState | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
   const isContactBlocked = useCallback(
     (c: Contact) =>
       blockedKeys.includes(c.public_key.toLowerCase()) ||
@@ -704,6 +718,7 @@ export const Sidebar = memo(function Sidebar({
     unreadCount: channel.muted ? 0 : getUnreadCount('channel', channel.key),
     isMention: channel.muted ? false : hasMention('channel', channel.key),
     notificationsEnabled: isConversationNotificationsEnabled?.('channel', channel.key) ?? false,
+    favorite: channel.favorite,
     muted: channel.muted,
   });
 
@@ -716,6 +731,7 @@ export const Sidebar = memo(function Sidebar({
     isMention: hasMention('contact', contact.public_key),
     notificationsEnabled:
       isConversationNotificationsEnabled?.('contact', contact.public_key) ?? false,
+    favorite: contact.favorite,
     contact,
   });
 
@@ -739,6 +755,22 @@ export const Sidebar = memo(function Sidebar({
     );
   };
 
+  const openMenu = (row: ConversationRow, x: number, y: number) =>
+    setMenu({
+      x,
+      y,
+      target: {
+        type: row.type,
+        id: row.id,
+        name: row.name,
+        unread: row.unreadCount > 0,
+        hasMessages: getLastMessageTime(row.type, row.id) > 0,
+        favorite: row.favorite,
+        muted: row.muted ?? false,
+        canDelete: !(row.type === 'channel' && isPublicChannelKey(row.id)),
+      },
+    });
+
   const renderConversationRow = (row: ConversationRow) => {
     const highlightUnread =
       row.isMention ||
@@ -754,8 +786,10 @@ export const Sidebar = memo(function Sidebar({
         className={cn(
           'px-3 py-2 cursor-pointer flex items-center gap-2 border-l-2 border-transparent hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           isActive(row.type, row.id) && 'bg-accent border-l-primary',
-          row.unreadCount > 0 && '[&_.name]:font-semibold [&_.name]:text-foreground'
+          row.unreadCount > 0 && '[&_.name]:font-semibold [&_.name]:text-foreground',
+          menuActions && 'select-none [-webkit-touch-callout:none]'
         )}
+        {...(menuActions && menuOn((x, y) => openMenu(row, x, y)))}
         role="button"
         tabIndex={0}
         aria-current={isActive(row.type, row.id) ? 'page' : undefined}
@@ -1028,7 +1062,7 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <nav
-      className="sidebar w-60 h-full min-h-0 overflow-hidden bg-card border-r border-border flex flex-col"
+      className="sidebar relative w-60 h-full min-h-0 overflow-hidden bg-card border-r border-border flex flex-col"
       aria-label="Conversations"
     >
       {/* Header */}
@@ -1209,6 +1243,9 @@ export const Sidebar = memo(function Sidebar({
             <ListSkeleton label="Loading conversations..." className="p-2" />
           ))}
       </div>
+      {menu && menuActions && (
+        <ConversationMenu state={menu} actions={menuActions} onClose={closeMenu} />
+      )}
     </nav>
   );
 });

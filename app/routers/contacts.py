@@ -41,6 +41,7 @@ from app.services.contact_reconciliation import (
     record_contact_name_and_reconcile,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.read_state import mark_conversation_unread
 from app.websocket import broadcast_read_state, spawn_background
 
 logger = logging.getLogger(__name__)
@@ -372,6 +373,13 @@ async def mark_contact_read(public_key: str) -> dict:
 
     broadcast_read_state(f"contact-{contact.public_key}", now)
     return {"status": "ok", "public_key": contact.public_key}
+
+
+@router.post("/{public_key}/mark-unread")
+async def mark_contact_unread(public_key: str) -> dict:
+    """Mark a contact or room unread again, from the newest message received in it."""
+    contact = await _resolve_contact_or_404(public_key)
+    return await mark_conversation_unread("PRIV", contact.public_key)
 
 
 class BulkDeleteRequest(BaseModel):

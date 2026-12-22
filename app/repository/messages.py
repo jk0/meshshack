@@ -748,8 +748,10 @@ class MessageRepository:
         after: int,
         *,
         from_id: int | None = None,
+        blocked_keys: list[str] | None = None,
+        blocked_names: list[str] | None = None,
     ) -> int:
-        """Incoming messages received after `after`.
+        """Incoming messages received after `after`, leaving out blocked senders.
 
         When from_id is set, `after` is that message's second minus one, and
         earlier rows in that same second stay read.
@@ -762,10 +764,38 @@ class MessageRepository:
         if from_id is not None:
             sql += " AND (received_at > ? OR id >= ?)"
             params.extend([after + 1, from_id])
+        blocked_clause, blocked_params = MessageRepository._build_blocked_incoming_clause(
+            "", blocked_keys, blocked_names
+        )
+        if blocked_clause:
+            sql += f" AND {blocked_clause}"
+            params.extend(blocked_params)
         async with db.readonly() as conn:
             async with conn.execute(sql, params) as cursor:
                 row = await cursor.fetchone()
         return int(row[0]) if row else 0
+
+    @staticmethod
+    async def get_latest_incoming_id(
+        msg_type: str,
+        conversation_key: str,
+        blocked_keys: list[str] | None = None,
+        blocked_names: list[str] | None = None,
+    ) -> int | None:
+        """The newest message someone else sent here, leaving out blocked senders."""
+        sql = "SELECT id FROM messages WHERE type = ? AND conversation_key = ? AND outgoing = 0"
+        params: list = [msg_type, conversation_key]
+        blocked_clause, blocked_params = MessageRepository._build_blocked_incoming_clause(
+            "", blocked_keys, blocked_names
+        )
+        if blocked_clause:
+            sql += f" AND {blocked_clause}"
+            params.extend(blocked_params)
+        sql += " ORDER BY received_at DESC, id DESC LIMIT 1"
+        async with db.readonly() as conn:
+            async with conn.execute(sql, params) as cursor:
+                row = await cursor.fetchone()
+        return int(row[0]) if row else None
 
     @staticmethod
     async def get_by_id(message_id: int) -> "Message | None":

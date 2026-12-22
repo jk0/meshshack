@@ -203,6 +203,14 @@ export interface ScheduledMessage {
   when_heard: boolean;
 }
 
+/** Where a conversation's unread messages now start. */
+interface MarkedUnread {
+  state_key: string;
+  last_read_at: number;
+  unread_from_id: number;
+  unread_count: number;
+}
+
 export const api = {
   getLinkPreview: (url: string) =>
     fetchJson<LinkPreview>(`/link-preview?url=${encodeURIComponent(url)}`),
@@ -323,6 +331,8 @@ export const api = {
     fetchJson<{ status: string; public_key: string }>(`/contacts/${publicKey}/mark-read`, {
       method: 'POST',
     }),
+  markContactUnread: (publicKey: string) =>
+    fetchJson<MarkedUnread>(`/contacts/${publicKey}/mark-unread`, { method: 'POST' }),
   sendRepeaterCommand: (publicKey: string, command: string) =>
     fetchJson<CommandResponse>(`/contacts/${publicKey}/command`, {
       method: 'POST',
@@ -366,10 +376,7 @@ export const api = {
   getMessageReactions: (messageId: number, target: string) =>
     fetchJson<MessageReaction[]>(`/messages/${messageId}/reactions?target=${target}`),
   markUnreadFrom: (messageId: number) =>
-    fetchJson<{ state_key: string; last_read_at: number; unread_count: number }>(
-      `/messages/${messageId}/mark-unread`,
-      { method: 'POST' }
-    ),
+    fetchJson<MarkedUnread>(`/messages/${messageId}/mark-unread`, { method: 'POST' }),
   deleteMessage: (messageId: number) =>
     fetchJson<{ status: string; message_id: number }>(`/messages/${messageId}`, {
       method: 'DELETE',
@@ -385,6 +392,8 @@ export const api = {
     fetchJson<{ status: string; key: string }>(`/channels/${key}/mark-read`, {
       method: 'POST',
     }),
+  markChannelUnread: (key: string) =>
+    fetchJson<MarkedUnread>(`/channels/${key}/mark-unread`, { method: 'POST' }),
   summarizeChannelUnread: (key: string, after: number) =>
     fetchJson<ChannelUnreadSummary>(`/channels/${key}/summarize-unread?after=${after}`, {
       method: 'POST',

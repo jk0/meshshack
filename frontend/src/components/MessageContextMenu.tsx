@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AtSign,
   Bookmark,
@@ -13,11 +13,11 @@ import {
   Trash2,
 } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
 import { saveMessage, useSavedMessageIds } from '../stores/savedMessagesStore';
 import { copyText } from '../utils/copyText';
 import { messageLinkUrl } from '../utils/messageLink';
 import { QUICK_EMOJIS } from '../utils/meshcoreOpenPayloads';
+import { MenuItem, moveMenuFocus } from './MenuItem';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -62,35 +62,6 @@ interface MessageContextMenuProps {
 
 const MENU_MARGIN = 8;
 
-function MenuItem({
-  icon,
-  children,
-  destructive,
-  onSelect,
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-  destructive?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      className={cn(
-        'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent sm:py-1.5',
-        destructive && 'text-destructive'
-      )}
-      onClick={onSelect}
-    >
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
-        {icon}
-      </span>
-      {children}
-    </button>
-  );
-}
-
 /**
  * Right-click (or press-and-hold) menu for a message. Rendered once per list and
  * positioned at the pointer, kept inside the viewport.
@@ -126,15 +97,7 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
         onClose();
         return;
       }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = Array.from(
-        menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
-      );
-      if (items.length === 0) return;
-      event.preventDefault();
-      const current = items.indexOf(document.activeElement as HTMLButtonElement);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      items[(current + step + items.length) % items.length].focus();
+      moveMenuFocus(menuRef.current, event);
     };
     const close = () => onClose();
     document.addEventListener('pointerdown', onPointerDown, true);

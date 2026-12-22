@@ -134,22 +134,26 @@ export function useContactsAndChannels({
     [fetchUndecryptedCountInternal]
   );
 
+  // Deleting the open conversation goes to Public; deleting another one (from
+  // the sidebar menu) leaves the open one alone.
   const handleDeleteChannel = useCallback(
-    async (key: string) => {
+    async (key: string, isOpen = true) => {
       if (!confirm('Delete this channel? Message history will be preserved.')) return;
       try {
-        pendingDeleteFallbackRef.current = true;
+        if (isOpen) pendingDeleteFallbackRef.current = true;
         await api.deleteChannel(key);
         removeConversationMessages(key);
         const refreshedChannels = await api.getChannels();
         setChannels(refreshedChannels);
-        const publicChannel = findPublicChannel(refreshedChannels);
-        hasSetDefaultConversation.current = true;
-        setActiveConversation({
-          type: 'channel',
-          id: publicChannel?.key || PUBLIC_CHANNEL_KEY,
-          name: publicChannel?.name || PUBLIC_CHANNEL_NAME,
-        });
+        if (isOpen) {
+          const publicChannel = findPublicChannel(refreshedChannels);
+          hasSetDefaultConversation.current = true;
+          setActiveConversation({
+            type: 'channel',
+            id: publicChannel?.key || PUBLIC_CHANNEL_KEY,
+            name: publicChannel?.name || PUBLIC_CHANNEL_NAME,
+          });
+        }
         toast.success('Channel deleted');
       } catch (err) {
         console.error('Failed to delete channel:', err);
@@ -167,22 +171,24 @@ export function useContactsAndChannels({
   );
 
   const handleDeleteContact = useCallback(
-    async (publicKey: string) => {
+    async (publicKey: string, isOpen = true) => {
       if (!confirm('Delete this contact? Message history will be preserved.')) return;
       try {
-        pendingDeleteFallbackRef.current = true;
+        if (isOpen) pendingDeleteFallbackRef.current = true;
         await api.deleteContact(publicKey);
         removeConversationMessages(publicKey);
         setContacts((prev) => prev.filter((c) => c.public_key !== publicKey));
         const refreshedChannels = await api.getChannels();
         setChannels(refreshedChannels);
-        const publicChannel = findPublicChannel(refreshedChannels);
-        hasSetDefaultConversation.current = true;
-        setActiveConversation({
-          type: 'channel',
-          id: publicChannel?.key || PUBLIC_CHANNEL_KEY,
-          name: publicChannel?.name || PUBLIC_CHANNEL_NAME,
-        });
+        if (isOpen) {
+          const publicChannel = findPublicChannel(refreshedChannels);
+          hasSetDefaultConversation.current = true;
+          setActiveConversation({
+            type: 'channel',
+            id: publicChannel?.key || PUBLIC_CHANNEL_KEY,
+            name: publicChannel?.name || PUBLIC_CHANNEL_NAME,
+          });
+        }
         toast.success('Contact deleted');
       } catch (err) {
         console.error('Failed to delete contact:', err);

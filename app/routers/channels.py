@@ -29,6 +29,7 @@ from app.repository import (
     RawPacketRepository,
 )
 from app.services.ollama_summary import MAX_MESSAGES_FOR_SUMMARY, summarize_channel_messages
+from app.services.read_state import mark_conversation_unread
 from app.websocket import broadcast_event, broadcast_read_state, broadcast_success
 
 logger = logging.getLogger(__name__)
@@ -363,6 +364,15 @@ async def mark_channel_read(key: str) -> dict:
 
     broadcast_read_state(f"channel-{channel.key}", now)
     return {"status": "ok", "key": channel.key}
+
+
+@router.post("/{key}/mark-unread")
+async def mark_channel_unread(key: str) -> dict:
+    """Mark a channel unread again, from the newest message received in it."""
+    channel = await ChannelRepository.get_by_key(key)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Channel not found")
+    return await mark_conversation_unread("CHAN", channel.key)
 
 
 @router.post("/{key}/summarize-unread", response_model=ChannelUnreadSummaryResponse)

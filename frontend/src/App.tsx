@@ -24,6 +24,7 @@ import { AppShell } from './components/AppShell';
 import { getHealth, useRadioConnected } from './stores/healthStore';
 import { StatusBar } from './components/StatusBar';
 import { Sidebar } from './components/Sidebar';
+import type { ConversationMenuActions } from './components/ConversationMenu';
 import { ConversationPane } from './components/ConversationPane';
 import { NewMessageModal } from './components/NewMessageModal';
 import { BulkAddChannelResultModal } from './components/BulkAddChannelResultModal';
@@ -438,6 +439,8 @@ export function App() {
     refreshUnreads,
     applyRemoteRead,
     markUnreadFrom,
+    markConversationUnread,
+    markConversationRead,
   } = useUnreadCounts(channels, contacts, activeConversation, contactsLoaded && channelsLoaded);
   useOfflineCopies(channels, contacts, lastMessageTimes, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
@@ -683,6 +686,46 @@ export function App() {
     [handleBulkCreateHashtagChannels]
   );
 
+  // The delete handlers change with every conversation switch; a ref keeps the
+  // memoized sidebar's props stable.
+  const deleteHandlersRef = useRef({ handleDeleteChannel, handleDeleteContact });
+  deleteHandlersRef.current = { handleDeleteChannel, handleDeleteContact };
+  const conversationMenuActions = useMemo<ConversationMenuActions>(
+    () => ({
+      onMarkRead: markConversationRead,
+      onMarkUnread: (type, id) => {
+        markConversationUnread(type, id).catch((err: unknown) =>
+          toast.error('Failed to mark unread', {
+            description: err instanceof Error ? err.message : undefined,
+          })
+        );
+      },
+      onToggleFavorite: (type, id) => void handleToggleFavorite(type, id),
+      onToggleMute: (key) => void handleToggleMute(key),
+      onOpenInfo: (type, id) => {
+        setSidebarOpen(false);
+        if (type === 'channel') handleOpenChannelInfo(id);
+        else handleOpenContactInfo(id);
+      },
+      onDelete: (type, id) => {
+        const open = activeConversationRef.current;
+        const isOpen = open?.type === type && open.id === id;
+        if (type === 'channel') void deleteHandlersRef.current.handleDeleteChannel(id, isOpen);
+        else void deleteHandlersRef.current.handleDeleteContact(id, isOpen);
+      },
+    }),
+    [
+      markConversationRead,
+      markConversationUnread,
+      handleToggleFavorite,
+      handleToggleMute,
+      setSidebarOpen,
+      handleOpenChannelInfo,
+      handleOpenContactInfo,
+      activeConversationRef,
+    ]
+  );
+
   const blockedKeys = appSettings?.blocked_keys ?? NO_STRINGS;
   const blockedNames = appSettings?.blocked_names ?? NO_STRINGS;
   const trackedTelemetryRepeaters = appSettings?.tracked_telemetry_repeaters ?? NO_STRINGS;
@@ -793,6 +836,7 @@ export function App() {
           isConversationNotificationsEnabled={isConversationNotificationsEnabled}
           blockedKeys={blockedKeys}
           blockedNames={blockedNames}
+          menuActions={conversationMenuActions}
         />
       }
       conversationPane={

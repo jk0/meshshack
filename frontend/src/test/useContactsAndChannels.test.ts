@@ -91,6 +91,27 @@ describe('useContactsAndChannels', () => {
     );
   }
 
+  describe('deleting', () => {
+    it('leaves the open conversation alone when another one is deleted', async () => {
+      const { api } = await import('../api');
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.mocked(api.deleteChannel).mockResolvedValue({ status: 'ok' });
+      vi.mocked(api.deleteContact).mockResolvedValue({ status: 'ok' });
+      vi.mocked(api.getChannels).mockResolvedValue([]);
+      const { result } = renderUseContactsAndChannels();
+
+      await act(() => result.current.handleDeleteChannel('AA', false));
+      await act(() => result.current.handleDeleteContact('bb', false));
+      expect(api.deleteChannel).toHaveBeenCalledWith('AA');
+      expect(api.deleteContact).toHaveBeenCalledWith('bb');
+      expect(setActiveConversation).not.toHaveBeenCalled();
+      expect(pendingDeleteFallbackRef.current).toBe(false);
+
+      await act(() => result.current.handleDeleteChannel('AA'));
+      expect(setActiveConversation).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('fetchAllContacts pagination', () => {
     it('returns contacts directly when fewer than page size', async () => {
       const { api } = await import('../api');

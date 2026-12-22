@@ -306,6 +306,8 @@ Radio health follows the same rule. `stores/healthStore.ts` holds it, and `Statu
 - ACK/repeat updates arrive as `message_acked` events.
 - Outgoing channel messages show a 30-second resend control; resend calls `POST /api/messages/channel/{message_id}/resend`.
 - Right-click a message (press and hold on touch) for `MessageContextMenu`: copy text, mention the sender, sender info, paths/echoes, send again (own channel messages), and delete (own sent messages only, after a confirm; `DELETE /api/messages/{id}`). Pending (still-sending) rows have no menu, and right-click over a text selection keeps the browser menu.
+- Right-click a sidebar row (press and hold on touch) for `ConversationMenu`: mark read/unread, favorite, mute (channels), info, copy key, delete. It renders inside the sidebar, not in a portal: on a phone the sidebar is a modal drawer and anything outside it takes no taps. App passes one memoized `menuActions` object.
+- Both menus open through `useLongPress` (`hooks/useLongPress.ts`), which also stops the click that would follow a long press.
 - Conversation-scoped message caching now lives inside `useConversationMessages.ts` rather than a standalone `messageCache.ts` module. If you touch message timeline restore/dedup/reconnect behavior, start there.
 - `contact_resolved` is a real-time identity migration event, not just a contact-list update. Changes in that area need to consider active conversation state, cached messages, unread state keys, and reconnect reconciliation together.
 

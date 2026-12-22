@@ -37,7 +37,8 @@ from app.services.message_send import (
     send_direct_message_to_contact,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
-from app.websocket import broadcast_error, broadcast_event, broadcast_read_state
+from app.services.read_state import mark_unread_from_message
+from app.websocket import broadcast_error, broadcast_event
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/messages", tags=["messages"])
@@ -376,35 +377,7 @@ async def mark_unread_from(message_id: int) -> dict:
     if not msg:
         raise HTTPException(status_code=404, detail="Message not found")
 
-    # Whole-second cursor, plus the chosen id so earlier rows in that second
-    # stay read. received_at is a protocol second; several messages share one.
-    last_read_at = max(0, msg.received_at - 1)
-    if msg.type == "CHAN":
-        updated = await ChannelRepository.update_last_read_at(
-            msg.conversation_key, last_read_at, unread_from_id=message_id
-        )
-        state_key = f"channel-{msg.conversation_key}"
-    else:
-        updated = await ContactRepository.update_last_read_at(
-            msg.conversation_key, last_read_at, unread_from_id=message_id
-        )
-        state_key = f"contact-{msg.conversation_key}"
-    if not updated:
-        raise HTTPException(status_code=404, detail="Conversation not found")
-
-    unread_count = await MessageRepository.count_incoming_after(
-        msg.type, msg.conversation_key, last_read_at, from_id=message_id
-    )
-    # Other tabs with this conversation open would otherwise mark it read again.
-    broadcast_read_state(
-        state_key, last_read_at, unread_from_id=message_id, unread_count=unread_count
-    )
-    return {
-        "status": "ok",
-        "state_key": state_key,
-        "last_read_at": last_read_at,
-        "unread_count": unread_count,
-    }
+    return await mark_unread_from_message(msg)
 
 
 RESEND_WINDOW_SECONDS = 30

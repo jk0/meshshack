@@ -527,6 +527,22 @@ describe('MessageList channel sender rendering', () => {
       expect(screen.queryByRole('menu', { name: 'Message actions' })).not.toBeInTheDocument();
     });
 
+    it('opens the reaction bar on its own line, not beside the text', async () => {
+      localStorage.setItem(RENDER_RICH_PAYLOADS_KEY, 'true');
+      const onSendReaction = vi.fn().mockResolvedValue(undefined);
+      await openMenuOn('see you on the net tonight', onSendReaction);
+      await userEvent.keyboard('{Escape}');
+
+      await userEvent.click(screen.getByRole('button', { name: 'React to this message' }));
+      const thumb = screen.getByRole('button', { name: 'React with 👍' });
+      // Sharing the message's row squeezed the text on a phone.
+      expect(thumb.closest('[data-message-id]')).toBeNull();
+
+      await userEvent.click(thumb);
+      expect(onSendReaction).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'React with 👍' })).not.toBeInTheDocument();
+    });
+
     it('leaves reactions out while rich payloads are off', async () => {
       await openMenuOn('see you on the net tonight', vi.fn());
 

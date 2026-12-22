@@ -47,6 +47,10 @@ interface UseUnreadCountsResult {
   applyRemoteRead: (read: ReadStatePayload) => void;
   /** Mark a conversation unread from one message onwards ("Mark unread from here"). */
   markUnreadFrom: (message: Message) => Promise<void>;
+  /** Mark a conversation unread from its newest received message. */
+  markConversationUnread: (type: 'channel' | 'contact', id: string) => Promise<void>;
+  /** Mark one conversation read, open or not. */
+  markConversationRead: (type: 'channel' | 'contact', id: string) => void;
 }
 
 export function useUnreadCounts(
@@ -206,7 +210,7 @@ export function useUnreadCounts(
   const readableId = readable?.id ?? null;
   const markRead = useCallback((type: 'channel' | 'contact', id: string) => {
     const key = getStateKey(type, id);
-    unseenKeyRef.current = null;
+    if (unseenKeyRef.current === key) unseenKeyRef.current = null;
 
     // Update local state immediately for responsive UI
     setUnreadCounts((prev) => {
@@ -517,6 +521,31 @@ export function useUnreadCounts(
     [applyMarkedUnread]
   );
 
+  const markConversationUnread = useCallback(
+    async (type: 'channel' | 'contact', id: string) => {
+      const result = await (type === 'channel'
+        ? api.markChannelUnread(id)
+        : api.markContactUnread(id));
+      applyMarkedUnread(
+        result.state_key,
+        result.last_read_at,
+        result.unread_from_id,
+        result.unread_count
+      );
+    },
+    [applyMarkedUnread]
+  );
+
+  // The unread divider's boundary is dropped by the read_state event that the
+  // server sends back for this.
+  const markConversationRead = useCallback(
+    (type: 'channel' | 'contact', id: string) => {
+      if (keepUnreadKeyRef.current === getStateKey(type, id)) keepUnreadKeyRef.current = null;
+      markRead(type, id);
+    },
+    [markRead]
+  );
+
   return {
     unreadCounts,
     mentions,
@@ -530,5 +559,7 @@ export function useUnreadCounts(
     refreshUnreads: fetchUnreads,
     applyRemoteRead,
     markUnreadFrom,
+    markConversationUnread,
+    markConversationRead,
   };
 }

@@ -37,6 +37,7 @@ import { PathModal } from './PathModal';
 import { ImageViewer } from './ImageViewer';
 import { RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { toast } from './ui/sonner';
+import { useLongPress } from '../hooks/useLongPress';
 import { handleKeyboardActivate } from '../utils/a11y';
 import { roomMessageTime } from '../utils/roomMessageOrder';
 import { dmDeliveryFor, useDmDelivery, type DmDelivery } from '../stores/dmDeliveryStore';
@@ -201,45 +202,32 @@ async function sendReaction(
   }
 }
 
-// One-tap reaction picker: the six quick emoji meshcore-open offers first. The
-// full 184-emoji table is only used for decoding what others send.
-function ReactionPicker({
-  message,
-  radioName,
-  onSendReaction,
+// One-tap reaction bar: the six quick emoji meshcore-open offers first. The
+// full 184-emoji table is only used for decoding what others send. It has a line
+// of its own under the message: beside it, on a phone, it squeezed the text into
+// a column a few letters wide.
+function ReactionBar({
+  onReact,
+  onClose,
+  className,
 }: {
-  message: Message;
-  radioName?: string;
-  onSendReaction: (payload: string) => Promise<void>;
+  onReact: (emoji: string) => void;
+  onClose: () => void;
+  className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-
-  const react = (emoji: string) => {
-    setOpen(false);
-    void sendReaction(message, emoji, radioName, onSendReaction);
-  };
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        aria-label="React to this message"
-        title="React"
-        onClick={() => setOpen(true)}
-        className="reaction-picker-button self-center mx-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
-      >
-        <Smile className="h-4 w-4" aria-hidden="true" />
-      </button>
-    );
-  }
   return (
-    <span className="self-center mx-1 flex items-center gap-0.5 rounded-md border border-border bg-background px-1 py-0.5 shadow-sm">
+    <span
+      className={cn(
+        'mt-1 flex items-center gap-0.5 rounded-md border border-border bg-background px-1 py-0.5 shadow-sm',
+        className
+      )}
+    >
       {QUICK_EMOJIS.map((emoji) => (
         <button
           key={emoji}
           type="button"
           aria-label={`React with ${emoji}`}
-          onClick={() => react(emoji)}
+          onClick={() => onReact(emoji)}
           className="rounded px-1 text-base leading-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {emoji}
@@ -248,7 +236,7 @@ function ReactionPicker({
       <button
         type="button"
         aria-label="Cancel reaction"
-        onClick={() => setOpen(false)}
+        onClick={onClose}
         className="rounded px-1 text-xs leading-none text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         ✕
@@ -803,11 +791,6 @@ interface MessageRowProps {
   onRetryDirectMessage?: (message: Message) => Promise<void>;
 }
 
-/** Hold this long on a touchscreen to open the message menu. */
-const LONG_PRESS_MS = 500;
-/** A touch that moves farther than this is a scroll, not a long press. */
-const LONG_PRESS_SLOP_PX = 10;
-
 /** Characters of the quoted message kept in a quote reply: mesh messages are short. */
 const QUOTE_MAX_CHARS = 28;
 
@@ -901,17 +884,8 @@ const MessageRow = memo(function MessageRow({
   onQuoteReply,
   onMarkUnreadFrom,
 }: MessageRowProps) {
-  const longPressRef = useRef<{
-    timer: ReturnType<typeof setTimeout>;
-    x: number;
-    y: number;
-  } | null>(null);
-  useEffect(
-    () => () => {
-      if (longPressRef.current) clearTimeout(longPressRef.current.timer);
-    },
-    []
-  );
+  const menuOn = useLongPress();
+  const [reacting, setReacting] = useState(false);
   // Only parse "sender: text" prefix for channel messages — DMs never carry
   // an in-text sender prefix, so parsing them would incorrectly strip
   // user text that happens to contain a colon (e.g. "TEST1: TEST2").
@@ -1068,57 +1042,7 @@ const MessageRow = memo(function MessageRow({
   });
 
   const menuEnabled = !!onOpenMenu && !msg.pending;
-  const cancelLongPress = () => {
-    if (longPressRef.current) {
-      clearTimeout(longPressRef.current.timer);
-      longPressRef.current = null;
-    }
-  };
-  const menuHandlers = menuEnabled
-    ? {
-        onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
-          // Leave the browser's own menu for copying a text selection.
-          const selection = window.getSelection();
-          if (
-            selection &&
-            !selection.isCollapsed &&
-            event.currentTarget.contains(selection.anchorNode)
-          ) {
-            return;
-          }
-          event.preventDefault();
-          cancelLongPress();
-          onOpenMenu(buildMenuTarget(), event.clientX, event.clientY);
-        },
-        // iOS Safari never fires contextmenu for touch, so time the press here.
-        onTouchStart: (event: React.TouchEvent<HTMLDivElement>) => {
-          if (event.touches.length !== 1) return cancelLongPress();
-          const { clientX, clientY } = event.touches[0];
-          cancelLongPress();
-          longPressRef.current = {
-            x: clientX,
-            y: clientY,
-            timer: setTimeout(() => {
-              longPressRef.current = null;
-              onOpenMenu(buildMenuTarget(), clientX, clientY);
-            }, LONG_PRESS_MS),
-          };
-        },
-        onTouchMove: (event: React.TouchEvent<HTMLDivElement>) => {
-          const start = longPressRef.current;
-          if (!start) return;
-          const touch = event.touches[0];
-          if (
-            Math.abs(touch.clientX - start.x) > LONG_PRESS_SLOP_PX ||
-            Math.abs(touch.clientY - start.y) > LONG_PRESS_SLOP_PX
-          ) {
-            cancelLongPress();
-          }
-        },
-        onTouchEnd: cancelLongPress,
-        onTouchCancel: cancelLongPress,
-      }
-    : {};
+  const menuHandlers = menuEnabled ? menuOn((x, y) => onOpenMenu(buildMenuTarget(), x, y)) : {};
 
   return (
     // `flex flex-col` matters: it makes child margins (group spacing, the unread
@@ -1320,10 +1244,28 @@ const MessageRow = memo(function MessageRow({
             )}
           </div>
         </div>
-        {canReact && (
-          <ReactionPicker message={msg} radioName={radioName} onSendReaction={onSendReaction} />
+        {canReact && !reacting && (
+          <button
+            type="button"
+            aria-label="React to this message"
+            title="React"
+            onClick={() => setReacting(true)}
+            className="reaction-picker-button self-center mx-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+          >
+            <Smile className="h-4 w-4" aria-hidden="true" />
+          </button>
         )}
       </div>
+      {canReact && reacting && (
+        <ReactionBar
+          className={msg.outgoing ? 'self-end' : 'ml-10 self-start'}
+          onReact={(emoji) => {
+            setReacting(false);
+            void sendReaction(msg, emoji, radioName, onSendReaction);
+          }}
+          onClose={() => setReacting(false)}
+        />
+      )}
     </div>
   );
 });

@@ -350,6 +350,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | POST | `/api/contacts/bulk-delete` | Delete multiple contacts |
 | DELETE | `/api/contacts/{public_key}` | Delete contact |
 | POST | `/api/contacts/{public_key}/mark-read` | Mark contact conversation as read |
+| POST | `/api/contacts/{public_key}/mark-unread` | Mark a contact or room unread from its newest received message; same reply and broadcast as `/api/messages/{message_id}/mark-unread`, 409 when nothing was received yet |
 | POST | `/api/contacts/{public_key}/command` | Send CLI command to repeater |
 | POST | `/api/contacts/{public_key}/routing-override` | Set or clear a forced routing override |
 | POST | `/api/contacts/{public_key}/trace` | Trace route to contact |
@@ -380,6 +381,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | POST | `/api/contacts/{public_key}/flood-scope-override` | Set or clear a per-contact regional flood-scope override for direct messages |
 | POST | `/api/channels/{key}/path-hash-mode-override` | Set or clear a per-channel path hash mode override |
 | POST | `/api/channels/{key}/mark-read` | Mark channel as read |
+| POST | `/api/channels/{key}/mark-unread` | Mark a channel unread from its newest received message; same reply and broadcast as `/api/messages/{message_id}/mark-unread`, 409 when nothing was received yet |
 | POST | `/api/channels/{key}/summarize-unread` | Summarize unread channel messages via the configured Ollama server |
 | GET | `/api/messages` | List with filters (`q`, `after`/`after_id` for forward pagination) |
 | GET | `/api/messages/around/{id}` | Get messages around a specific message (for jump-to-message) |
@@ -399,7 +401,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | POST | `/api/statistics/report/send` | Send that report as the digest notification now |
 | GET | `/api/statistics/channel/{key}` | One channel over `days` (default 30): messages per local hour (`tz_offset_minutes`, minutes east of UTC) and the top senders, your own messages as `is_you` |
 | GET | `/api/messages/export` | Download one conversation (`type`, `conversation_key`) as `format=markdown` or `csv`, oldest first, times in `tz` (IANA, default UTC); streamed a page at a time |
-| POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message (earlier messages in the same second stay read); returns `state_key`, `last_read_at`, `unread_count` and broadcasts `read_state` with `unread_from_id` so other tabs keep it unread |
+| POST | `/api/messages/{message_id}/mark-unread` | Move the conversation's read point to just before this message (earlier messages in the same second stay read); returns `state_key`, `last_read_at`, `unread_from_id`, `unread_count` and broadcasts `read_state` with `unread_from_id` so other tabs keep it unread |
 | GET | `/api/scheduled-messages` | Scheduled messages, soonest first |
 | POST | `/api/scheduled-messages` | Schedule `text` for a `channel` or `contact` at `send_at` (Unix seconds), `repeat` once/daily/weekly; length checked like a send |
 | DELETE | `/api/scheduled-messages/{id}` | Cancel one |

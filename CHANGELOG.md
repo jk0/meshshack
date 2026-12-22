@@ -1,3 +1,10 @@
+## [Unreleased]
+
+* Feature: right-click a channel, contact, room or repeater in the sidebar, or press and hold it on a phone, to mark it unread or read, add it to your favorites, mute it (channels), see its info, copy its key or delete it
+* Bugfix: tapping the smiley beside a message on a phone no longer squeezes the message into a column a few letters wide. The reactions open on their own line under it
+* Bugfix: lifting your finger after holding a message no longer also taps the link or picture under it
+* Bugfix: "Mark unread from here" no longer counts messages from people you blocked
+
 ## [3.31.0+jk0.19] - 2026-12-22
 
 * Bugfix: a long "What's new" list is easy to close on a phone. The X stays in place while the list scrolls, and there is a "Got it" button at the bottom
