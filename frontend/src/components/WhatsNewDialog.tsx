@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import type { ChangelogEntry } from '../types';
 import { useAppVersion } from '../stores/healthStore';
+import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { storeSet } from '../utils/syncedStorage';
 
@@ -145,12 +146,18 @@ export function WhatsNewDialog({
 }) {
   return (
     <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
+        <DialogHeader className="shrink-0 px-6 sm:px-0 sm:pr-8">
           <DialogTitle>{state?.title}</DialogTitle>
           <DialogDescription>Changes in recent versions of RemoteTerm.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-5 text-sm">
+        {/* Only the list scrolls, so both ways to close stay in reach. */}
+        <div
+          role="region"
+          aria-label="Changes"
+          tabIndex={0}
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain text-sm focus:outline-none"
+        >
           {state?.entries.map((entry) => (
             <section key={entry.version}>
               <h3 className="mb-1.5 font-semibold">
@@ -163,6 +170,9 @@ export function WhatsNewDialog({
             </section>
           ))}
         </div>
+        <Button className="h-11 w-full shrink-0 sm:h-10" onClick={onClose}>
+          Got it
+        </Button>
       </DialogContent>
     </Dialog>
   );

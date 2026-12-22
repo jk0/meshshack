@@ -1,3 +1,7 @@
+## [Unreleased]
+
+* Bugfix: a long "What's new" list is easy to close on a phone. The X stays in place while the list scrolls, and there is a "Got it" button at the bottom
+
 ## [3.31.0+jk0.18] - 2026-12-21
 
 * Bugfix: a message whose last emoji or accented letter was cut off by the sender's radio is shown, without that character, instead of not at all

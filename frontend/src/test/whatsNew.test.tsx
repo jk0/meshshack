@@ -67,4 +67,20 @@ describe("What's new after an update", () => {
     await act(async () => {});
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('keeps both ways to close outside the scrolling list', async () => {
+    localStorage.setItem('remoteterm-last-seen-version', '3.30.0+jk0.1');
+    running('3.30.0+jk0.3');
+    render(<Harness />);
+
+    const list = await screen.findByRole('region', { name: 'Changes' });
+    expect(list).toContainElement(screen.getByText('Feature: menu'));
+    expect(list).not.toContainElement(screen.getByRole('button', { name: 'Close' }));
+    const done = screen.getByRole('button', { name: 'Got it' });
+    expect(list).not.toContainElement(done);
+
+    await act(async () => done.click());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('remoteterm-last-seen-version')).toBe('3.30.0+jk0.3');
+  });
 });
