@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.20] - 2026-12-22
 
 * Feature: right-click a channel, contact, room or repeater in the sidebar, or press and hold it on a phone, to mark it unread or read, add it to your favorites, mute it (channels), see its info, copy its key or delete it
 * Bugfix: tapping the smiley beside a message on a phone no longer squeezes the message into a column a few letters wide. The reactions open on their own line under it
