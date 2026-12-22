@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.23] - 2026-12-22
 
 * Bugfix: holding a message on an iPhone or iPad opens only the message menu. The Copy / Look Up / Translate bar also opened, on top of it. To copy a message, use "Copy text" in the menu
 
