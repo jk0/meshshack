@@ -54,6 +54,7 @@ import { PollCard } from './PollCard';
 import { isOnFileHost, useFileHost } from '../stores/fileHostStore';
 import { attachmentPictureSrc, hostedPictureSrc } from '../utils/attachmentLink';
 import { findPreviewLink, LinkPreviewCard } from './LinkPreviewCard';
+import { keepPicture } from '../utils/keepPicture';
 import { parseLocationLink } from '../utils/location';
 import { linkReactions, type ReactionCount } from '../utils/messageReactions';
 import { parsePoll } from '../utils/poll';
@@ -111,6 +112,7 @@ function GifPayload({ gifId, rawText }: { gifId: string; rawText: string }) {
         src={url}
         alt="GIF"
         loading="lazy"
+        onLoad={() => keepPicture(url)}
         onError={() => setFailed(true)}
         className="max-w-[240px] max-h-[240px] rounded-md"
       />
@@ -325,6 +327,7 @@ function Attachment({ url, src }: { url: string; src: string }) {
           <img
             src={src}
             alt="Attached image"
+            onLoad={() => keepPicture(src)}
             onError={showFile}
             className="max-h-64 max-w-full rounded-md border border-border object-contain"
           />

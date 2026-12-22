@@ -5,13 +5,20 @@
  * messages of recent conversations). The network always comes first; a copy is
  * used only when the server cannot be reached, and is marked so the app can say
  * so. Nothing that changes data is ever stored or replayed.
+ *
+ * Pictures in the chat never change, so a copy of one is used without asking.
+ * Safari drops large pictures from its own cache whatever their headers say.
  */
 
 const SHELL_CACHE = "remoteterm-shell-v1";
 const DATA_CACHE = "remoteterm-data-v1";
+const PICTURE_CACHE = "remoteterm-pictures-v1";
+const CACHES = new Set([SHELL_CACHE, DATA_CACHE, PICTURE_CACHE]);
 const OFFLINE_HEADER = "X-RemoteTerm-Offline";
 const MAX_SHELL = 200;
 const MAX_DATA = 80;
+const MAX_PICTURES = 60;
+const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 12000;
 
 const DATA_PATHS = new Set([
@@ -37,7 +44,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith("remoteterm-") && name !== SHELL_CACHE && name !== DATA_CACHE) {
+        if (name.startsWith("remoteterm-") && !CACHES.has(name)) {
           await caches.delete(name);
         }
       }
@@ -114,20 +121,24 @@ async function networkFirst(event, cacheName, key, isGood, max) {
   return markOffline(copy);
 }
 
-/** Build files have their content in their name, so a copy never goes stale. */
-async function cacheFirst(event) {
-  const cache = await caches.open(SHELL_CACHE);
+/** For what never changes: build files have their content in their name. */
+async function cacheFirst(event, cacheName, isGood, max) {
+  const cache = await caches.open(cacheName);
   const copy = await cache.match(event.request.url);
   if (copy) return copy;
   const response = await fetch(event.request);
-  if (response.ok && !response.redirected) {
-    event.waitUntil(keep(SHELL_CACHE, event.request.url, response.clone(), MAX_SHELL));
+  if (response.ok && !response.redirected && isGood(response)) {
+    event.waitUntil(keep(cacheName, event.request.url, response.clone(), max));
   }
   return response;
 }
 
 const isType = (type) => (response) =>
   (response.headers.get("content-type") || "").includes(type);
+
+const isKeptPicture = (response) =>
+  isType("image/")(response) &&
+  Number(response.headers.get("content-length") || 0) <= MAX_PICTURE_BYTES;
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
@@ -142,7 +153,9 @@ self.addEventListener("fetch", (event) => {
     const scope = self.registration.scope;
     event.respondWith(networkFirst(event, SHELL_CACHE, scope, isType("text/html"), MAX_SHELL));
   } else if (path.startsWith("assets/")) {
-    event.respondWith(cacheFirst(event));
+    event.respondWith(cacheFirst(event, SHELL_CACHE, () => true, MAX_SHELL));
+  } else if (/^api\/attachments\/(qu\.ax\/[^/]+|hosted)$/.test(path)) {
+    event.respondWith(cacheFirst(event, PICTURE_CACHE, isKeptPicture, MAX_PICTURES));
   } else if (isKeptData(path, url)) {
     event.respondWith(networkFirst(event, DATA_CACHE, request.url, isType("json"), MAX_DATA));
   }

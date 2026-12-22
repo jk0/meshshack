@@ -47,7 +47,8 @@ describe('link previews', () => {
     expect(await screen.findByText('A page')).toBeInTheDocument();
     unmount();
     render(<LinkPreviewCard url="https://a.com/" />);
-    expect(await screen.findByText('A page')).toBeInTheDocument();
+    // There at once: filling in later would move the messages below it.
+    expect(screen.getByText('A page')).toBeInTheDocument();
     expect(api.getLinkPreview).toHaveBeenCalledTimes(1);
 
     vi.mocked(api.getLinkPreview).mockRejectedValueOnce(new Error('404'));

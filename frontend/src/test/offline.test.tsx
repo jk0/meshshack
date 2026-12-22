@@ -129,6 +129,30 @@ describe('service worker', () => {
     expect(await (await request('', { mode: 'navigate' }))!.text()).toBe('<html>');
     expect(await (await request('assets/a-1.js'))!.text()).toBe('js');
   });
+
+  it('loads a chat picture once', async () => {
+    const { request } = startWorker(fetchMock);
+    const picture = (size: number) =>
+      new Response('jpg', {
+        headers: { 'content-type': 'image/jpeg', 'content-length': String(size) },
+      });
+    for (const path of ['api/attachments/qu.ax/Ab1', 'api/attachments/hosted?url=x']) {
+      fetchMock.mockClear();
+      fetchMock.mockResolvedValueOnce(picture(1_000_000));
+      await request(path);
+      expect(await (await request(path))!.text()).toBe('jpg');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+
+    // Not kept: a failure, a file that would take much room, and file details.
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(json({ detail: 'Not a picture' }, 404));
+    fetchMock.mockResolvedValueOnce(picture(20_000_000));
+    fetchMock.mockResolvedValueOnce(picture(20_000_000));
+    for (let i = 0; i < 3; i++) await request('api/attachments/qu.ax/Big');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await request('api/attachments/qu.ax/Big/info')).toBeUndefined();
+  });
 });
 
 describe('offline copies', () => {

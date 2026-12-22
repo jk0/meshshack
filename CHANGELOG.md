@@ -1,3 +1,8 @@
+## [Unreleased]
+
+* Bugfix: pictures in a chat no longer load again each time you switch to it. Those you have seen stay loaded, and over HTTPS the browser keeps copies for the next visit
+* Bugfix: link previews are there at once when you switch back to a chat, instead of appearing a moment later and moving the messages
+
 ## [3.31.0+jk0.23] - 2026-12-22
 
 * Bugfix: holding a message on an iPhone or iPad opens only the message menu. The Copy / Look Up / Translate bar also opened, on top of it. To copy a message, use "Copy text" in the menu

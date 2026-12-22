@@ -518,6 +518,8 @@ The `SearchView` component (`components/SearchView.tsx`) provides full-text sear
 
 `public/sw.js` answers the page, build files and an allowlist of read-only API calls. The network comes first; a stored copy is used only when the server cannot be reached (network error, a proxy's 5xx page, or 12 s without an answer) and carries `X-RemoteTerm-Offline`, which `fetchJson` turns into `OfflineBanner` through `stores/offlineStore.ts`. Redirected and failed answers are never kept, so a login page cannot replace the app. `hooks/useOfflineCopies.ts` fetches favorites and recent conversations every 15 minutes at most while the app is visible. A new read-only endpoint is not available offline unless added to `DATA_PATHS`.
 
+Chat pictures (`/api/attachments/qu.ax/<id>` and `/hosted`) never change, so the worker answers them from its copy first (the newest 60, up to 5 MB each). `utils/keepPicture.ts` also holds the last 40 shown in memory, so switching conversations does not load them again.
+
 ## Web Push Notifications
 
 Web Push allows notifications even when the browser tab is closed. Requires HTTPS (self-signed OK).

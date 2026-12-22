@@ -8,6 +8,8 @@ import { parseLocationLink } from '../utils/location';
 
 /** Answers already asked for, so scrolling back does not ask again. */
 const previews = new Map<string, Promise<LinkPreview | null>>();
+/** The answers that have come, so a card is drawn whole when its chat is opened again. */
+const answers = new Map<string, LinkPreview | null>();
 const MAX_KEPT = 300;
 
 function loadPreview(url: string): Promise<LinkPreview | null> {
@@ -15,7 +17,14 @@ function loadPreview(url: string): Promise<LinkPreview | null> {
   if (!preview) {
     preview = api.getLinkPreview(url).catch(() => null);
     previews.set(url, preview);
-    if (previews.size > MAX_KEPT) previews.delete(previews.keys().next().value!);
+    void preview.then((answer) => {
+      if (previews.has(url)) answers.set(url, answer);
+    });
+    if (previews.size > MAX_KEPT) {
+      const oldest = previews.keys().next().value!;
+      previews.delete(oldest);
+      answers.delete(oldest);
+    }
   }
   return preview;
 }
@@ -31,10 +40,10 @@ export function findPreviewLink(text: string): string | null {
 
 /** Title and description of a linked page; nothing until, or unless, they are known. */
 export function LinkPreviewCard({ url }: { url: string }) {
-  const [preview, setPreview] = useState<LinkPreview | null>(null);
+  const [preview, setPreview] = useState(() => answers.get(url) ?? null);
   useEffect(() => {
     let cancelled = false;
-    setPreview(null);
+    setPreview(answers.get(url) ?? null);
     void loadPreview(url).then((result) => {
       if (!cancelled) setPreview(result);
     });
