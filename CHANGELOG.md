@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.25] - 2026-12-22
 
 * Bugfix: when a repeater stops answering because it no longer knows your login, RemoteTerm logs in again by itself and loads what you asked for, instead of leaving it to the Retry button. At most once every 5 minutes per repeater
 * Bugfix: neighbors and the access list say when the repeater or room did not answer. They were shown as empty
