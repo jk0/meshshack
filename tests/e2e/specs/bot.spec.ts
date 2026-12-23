@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
 import {
-  ensureFlightlessChannel,
+  ensureTestChannel,
   deleteFanoutConfig,
   getFanoutConfigs,
 } from '../helpers/api';
 import { openFanoutSettings, startIntegrationDraft } from '../helpers/fanout';
 
 const BOT_CODE = `def bot(sender_name, sender_key, message_text, is_dm, channel_key, channel_name, sender_timestamp, path):
-    if channel_name == "#flightless" and "!e2etest" in message_text.lower():
+    if channel_name == "#e2e-test" and "!e2etest" in message_text.lower():
         return "[BOT] e2e-ok"
     return None`;
 
@@ -15,7 +15,7 @@ test.describe('Bot functionality', () => {
   let createdBotId: string | null = null;
 
   test.beforeAll(async () => {
-    await ensureFlightlessChannel();
+    await ensureTestChannel();
   });
 
   test.afterAll(async () => {
@@ -58,10 +58,10 @@ test.describe('Bot functionality', () => {
 
     await page.getByRole('button', { name: /Back to Chat/i }).click();
 
-    await page.getByText('#flightless', { exact: true }).first().click();
+    await page.getByText('#e2e-test', { exact: true }).first().click();
 
     const triggerMessage = `!e2etest ${Date.now()}`;
-    const input = page.getByPlaceholder(/type a message|message #flightless/i);
+    const input = page.getByPlaceholder(/type a message|message #e2e-test/i);
     await input.fill(triggerMessage);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 

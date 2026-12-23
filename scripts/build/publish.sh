@@ -110,8 +110,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+UNRELEASED_HEADER="## [Unreleased]"
 if [ -n "$NOTES_FILE" ]; then
     cp "$NOTES_FILE" "$RAW_CHANGELOG_INPUT_FILE"
+elif grep -qxF "$UNRELEASED_HEADER" CHANGELOG.md; then
+    echo -e "${YELLOW}Using the $UNRELEASED_HEADER notes in CHANGELOG.md${NC}"
+    awk -v header="$UNRELEASED_HEADER" '
+        $0 == header { capture = 1; next }
+        capture && /^## \[/ { exit }
+        capture { print }
+    ' CHANGELOG.md > "$RAW_CHANGELOG_INPUT_FILE"
 else
     echo -e "${YELLOW}Enter changelog entry for version $VERSION${NC}"
     echo -e "${YELLOW}(Enter your changes, then press Ctrl+D when done):${NC}"
@@ -125,6 +133,14 @@ release_format_markdown_list "$RAW_CHANGELOG_INPUT_FILE" "$FORMATTED_CHANGELOG_I
 # Create changelog entry with date
 DATE=$(date +%Y-%m-%d)
 CHANGELOG_HEADER="## [$VERSION] - $DATE"
+
+# These notes become the release's, so the [Unreleased] section goes
+awk -v header="$UNRELEASED_HEADER" '
+    $0 == header { skip = 1; next }
+    skip && /^## \[/ { skip = 0 }
+    !skip { print }
+' CHANGELOG.md > CHANGELOG.md.tmp
+mv CHANGELOG.md.tmp CHANGELOG.md
 
 # Prepend to CHANGELOG.md (after the title if it exists)
 if [ -f CHANGELOG.md ]; then
@@ -170,7 +186,7 @@ echo
 # Commit the changes
 echo -e "${YELLOW}Committing changes...${NC}"
 git add .
-git commit -m "Updating changelog + build for $VERSION"
+git commit -m "Release $VERSION"
 git push
 echo -e "${GREEN}Changes committed!${NC}"
 echo

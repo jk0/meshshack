@@ -1,23 +1,23 @@
 import { test, expect } from '@playwright/test';
-import { ensureFlightlessChannel } from '../helpers/api';
+import { ensureTestChannel } from '../helpers/api';
 
-test.describe('Channel messaging in #flightless', () => {
+test.describe('Channel messaging in #e2e-test', () => {
   test.beforeEach(async () => {
-    await ensureFlightlessChannel();
+    await ensureTestChannel();
   });
 
   test('send a message and see it appear', async ({ page }) => {
     await page.goto('/');
 
-    // Click #flightless in the sidebar (use exact match to avoid "Flightless🥝" etc.)
-    await page.getByText('#flightless', { exact: true }).first().click();
+    // Click #e2e-test in the sidebar (use exact match to avoid "Flightless🥝" etc.)
+    await page.getByText('#e2e-test', { exact: true }).first().click();
 
     // Verify conversation is open — the input placeholder includes the channel name
-    await expect(page.getByPlaceholder(/message #flightless/i)).toBeVisible();
+    await expect(page.getByPlaceholder(/message #e2e-test/i)).toBeVisible();
 
     // Compose a unique message
     const testMessage = `e2e-test-${Date.now()}`;
-    const input = page.getByPlaceholder(/type a message|message #flightless/i);
+    const input = page.getByPlaceholder(/type a message|message #e2e-test/i);
     await input.fill(testMessage);
 
     // Send it
@@ -31,10 +31,10 @@ test.describe('Channel messaging in #flightless', () => {
   test('outgoing message shows ack indicator', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByText('#flightless', { exact: true }).first().click();
+    await page.getByText('#e2e-test', { exact: true }).first().click();
 
     const testMessage = `ack-test-${Date.now()}`;
-    const input = page.getByPlaceholder(/type a message|message #flightless/i);
+    const input = page.getByPlaceholder(/type a message|message #e2e-test/i);
     await input.fill(testMessage);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
@@ -51,11 +51,11 @@ test.describe('Channel messaging in #flightless', () => {
   test('resend outgoing channel message from message row', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByText('#flightless', { exact: true }).first().click();
-    await expect(page.getByPlaceholder(/message #flightless/i)).toBeVisible();
+    await page.getByText('#e2e-test', { exact: true }).first().click();
+    await expect(page.getByPlaceholder(/message #e2e-test/i)).toBeVisible();
 
     const testMessage = `resend-test-${Date.now()}`;
-    const input = page.getByPlaceholder(/type a message|message #flightless/i);
+    const input = page.getByPlaceholder(/type a message|message #e2e-test/i);
     await input.fill(testMessage);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 

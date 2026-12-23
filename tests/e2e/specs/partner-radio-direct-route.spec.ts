@@ -12,10 +12,8 @@ import {
 } from '../helpers/env';
 
 const PARTNER_RADIO_NOTICE =
-  `Partner-radio hardware test. Requires a nearby node "${E2E_PARTNER_RADIO_NAME}" ` +
-  `(${E2E_PARTNER_RADIO_PUBKEY.slice(0, 12)}...) that will ACK DMs from this radio. ` +
-  `Set E2E_USE_PARTNER_RADIO_FOR_DM_ACK_TEST=1 to run, and override ` +
-  `E2E_PARTNER_RADIO_PUBKEY / E2E_PARTNER_RADIO_NAME to match your hardware.`;
+  'Partner-radio hardware test. Requires a radio of yours nearby that will ACK DMs from ' +
+  'this one. Set E2E_PARTNER_RADIO_PUBKEY and E2E_PARTNER_RADIO_NAME to run it.';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,6 +24,7 @@ test.describe('Partner-radio direct-route learning via DM ACK', () => {
     page,
   }, testInfo) => {
     testInfo.annotations.push({ type: 'notice', description: PARTNER_RADIO_NOTICE });
+    test.skip(!E2E_PARTNER_RADIO_PUBKEY, PARTNER_RADIO_NOTICE);
     test.setTimeout(180_000);
 
     try {

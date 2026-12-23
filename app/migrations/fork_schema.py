@@ -1,9 +1,11 @@
-"""Schema additions made by this fork (jk0), applied on every startup.
+"""Schema additions made by this project, applied on every startup.
+
+"Upstream" is statico/remoteterm-meshcore, which this project is based on.
 
 Upstream numbers its migrations and records the last one applied in
-``PRAGMA user_version``. A numbered fork migration would claim a number
+``PRAGMA user_version``. A numbered migration of ours would claim a number
 upstream later uses for something else, and databases that ran ours would
-then skip theirs. Fork additions live here instead: each one checks whether
+then skip theirs. Ours live here instead: each one checks whether
 it is already applied, so running them every time is safe, and they never
 touch ``user_version``. The file name has no ``_NNN_`` prefix, so the
 numbered runner skips it.
@@ -38,7 +40,7 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-# Fork tables, created when missing.
+# Tables, created when missing.
 _FORK_TABLES: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS scheduled_messages (

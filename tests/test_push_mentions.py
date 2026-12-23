@@ -172,13 +172,13 @@ async def test_busy_conversation_is_summed_up_but_mentions_are_not_held(test_db)
     with (
         patch("app.routers.messages.current_radio_name", return_value="KE4RNY"),
         patch.object(manager, "_deliver", new=deliver),
-        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 0.2),
+        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 1.5),
     ):
         for i, text in enumerate(["Al: one", "Al: two", "Al: three", "Al: KE4RNY look"]):
             await manager.dispatch_message({**msg, "id": i, "text": text})
         assert [d["body"] for d in delivered] == ["Al: one", "Al: KE4RNY look"]
 
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(2)
         assert delivered[-1]["body"] == "2 more new messages"
         assert delivered[-1]["title"] == "#local"
 
@@ -199,7 +199,7 @@ async def test_a_flood_of_dms_is_summed_up_after_the_first_few(test_db):
     sender = "aa" * 32
     with (
         patch.object(manager, "_deliver", new=deliver),
-        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 0.2),
+        patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 1.5),
     ):
         for i in range(push_module.URGENT_PER_COOLDOWN + 2):
             await manager.dispatch_message(
@@ -213,7 +213,10 @@ async def test_a_flood_of_dms_is_summed_up_after_the_first_few(test_db):
                 }
             )
         assert len(delivered) == push_module.URGENT_PER_COOLDOWN
-        await asyncio.sleep(0.3)
+        for _ in range(100):  # Up to 10 s, for a busy machine.
+            if len(delivered) > push_module.URGENT_PER_COOLDOWN:
+                break
+            await asyncio.sleep(0.1)
         assert delivered[-1]["body"] == "2 more new messages"
         assert delivered[-1]["title"] == "Message from Al"
 

@@ -1,9 +1,8 @@
 /**
  * Centralized E2E environment configuration.
  *
- * All environment-dependent values live here with sensible defaults that
- * match the maintainer's test rig. Contributors can override any of these
- * via environment variables to match their own hardware setup.
+ * All environment-dependent values live here. Set the environment variables
+ * to match your own hardware.
  *
  * See CONTRIBUTING.md § "E2E Testing" for what each variable means and
  * how to set up a test environment from scratch.
@@ -18,7 +17,7 @@
  * it doesn't exist in the test database.
  */
 export const E2E_ECHO_CHANNEL =
-  process.env.E2E_ECHO_CHANNEL ?? '#flightless';
+  process.env.E2E_ECHO_CHANNEL ?? '#e2e-test';
 
 /**
  * Message sent to the echo channel to nudge the bot into replying.
@@ -31,16 +30,16 @@ export const E2E_ECHO_TRIGGER_MESSAGE =
 /**
  * Public key (64-char hex) of a nearby node that will ACK direct messages
  * sent by the test radio. This node must have the test radio's public key
- * in its contact list. Used only by the partner-radio DM ACK test.
+ * in its contact list. Used only by the partner-radio DM ACK test, which is
+ * skipped when this is not set.
  */
 export const E2E_PARTNER_RADIO_PUBKEY =
-  process.env.E2E_PARTNER_RADIO_PUBKEY ??
-  'ae92577bae6c269a1da3c87b5333e1bdb007e372b66e94204b9f92a6b52a62b1';
+  process.env.E2E_PARTNER_RADIO_PUBKEY ?? '';
 
 /**
  * Display name for the partner radio node above. Used in UI assertions
  * (searching the sidebar, verifying the conversation header, etc.).
  */
 export const E2E_PARTNER_RADIO_NAME =
-  process.env.E2E_PARTNER_RADIO_NAME ?? 'FlightlessDt\u{1F95D}';
+  process.env.E2E_PARTNER_RADIO_NAME ?? 'Partner Radio';
 

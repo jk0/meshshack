@@ -17,11 +17,11 @@ A pull request should:
 
 - In all your interactions with developers, maintainers, and users, be kind.
 - Prefer small, comprehensible changes over large sweeping ones. Individual commits should be meaningful atomic chunks of work.
-- Every change must be fully understood and explicitly endorsed by a human before it lands. AI assistance is great, and this repo is optimized for it, but we keep quality by keeping our agents on track to write clear code, useful (not useless) tests, good architecture, and big-picture thinking.
+- Every change must be fully understood and explicitly endorsed by a human before it lands. Aim for clear code, useful (not useless) tests, good architecture, and big-picture thinking.
 - No change should introduce new failing lint, typecheck, test, or build results.
 - Larger changes start from an issue.
-- No truly automated radio traffic. Bot replies are already the practical edge of what this project wants to automate; any kind of traffic that would be intervalized or automated is not what this project is about.
-- No ingestion from the internet onto the mesh. This project is a radio client, not a bridge for outside traffic to enter the network. The mesh is strong because it is a radio mesh, not the internet with some weird wireless links.
+- Keep automated radio traffic small. Airtime is shared, so anything that sends by itself (bots, scheduled messages, telemetry checks) is off until someone turns it on, and is rate-limited.
+- This is a radio client, not a bridge from the internet to the mesh. The one exception is official emergency alerts for the counties someone chooses, sent once to a channel they choose, and off by default.
 
 ## Local Development
 
@@ -113,6 +113,8 @@ npm run build
 
 </details>
 
+`scripts/update-deps.sh` updates the Python and npm packages, but skips any release younger than 14 days. Most tampered packages are caught before then.
+
 ## E2E Testing
 
 E2E tests exercise the full stack (backend + frontend + real radio hardware) via Playwright.
@@ -149,7 +151,7 @@ The test harness starts its own uvicorn instance on port 8001 with a fresh tempo
 
 The most practical way to guarantee incoming traffic is to run an **echo bot on a second radio** monitoring a known channel. When the test suite starts a `@mesh-traffic` test, it sends a trigger message to that channel. If a bot on another radio is listening, it replies — generating the incoming RF packet the test needs within seconds instead of waiting for organic mesh traffic.
 
-The test suite sends `!echo please give incoming message` to the echo channel (default `#flightless`) at the start of each `@mesh-traffic` test. The trigger message is configurable via `E2E_ECHO_TRIGGER_MESSAGE`.
+The test suite sends `!echo please give incoming message` to the echo channel (default `#e2e-test`) at the start of each `@mesh-traffic` test. The trigger message is configurable via `E2E_ECHO_TRIGGER_MESSAGE`.
 
 Setup:
 1. Set up a second MeshCore radio within RF range of your test radio
@@ -168,15 +170,15 @@ Without the echo bot, `@mesh-traffic` tests rely on organic traffic from other n
 
 ### Environment variables
 
-All E2E environment configuration is centralized in `tests/e2e/helpers/env.ts` with defaults that work for the maintainer's test rig. Override via environment variables:
+All E2E environment configuration is centralized in `tests/e2e/helpers/env.ts`. Set these to match your radios:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `MESHCORE_SERIAL_PORT` | auto-detect | Serial port for the test radio |
-| `E2E_ECHO_CHANNEL` | `#flightless` | Channel the echo bot monitors for traffic generation |
+| `E2E_ECHO_CHANNEL` | `#e2e-test` | Channel the echo bot monitors for traffic generation |
 | `E2E_ECHO_TRIGGER_MESSAGE` | `!echo please give incoming message` | Message sent to nudge the echo bot |
-| `E2E_PARTNER_RADIO_PUBKEY` | *(maintainer's test node)* | 64-char hex public key of a node that will ACK DMs from your radio |
-| `E2E_PARTNER_RADIO_NAME` | *(maintainer's test node)* | Display name of that node (used in UI assertions) |
+| `E2E_PARTNER_RADIO_PUBKEY` | *(none: that test is skipped)* | 64-char hex public key of a node that will ACK DMs from your radio |
+| `E2E_PARTNER_RADIO_NAME` | `Partner Radio` | Display name of that node (used in UI assertions) |
 
 Example for a contributor with their own two-radio setup:
 

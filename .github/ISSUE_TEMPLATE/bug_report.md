@@ -35,7 +35,7 @@ assignees: ''
 ## 💻 Environment Information
 - **OS:** <!-- e.g. macOS 15, Windows 11, Raspberry Pi OS -->
 - **Browser / Version:** <!-- e.g. Chrome 150, Safari 18 -->
-- **MeshShack Version:** <!-- e.g. v3.15.2, or "wrapped" HA add-on -->
+- **MeshShack Version:** <!-- e.g. 4.0.0, from Settings > About -->
 
 ## 📸 Screenshots / Debug Logs
 <!-- Screenshots are great. A debug snapshot or debug-level logs help enormously. -->

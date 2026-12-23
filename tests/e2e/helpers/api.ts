@@ -292,9 +292,9 @@ export async function ensureChannel(name: string): Promise<Channel> {
   return createChannel(name);
 }
 
-/** Convenience alias — ensures #flightless exists. */
-export async function ensureFlightlessChannel(): Promise<Channel> {
-  return ensureChannel('#flightless');
+/** Convenience alias — ensures #e2e-test exists. */
+export async function ensureTestChannel(): Promise<Channel> {
+  return ensureChannel('#e2e-test');
 }
 
 /**

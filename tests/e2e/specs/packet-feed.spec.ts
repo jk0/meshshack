@@ -11,7 +11,7 @@ test.describe('Packet Feed page', () => {
     // This test waits for real RF traffic — needs 180s timeout
     test.setTimeout(180_000);
 
-    // Nudge echo bot on #flightless — may generate a packet quickly
+    // Nudge echo bot on #e2e-test — may generate a packet quickly
     await nudgeEchoBot();
 
     await page.goto('/#raw');

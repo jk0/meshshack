@@ -51,10 +51,10 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Send packets, messages, and repeater telemetry to MQTT, Home Assistant, LetsMesh, MeshRank, SQS, and Apprise.
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
 - Get MeshShack's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**.
-- Schedule a message for later, once or every day or week (the server sends it, so the browser can be closed), and keep quick replies one click away.
+- Schedule a message for later, once or every day or week, or hold a direct message until that person is next heard, for up to 7 days (the clock beside the message box). The server sends it, so the browser can be closed.
+- Keep quick replies one click away.
 - Turn on **Quiet Hours** (Settings > Radio-App Management) to hold notifications overnight, with exceptions for DMs, favorites and mentions, and one summary in the morning. Off by default.
 - See how long a repeater's battery has left on its dashboard, under Telemetry History, once it has readings on 3 days of the last week. Track the repeater to collect them and to get an alert at about 3 days left.
-- Schedule a message for later, or hold a direct message until that person is next heard (the clock beside the message box). It waits up to 7 days.
 - Reply from a notification: the Reply button opens the chat with the message quoted. Safari has no such button, so there the open chat offers the reply instead. A conversation you are reading right now sends no push.
 - Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). MeshShack uploads it to [qu.ax](https://qu.ax) with no account and no expiry (or to a file host of your own, set in Settings > Radio-App Management > Attachments), and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in MeshShack (fetched by the server, so qu.ax never sees who reads); other files show as a card with their name and size, and other apps show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. MP4 and QuickTime videos keep their quality but have the place and time they were filmed blanked. Any other file is sent as it is, hidden details included.
 - Keep display settings (theme, font size, layout, sort orders, filters, GIFs and reactions, and the rest) on the server, so every browser and device shares them. Drafts and remembered passwords stay on each device.
@@ -340,6 +340,6 @@ The `./data` bind mount stays, so the database is safe. If you build the image y
 
 ## Disclaimer
 
-MeshShack comes with no warranty of fitness for any purpose. An engineer who cares about clean code and good tests guides the work, but most of the code comes from AI agents. You can find bugs.
+MeshShack comes with no warranty of fitness for any purpose. You can find bugs; please [report them](https://github.com/jk0/meshshack/issues).
 
 If you use an AI agent to extend MeshShack, give it the three `AGENTS.md` files first: `./AGENTS.md`, `./frontend/AGENTS.md`, and `./app/AGENTS.md`.

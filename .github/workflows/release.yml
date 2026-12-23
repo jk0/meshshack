@@ -29,8 +29,9 @@ jobs:
     steps:
       - name: Resolve tag and version
         id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
           # Releases before 4.0.0 were tagged vX.Y.Z-jk0.N, version X.Y.Z+jk0.N.
           if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-jk0\.[0-9]+)?$ ]]; then
             echo "Not a release tag: $TAG" >&2

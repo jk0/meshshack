@@ -8,7 +8,7 @@ import { createChannel, getChannels, getMessages } from '../helpers/api';
  */
 
 const CHANNELS = [
-  '#flightless', '#bot', '#snoco', '#skagit', '#edmonds', '#bachelorette',
+  '#e2e-test', '#bot', '#snoco', '#skagit', '#edmonds', '#bachelorette',
   '#emergency', '#furry', '#public', '#puppy', '#foobar', '#capitolhill',
   '#hamradio', '#icewatch', '#saucefamily', '#scvsar', '#startrek', '#metalmusic',
   '#seattle', '#vanbot', '#bot-van', '#lynden', '#bham', '#sipesbot', '#psrg',
@@ -55,7 +55,7 @@ test.describe('Incoming mesh messages', () => {
   });
 
   test('receive an incoming message in any channel', { tag: '@mesh-traffic' }, async ({ page }) => {
-    // Nudge echo bot on #flightless — may generate an incoming packet quickly
+    // Nudge echo bot on #e2e-test — may generate an incoming packet quickly
     await nudgeEchoBot();
 
     await page.goto('/');
@@ -106,7 +106,7 @@ test.describe('Incoming mesh messages', () => {
   });
 
   test('incoming message with path shows hop badge and path modal', { tag: '@mesh-traffic' }, async ({ page }) => {
-    // Nudge echo bot on #flightless — may generate an incoming packet quickly
+    // Nudge echo bot on #e2e-test — may generate an incoming packet quickly
     await nudgeEchoBot();
 
     await page.goto('/');
