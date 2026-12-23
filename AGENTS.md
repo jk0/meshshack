@@ -410,7 +410,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/attachments/qu.ax/{id}/info` | Name and size of a qu.ax file that is not a picture |
 | GET | `/api/link-preview` | Title and description of the public web page at `url` |
 | GET | `/api/messages/dm-retries` | DMs whose background delivery retries are still running: `{max_attempts, retries: {message_id: attempt}}`, so a reloaded page shows them in progress |
-| DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it; stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
+| DELETE | `/api/messages/{message_id}` | Delete one of your own sent messages from the database, with its stored raw packets so historical decryption cannot recreate it, and repeats still in the air are ignored for an hour (`app/services/deleted_messages.py`); stops background DM retries; broadcasts `message_deleted`. 409 for received messages |
 | POST | `/api/messages/channel/{message_id}/resend` | Resend channel message (default: byte-perfect within 30s; `?new_timestamp=true`: fresh timestamp, no time limit, creates new message row) |
 | GET | `/api/packets/undecrypted/count` | Count of undecrypted packets |
 | GET | `/api/packets` | List stored raw packets in a time range (keyset pagination, newest first) |

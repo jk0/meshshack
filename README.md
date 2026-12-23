@@ -210,6 +210,8 @@ Some facts to know before you start:
            # MESHCORE_TCP_HOST: 192.168.1.100
            # MESHCORE_TCP_PORT: 5000
          restart: unless-stopped
+         # Optional on Linux, if you do not need root for serial access:
+         # user: "${UID:-1000}:${GID:-1000}"
      ```
 
    - Or, in a clone of the repository, copy the [full example](docker-compose.example.yml), which has more options:

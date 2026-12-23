@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.models import Message, MessagePath
 from app.repository import ContactRepository, MessageRepository, RawPacketRepository
+from app.services.deleted_messages import drop_if_deleted
 
 if TYPE_CHECKING:
     from app.decoder import DecryptedDirectMessage
@@ -286,6 +287,15 @@ async def create_message_from_decrypted(
     received = received_at or int(time.time())
     text = f"{sender}: {message_text}" if sender else message_text
     channel_key_normalized = channel_key.upper()
+
+    if await drop_if_deleted(
+        packet_id=packet_id,
+        msg_type="CHAN",
+        conversation_key=channel_key_normalized,
+        text=text,
+        sender_timestamp=timestamp,
+    ):
+        return None
 
     resolved_sender_key: str | None = None
     if sender:

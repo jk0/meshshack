@@ -226,7 +226,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
         const description = err instanceof Error ? err.message : 'Check radio connection';
         const isRadioNoResponse =
           err instanceof Error && err.message.toLowerCase().includes(RADIO_NO_RESPONSE_SNIPPET);
-        // A channel message the radio did not confirm is kept in the chat, to
+        // A message the radio did not confirm is kept in the chat, to
         // resend from there. Typing it again would send a second one.
         const inChat = isRadioNoResponse && description.includes('stays in the chat');
         // After moving on to another conversation, the text goes in that one's draft.

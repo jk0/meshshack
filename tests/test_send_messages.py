@@ -30,8 +30,7 @@ from app.routers.messages import (
 from app.services import dm_ack_tracker
 from app.services.flood_scope import FORCE_UNSCOPED_FRAME
 from app.services.message_send import (
-    NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
-    UNCONFIRMED_CHANNEL_SEND_DETAIL,
+    UNCONFIRMED_SEND_DETAIL,
 )
 
 
@@ -1267,7 +1266,7 @@ class TestResendChannelMessage:
             await resend_channel_message(msg_id, new_timestamp=True)
 
         assert exc_info.value.status_code == 422
-        assert exc_info.value.detail == UNCONFIRMED_CHANNEL_SEND_DETAIL
+        assert exc_info.value.detail == UNCONFIRMED_SEND_DETAIL
 
         messages = await MessageRepository.get_all(
             msg_type="CHAN", conversation_key=chan_key.upper(), limit=10
@@ -2017,15 +2016,28 @@ class TestRadioExceptionMidSend:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("no_response", NO_RESPONSES)
-    async def test_dm_send_no_radio_response_returns_422_without_storing_message(
-        self, test_db, no_response
+    @pytest.mark.parametrize("echo_heard", [False, True])
+    async def test_dm_send_no_radio_response_returns_422_and_keeps_the_message(
+        self, test_db, no_response, echo_heard
     ):
-        """When mc.commands.send_msg() returns None, report unknown outcome and store nothing."""
+        """It may be on the air: kept once, even if its repeat came in meanwhile."""
         mc = _make_mc()
         pub_key = "ac" * 32
         await _insert_contact(pub_key, "Alice")
 
-        mc.commands.send_msg = AsyncMock(return_value=no_response)
+        async def send(*, dst, msg, timestamp):
+            if echo_heard:
+                await MessageRepository.create(
+                    msg_type="PRIV",
+                    text=msg,
+                    conversation_key=pub_key,
+                    sender_timestamp=timestamp,
+                    received_at=timestamp,
+                    outgoing=True,
+                )
+            return no_response
+
+        mc.commands.send_msg = AsyncMock(side_effect=send)
 
         with (
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
@@ -2037,12 +2049,12 @@ class TestRadioExceptionMidSend:
             )
 
         assert exc_info.value.status_code == 422
-        assert exc_info.value.detail == NO_RADIO_RESPONSE_AFTER_SEND_DETAIL
+        assert exc_info.value.detail == UNCONFIRMED_SEND_DETAIL
 
         messages = await MessageRepository.get_all(
             msg_type="PRIV", conversation_key=pub_key, limit=10
         )
-        assert len(messages) == 0
+        assert [(m.text, m.outgoing) for m in messages] == [("Did this send?", True)]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("no_response", NO_RESPONSES)
@@ -2066,7 +2078,7 @@ class TestRadioExceptionMidSend:
             )
 
         assert exc_info.value.status_code == 422
-        assert exc_info.value.detail == UNCONFIRMED_CHANNEL_SEND_DETAIL
+        assert exc_info.value.detail == UNCONFIRMED_SEND_DETAIL
 
         messages = await MessageRepository.get_all(
             msg_type="CHAN", conversation_key=chan_key.upper(), limit=10

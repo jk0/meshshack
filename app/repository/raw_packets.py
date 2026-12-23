@@ -258,6 +258,16 @@ class RawPacketRepository:
         return rowcount
 
     @staticmethod
+    async def delete_undecrypted(packet_id: int) -> None:
+        """Delete one packet, unless it is linked to a stored message."""
+        async with db.tx() as conn:
+            async with conn.execute(
+                "DELETE FROM raw_packets WHERE id = ? AND message_id IS NULL", (packet_id,)
+            ) as cursor:
+                rowcount = cursor.rowcount
+        adjust_undecrypted_count(-rowcount)
+
+    @staticmethod
     async def purge_linked_to_messages() -> int:
         """Delete raw packets that are already linked to a stored message."""
         async with db.tx() as conn:

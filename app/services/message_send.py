@@ -83,10 +83,10 @@ NO_RADIO_RESPONSE_AFTER_SEND_DETAIL = (
 )
 
 
-# A channel message is stored anyway: if it did go out, a repeat of it counts as
+# The message is stored anyway: if it did go out, a repeat of it counts as
 # its echo instead of arriving as a message from yourself. The web app matches
 # "stays in the chat" to leave the composer empty.
-UNCONFIRMED_CHANNEL_SEND_DETAIL = (
+UNCONFIRMED_SEND_DETAIL = (
     f"{NO_RADIO_RESPONSE_AFTER_SEND_DETAIL} It stays in the chat, where you can resend it."
 )
 
@@ -96,7 +96,7 @@ def may_have_been_sent(exc: Exception) -> bool:
     Sending it again on its own could put it on the air twice."""
     return isinstance(exc, HTTPException) and exc.detail in (
         NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
-        UNCONFIRMED_CHANNEL_SEND_DETAIL,
+        UNCONFIRMED_SEND_DETAIL,
     )
 
 
@@ -803,7 +803,11 @@ async def send_direct_message_to_contact(
     retry_task_scheduler: RetryTaskScheduler | None = None,
     retry_sleep_fn=None,
 ) -> Any:
-    """Send a direct message and persist/broadcast the outgoing row."""
+    """Send a direct message and persist/broadcast the outgoing row.
+
+    When the radio never says whether the message went out, the row is kept and
+    this raises ``UNCONFIRMED_SEND_DETAIL``.
+    """
     if retry_task_scheduler is None:
         retry_task_scheduler = spawn_background
     if retry_sleep_fn is None:
@@ -853,7 +857,23 @@ async def send_direct_message_to_contact(
                 "No response from radio after direct send to %s; send outcome is unknown",
                 contact.public_key[:12],
             )
-            raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
+            # A repeat heard while waiting for the radio may have stored it already.
+            if not await MessageRepository.get_by_content(
+                msg_type="PRIV",
+                conversation_key=contact.public_key.lower(),
+                text=text,
+                sender_timestamp=sender_timestamp,
+                outgoing=True,
+            ):
+                await create_outgoing_direct_message(
+                    conversation_key=contact.public_key.lower(),
+                    text=text,
+                    sender_timestamp=sender_timestamp,
+                    received_at=sent_at,
+                    broadcast_fn=broadcast_fn,
+                )
+            await ContactRepository.update_last_contacted(contact.public_key.lower(), sent_at)
+            raise HTTPException(status_code=422, detail=UNCONFIRMED_SEND_DETAIL)
 
         if result.type == EventType.ERROR:
             raise HTTPException(status_code=422, detail=f"Failed to send message: {result.payload}")
@@ -1037,7 +1057,7 @@ async def send_channel_message_to_channel(
     falls back to the channel's persisted override.
 
     When the radio never says whether the message went out, the row is kept and
-    this raises ``UNCONFIRMED_CHANNEL_SEND_DETAIL``.
+    this raises ``UNCONFIRMED_SEND_DETAIL``.
     """
     sent_at: int | None = None
     sender_timestamp: int | None = None
@@ -1148,7 +1168,7 @@ async def send_channel_message_to_channel(
         logger.error("Echo watchdog setup failed", exc_info=True)
 
     if unconfirmed:
-        raise HTTPException(status_code=422, detail=UNCONFIRMED_CHANNEL_SEND_DETAIL)
+        raise HTTPException(status_code=422, detail=UNCONFIRMED_SEND_DETAIL)
     return outgoing_message
 
 
@@ -1274,7 +1294,7 @@ async def resend_channel_message_record(
         )
         broadcast_message(message=new_message, broadcast_fn=broadcast_fn)
         if unconfirmed:
-            raise HTTPException(status_code=422, detail=UNCONFIRMED_CHANNEL_SEND_DETAIL)
+            raise HTTPException(status_code=422, detail=UNCONFIRMED_SEND_DETAIL)
 
         logger.info(
             "Resent channel message %d as new message %d to %s",

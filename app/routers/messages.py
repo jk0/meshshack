@@ -26,6 +26,7 @@ from app.repository import (
     MessageRepository,
     SavedMessageRepository,
 )
+from app.services.deleted_messages import remember_deleted
 from app.services.message_send import (
     DM_SEND_MAX_ATTEMPTS,
     SCOPE_UNSET,
@@ -353,6 +354,7 @@ async def delete_message(message_id: int) -> dict:
     if not msg.outgoing:
         raise HTTPException(status_code=409, detail="Only your own sent messages can be deleted")
 
+    remember_deleted(msg)
     if not await MessageRepository.delete_with_raw_packets(message_id):
         raise HTTPException(status_code=404, detail="Message not found")
 

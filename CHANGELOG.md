@@ -1,3 +1,8 @@
+## [4.3.2] - 2026-12-23
+
+* Bugfix: a direct message the radio did not confirm stays in the chat, like a channel message already did. Before, its text went back in the box, where sending it again could deliver it twice
+* Bugfix: a message you delete right after sending it no longer comes back when a repeater repeats it
+
 ## [4.3.1] - 2026-12-23
 
 * Misc: when the app starts again, it opens the page you had open last instead of the Public channel, as when a phone dropped it from memory in the background. To always start in Public, turn off "Reopen the Last Page" (before: "Reopen Last Conversation") in Settings > Local Configuration. If you had turned it off before, turn it off once more

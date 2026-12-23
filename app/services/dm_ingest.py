@@ -12,6 +12,7 @@ from app.repository import (
     RawPacketRepository,
 )
 from app.services.contact_reconciliation import claim_prefix_messages_for_contact
+from app.services.deleted_messages import drop_if_deleted
 from app.services.messages import (
     BroadcastFn,
     broadcast_message,
@@ -192,6 +193,15 @@ async def _store_direct_message(
                     broadcast_fn=broadcast_fn,
                 )
                 return None
+
+        if outgoing and await drop_if_deleted(
+            packet_id=packet_id,
+            msg_type="PRIV",
+            conversation_key=conversation_key,
+            text=text,
+            sender_timestamp=sender_timestamp,
+        ):
+            return None
 
         msg_id = await MessageRepository.create(
             msg_type="PRIV",
