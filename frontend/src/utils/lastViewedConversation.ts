@@ -20,11 +20,12 @@ function isSupportedType(value: unknown): value is Conversation['type'] {
   return typeof value === 'string' && SUPPORTED_TYPES.includes(value as Conversation['type']);
 }
 
+/** On unless turned off: a phone drops the app from memory whenever it likes. */
 export function getReopenLastConversationEnabled(): boolean {
   try {
-    return localStorage.getItem(REOPEN_LAST_CONVERSATION_KEY) === '1';
+    return localStorage.getItem(REOPEN_LAST_CONVERSATION_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -35,7 +36,7 @@ export function setReopenLastConversationEnabled(enabled: boolean): void {
       return;
     }
 
-    storeRemove(REOPEN_LAST_CONVERSATION_KEY);
+    storeSet(REOPEN_LAST_CONVERSATION_KEY, '0');
     storeRemove(LAST_VIEWED_CONVERSATION_KEY);
   } catch {
     // localStorage may be unavailable

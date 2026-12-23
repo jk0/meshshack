@@ -1,3 +1,7 @@
+## [4.3.1] - 2026-12-23
+
+* Misc: when the app starts again, it opens the page you had open last instead of the Public channel, as when a phone dropped it from memory in the background. To always start in Public, turn off "Reopen the Last Page" (before: "Reopen Last Conversation") in Settings > Local Configuration. If you had turned it off before, turn it off once more
+
 ## [4.3.0] - 2026-12-23
 
 * Feature: the visualizer's Live graph starts with the packets of the last 30 minutes instead of empty, and fills in what came in while the page was disconnected or a phone had the app in the background

@@ -257,7 +257,7 @@ describe('App startup hash resolution', () => {
     });
   });
 
-  it('restores last viewed channel when hash is empty and reopen preference is enabled', async () => {
+  it('restores last viewed channel when hash is empty, unless reopening was turned off', async () => {
     const chatChannel = {
       key: '11111111111111111111111111111111',
       name: 'Ops',
@@ -268,7 +268,6 @@ describe('App startup hash resolution', () => {
     };
 
     setHash('');
-    localStorage.setItem(REOPEN_LAST_CONVERSATION_KEY, '1');
     localStorage.setItem(
       LAST_VIEWED_CONVERSATION_KEY,
       JSON.stringify({
@@ -300,6 +299,7 @@ describe('App startup hash resolution', () => {
     };
 
     setHash('');
+    localStorage.setItem(REOPEN_LAST_CONVERSATION_KEY, '0');
     localStorage.setItem(
       LAST_VIEWED_CONVERSATION_KEY,
       JSON.stringify({
@@ -331,6 +331,7 @@ describe('App startup hash resolution', () => {
     };
 
     setHash('');
+    localStorage.setItem(REOPEN_LAST_CONVERSATION_KEY, '0');
     mocks.api.getChannels.mockResolvedValue([publicChannel, chatChannel]);
     localStorage.setItem(
       LAST_VIEWED_CONVERSATION_KEY,

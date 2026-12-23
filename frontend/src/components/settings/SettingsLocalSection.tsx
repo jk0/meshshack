@@ -390,10 +390,10 @@ export function SettingsLocalSection({
               className="mt-0.5"
             />
             <div className="space-y-1">
-              <Label htmlFor="reopen-last">Reopen Last Conversation</Label>
+              <Label htmlFor="reopen-last">Reopen the Last Page</Label>
               <p className="text-[0.8125rem] text-muted-foreground">
-                Automatically reopen to the last-open channel or contact when the app loads to the
-                bare URL.
+                When the app starts again, go back to the page you had open on this device: a chat,
+                the map, the visualizer or another page. Otherwise it opens the Public channel.
               </p>
             </div>
           </div>

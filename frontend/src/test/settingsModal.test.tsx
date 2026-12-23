@@ -720,18 +720,19 @@ describe('SettingsModal', () => {
     renderModal();
     openLocalSection();
 
-    const checkbox = screen.getByLabelText('Reopen Last Conversation');
+    const checkbox = screen.getByLabelText('Reopen the Last Page');
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(checkbox);
+
     expect(checkbox).not.toBeChecked();
+    expect(localStorage.getItem(REOPEN_LAST_CONVERSATION_KEY)).toBe('0');
+    expect(localStorage.getItem(LAST_VIEWED_CONVERSATION_KEY)).toBeNull();
 
     fireEvent.click(checkbox);
 
     expect(localStorage.getItem(REOPEN_LAST_CONVERSATION_KEY)).toBe('1');
     expect(localStorage.getItem(LAST_VIEWED_CONVERSATION_KEY)).toContain('"type":"raw"');
-
-    fireEvent.click(checkbox);
-
-    expect(localStorage.getItem(REOPEN_LAST_CONVERSATION_KEY)).toBeNull();
-    expect(localStorage.getItem(LAST_VIEWED_CONVERSATION_KEY)).toBeNull();
   });
 
   it('defaults the path-hop-width toggle to off and persists enabling it', () => {

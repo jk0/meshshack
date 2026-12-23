@@ -38,7 +38,7 @@ test.describe('Reopen last conversation (device-local)', () => {
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('button', { name: /Local Configuration/i }).click();
-    await page.getByLabel('Reopen Last Conversation').check();
+    await page.getByLabel('Reopen the Last Page').check();
     await page.getByRole('button', { name: 'Back to Chat' }).click();
 
     // Fresh launch path without hash should restore the saved conversation.
@@ -61,7 +61,7 @@ test.describe('Reopen last conversation (device-local)', () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('button', { name: /Local Configuration/i }).click();
 
-    const reopenToggle = page.getByLabel('Reopen Last Conversation');
+    const reopenToggle = page.getByLabel('Reopen the Last Page');
     await reopenToggle.check();
     await reopenToggle.uncheck();
 
@@ -72,7 +72,7 @@ test.describe('Reopen last conversation (device-local)', () => {
       }),
       [REOPEN_LAST_CONVERSATION_KEY, LAST_VIEWED_CONVERSATION_KEY]
     );
-    expect(localState.enabled).toBeNull();
+    expect(localState.enabled).toBe('0');
     expect(localState.lastViewed).toBeNull();
 
     await page.getByRole('button', { name: 'Back to Chat' }).click();
