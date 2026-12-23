@@ -1,3 +1,12 @@
+## [4.1.2] - 2026-12-22
+
+* Bugfix: a message that arrives while you scroll down to the newest ones is no longer missing from the chat until it reloads
+* Bugfix: a direct message whose retries ended while the page was disconnected shows "Not delivered" with a Retry button, instead of "trying" forever. A failed status check no longer calls a message undelivered while it may still be retried
+* Bugfix: the debug report no longer contains the radio's Bluetooth PIN
+* Bugfix: connecting to the radio no longer replaces a learned route with an empty one or with your own route override, or the time an advert was heard with the sender's clock
+* Bugfix: the "Unread messages" line shows in the channel that opens at startup
+* Bugfix: when the radio is restarted to fix a clock that runs ahead, it is set up again from the start instead of being sent commands while it restarts
+
 ## [4.1.1] - 2026-12-22
 
 * Bugfix: adding the app to a phone's home screen right after an update no longer picks up the old icon

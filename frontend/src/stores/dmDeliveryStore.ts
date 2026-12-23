@@ -41,19 +41,33 @@ function notify(): void {
  * connect: retry notices sent while the page was away were missed.
  */
 export async function syncDmRetries(fetchRetries: () => Promise<DmRetries>): Promise<void> {
+  const before = new Map(deliveries);
   try {
     const { retries, max_attempts: maxAttempts } = await fetchRetries();
     retriesInFlight = new Set(Object.keys(retries).map(Number));
     for (const [id, attempt] of Object.entries(retries)) {
       const messageId = Number(id);
-      if (attempt > 1 && !deliveries.has(messageId)) {
+      if (attempt > 1 && deliveries.get(messageId) === before.get(messageId)) {
         deliveries.set(messageId, { state: 'retrying', attempt, maxAttempts });
       }
     }
+    // Retries that ended while disconnected: the notice was missed. One that
+    // changed during the request is newer than the answer and stays.
+    for (const [messageId, delivery] of before) {
+      if (
+        delivery.state === 'retrying' &&
+        !retriesInFlight.has(messageId) &&
+        deliveries.get(messageId) === delivery
+      ) {
+        deliveries.set(messageId, { state: 'failed', attempt: maxAttempts, maxAttempts });
+      }
+    }
+    retriesKnown = true;
   } catch {
+    // Not known: calling a DM failed now could offer to send it twice.
     retriesInFlight = new Set();
+    retriesKnown = false;
   }
-  retriesKnown = true;
   notify();
 }
 

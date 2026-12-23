@@ -353,7 +353,8 @@ async def _probe_radio() -> DebugRadioProbe:
 
             device_event = await mc.commands.send_device_query()
             if getattr(device_event, "type", None) == EventType.DEVICE_INFO:
-                device_info = device_event.payload
+                # Reports get posted publicly: never include the Bluetooth PIN.
+                device_info = {k: v for k, v in device_event.payload.items() if k != "ble_pin"}
             else:
                 errors.append(f"send_device_query returned {_event_type_name(device_event)}")
 

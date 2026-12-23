@@ -1648,6 +1648,36 @@ class TestSideEffectRoutesAreNotGets:
         assert "POST /api/debug" in probe["errors"][0]
 
     @pytest.mark.asyncio
+    async def test_radio_probe_leaves_out_the_bluetooth_pin(self, test_db):
+        from contextlib import asynccontextmanager
+
+        from meshcore import EventType
+
+        from app.routers import debug
+
+        mc = MagicMock()
+        mc.self_info = {}
+        for name in ("get_stats_core", "get_stats_radio", "get_contacts", "get_channel"):
+            setattr(mc.commands, name, AsyncMock(return_value=MagicMock(payload={})))
+        mc.commands.send_device_query = AsyncMock(
+            return_value=MagicMock(
+                type=EventType.DEVICE_INFO,
+                payload={"fw ver": 10, "max_channels": 1, "ble_pin": 123456},
+            )
+        )
+
+        @asynccontextmanager
+        async def operation(*args, **kwargs):
+            yield mc
+
+        runtime = MagicMock(is_connected=True, radio_operation=operation)
+        runtime.get_channel_send_cache_snapshot.return_value = []
+        with patch.object(debug, "radio_runtime", runtime):
+            probe = await debug._probe_radio()
+
+        assert probe.device_info == {"fw ver": 10, "max_channels": 1}
+
+    @pytest.mark.asyncio
     async def test_debug_post_runs_the_radio_probe(self, test_db, client):
         from app.routers.debug import DebugRadioProbe
 

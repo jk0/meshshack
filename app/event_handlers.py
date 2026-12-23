@@ -227,12 +227,14 @@ async def on_new_contact(event: "Event") -> None:
 
     logger.debug("New contact: %s", public_key[:12])
 
-    contact_upsert = ContactUpsert.from_radio_dict(public_key.lower(), payload, on_radio=False)
+    existing = await ContactRepository.get_by_key(public_key.lower())
+    contact_upsert = ContactUpsert.from_radio_dict(
+        public_key.lower(), payload, on_radio=False, known=existing
+    )
 
     # Block new contacts whose type is in discovery_blocked_types, matching
     # the same guard in _process_advertisement.  Existing contacts (already
     # in the DB) are always updated.
-    existing = await ContactRepository.get_by_key(public_key.lower())
     contact_type = contact_upsert.type or 0
     if existing is None and contact_type > 0:
         from app.repository import AppSettingsRepository

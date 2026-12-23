@@ -425,6 +425,7 @@ export function App() {
     lastMessageTimes,
     unreadLastReadAts,
     firstUnreadIds,
+    openedUnread,
     recordMessageEvent,
     renameConversationState,
     removeConversationState,
@@ -482,6 +483,19 @@ export function App() {
       return { channelId: activeChannelId, messageId: boundaryId, summarizeAfter };
     });
   }, [activeConversation, unreadCounts, firstUnreadIds, unreadLastReadAts]);
+
+  // At startup the channel can open before its unreads are known. Runs once, so
+  // a dismissed divider stays gone. After the effect above, which clears it.
+  useEffect(() => {
+    const open = activeConversationRef.current;
+    if (!openedUnread || open?.type !== 'channel') return;
+    if (openedUnread.stateKey !== getStateKey('channel', open.id)) return;
+    setChannelUnreadMarker({
+      channelId: open.id,
+      messageId: openedUnread.messageId,
+      summarizeAfter: openedUnread.lastReadAt ?? 0,
+    });
+  }, [openedUnread, activeConversationRef]);
 
   const wsHandlers = useRealtimeAppState({
     prevHealthRef,

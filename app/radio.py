@@ -30,6 +30,10 @@ class RadioDisconnectedError(RadioOperationError):
     """Raised when the radio disconnects between pre-check and lock acquisition."""
 
 
+class RadioRebootingError(RadioOperationError):
+    """Raised when a reboot was just sent, so no more commands may follow."""
+
+
 def detect_serial_devices() -> list[str]:
     """Detect available serial devices based on platform."""
     devices: list[str] = []

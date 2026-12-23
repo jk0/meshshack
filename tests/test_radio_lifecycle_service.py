@@ -216,3 +216,21 @@ class TestRunPostConnectSetup:
         assert radio_manager.firmware_version == "1.2.3"
         assert radio_manager.path_hash_mode == 2
         assert radio_manager.path_hash_mode_supported is True
+
+
+@pytest.mark.asyncio
+async def test_clock_reboot_drops_the_transport_and_leaves_setup_to_the_monitor():
+    from app.radio import RadioRebootingError
+    from app.services.radio_lifecycle import prepare_connected_radio
+
+    radio_manager = MagicMock()
+    radio_manager.connection_desired = True
+    radio_manager.post_connect_setup = AsyncMock(side_effect=RadioRebootingError("rebooting"))
+    radio_manager.disconnect = AsyncMock()
+
+    with patch("app.websocket.broadcast_health") as mock_health:
+        assert await prepare_connected_radio(radio_manager) is False
+
+    radio_manager.post_connect_setup.assert_awaited_once()
+    radio_manager.disconnect.assert_awaited_once()
+    mock_health.assert_not_called()

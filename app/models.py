@@ -54,9 +54,19 @@ class ContactUpsert(BaseModel):
 
     @classmethod
     def from_radio_dict(
-        cls, public_key: str, radio_data: dict, on_radio: bool = False
+        cls,
+        public_key: str,
+        radio_data: dict,
+        on_radio: bool = False,
+        known: Contact | None = None,
     ) -> ContactUpsert:
-        """Convert radio contact data to the contact-row write shape."""
+        """Convert radio contact data to the contact-row write shape.
+
+        ``known`` is the stored contact, if there is one. The radio's copy does
+        not replace what is better known here: a learned route stays when the
+        radio has none or only holds the override we pushed to it, and the time
+        we heard an advert stays over the card's own (sender clock) time.
+        """
         direct_path, direct_path_len, direct_path_hash_mode = normalize_contact_route(
             radio_data.get("out_path"),
             radio_data.get("out_path_len", -1),
@@ -64,6 +74,14 @@ class ContactUpsert(BaseModel):
                 "out_path_hash_mode",
                 -1 if radio_data.get("out_path_len", -1) == -1 else 0,
             ),
+        )
+        keep_route = known is not None and (
+            direct_path_len < 0
+            or (
+                known.has_route_override()
+                and (direct_path, direct_path_len, direct_path_hash_mode)
+                == known.effective_route_tuple()
+            )
         )
         # Clamp invalid contact types to 0 (unknown) — corrupted radio data
         # can produce values like 111 or 240 that break downstream branching.
@@ -87,12 +105,17 @@ class ContactUpsert(BaseModel):
             name=radio_data.get("adv_name") or None,
             type=contact_type,
             flags=radio_data.get("flags", 0),
-            direct_path=direct_path,
-            direct_path_len=direct_path_len,
-            direct_path_hash_mode=direct_path_hash_mode,
+            direct_path=None if keep_route else direct_path,
+            direct_path_len=None if keep_route else direct_path_len,
+            direct_path_hash_mode=None if keep_route else direct_path_hash_mode,
             lat=lat,
             lon=lon,
-            last_advert=radio_data.get("last_advert"),
+            # 0 is how a contact that was never heard is stored on the radio.
+            last_advert=(
+                None
+                if known is not None and known.last_advert
+                else radio_data.get("last_advert") or None
+            ),
             on_radio=on_radio,
         )
 

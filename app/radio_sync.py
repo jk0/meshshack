@@ -23,7 +23,7 @@ from app.channel_constants import PUBLIC_CHANNEL_KEY, PUBLIC_CHANNEL_NAME
 from app.config import settings
 from app.event_handlers import on_contact_message
 from app.models import _VALID_CONTACT_TYPES, Contact, ContactUpsert
-from app.radio import RadioDisconnectedError, RadioOperationBusyError
+from app.radio import RadioDisconnectedError, RadioOperationBusyError, RadioRebootingError
 from app.repository import (
     AmbiguousPublicKeyPrefixError,
     AppSettingsRepository,
@@ -916,7 +916,9 @@ async def _attempt_clock_wraparound(mc: MeshCore, *, now: int, observed_radio_ti
     return False
 
 
-async def sync_radio_time(mc: MeshCore, *, warn_on_failure: bool = True) -> bool:
+async def sync_radio_time(
+    mc: MeshCore, *, warn_on_failure: bool = True, allow_reboot: bool = True
+) -> bool:
     """Sync the radio's clock with the system time.
 
     The firmware only accepts forward time adjustments (new >= current).
@@ -936,7 +938,13 @@ async def sync_radio_time(mc: MeshCore, *, warn_on_failure: bool = True) -> bool
     initial skew problem. Periodic maintenance syncs pass ``False`` to avoid
     repeating the same warning every few minutes after startup.
 
-    Returns True if the radio accepted the new time, False otherwise.
+    ``allow_reboot=False`` leaves the corrective reboot to a later sync, for
+    callers that still need the radio.
+
+    Returns True if the radio accepted the new time, False otherwise. Raises
+    RadioRebootingError once the reboot was sent: the caller must send nothing
+    more and disconnect, so the connection monitor connects again and runs the
+    full setup.
     """
     global _clock_reboot_attempted  # noqa: PLW0603
     log_failure = logger.warning if warn_on_failure else logger.debug
@@ -1001,7 +1009,7 @@ async def sync_radio_time(mc: MeshCore, *, warn_on_failure: bool = True) -> bool
         # a corrective reboot this session, reboot the radio.  Boards with
         # a volatile RTC (most companion radios) will reset their clock on
         # reboot, allowing the next post-connect sync to succeed.
-        if not _clock_reboot_attempted and (delta is None or delta > 30):
+        if allow_reboot and not _clock_reboot_attempted and (delta is None or delta > 30):
             _clock_reboot_attempted = True
             log_failure(
                 "Rebooting radio to reset clock skew.  Boards with a "
@@ -1011,12 +1019,16 @@ async def sync_radio_time(mc: MeshCore, *, warn_on_failure: bool = True) -> bool
                 await mc.commands.reboot()
             except Exception:
                 log_failure("Reboot command failed", exc_info=True)
+            else:
+                raise RadioRebootingError("Radio is rebooting to reset its clock")
         elif _clock_reboot_attempted:
             logger.debug(
                 "Clock skew persists after reboot (hardware RTC); ignoring until next session."
             )
 
         return False
+    except RadioRebootingError:
+        raise
     except Exception as e:
         log_failure("Failed to sync radio time: %s", e, exc_info=True)
         return False
@@ -1041,6 +1053,8 @@ async def _periodic_sync_loop():
                     await sync_radio_time(mc, warn_on_failure=False)
             except RadioOperationBusyError:
                 logger.debug("Skipping periodic sync: radio busy")
+            except RadioRebootingError:
+                await radio_manager.disconnect()
         except asyncio.CancelledError:
             logger.info("Periodic sync task cancelled")
             break
@@ -1132,15 +1146,18 @@ async def sync_contacts_from_radio(mc: MeshCore) -> dict:
         # garbled radio data can have junk flags with bit 0 set. A bit that was
         # already stored is not news: the contact was unfavorited here since.
         radio_fav_keys = []
+        known_contacts = {pk: await ContactRepository.get_by_key(pk) for pk in contacts}
         for pk, data in contacts.items():
             if data.get("flags", 0) & 0x01 and data.get("type", -1) in _VALID_CONTACT_TYPES:
-                known = await ContactRepository.get_by_key(pk)
+                known = known_contacts[pk]
                 if known is None or not known.flags & 0x01:
                     radio_fav_keys.append(pk)
 
         for public_key, contact_data in contacts.items():
             await ContactRepository.upsert(
-                ContactUpsert.from_radio_dict(public_key, contact_data, on_radio=False)
+                ContactUpsert.from_radio_dict(
+                    public_key, contact_data, on_radio=False, known=known_contacts[public_key]
+                )
             )
             spawn_background(
                 _reconcile_contact_messages_background(

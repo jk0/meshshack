@@ -13,7 +13,8 @@ from meshcore import EventType
 from meshcore.events import Event
 
 import app.radio_sync as radio_sync
-from app.radio import RadioManager, RadioOperationBusyError, radio_manager
+from app.models import ContactUpsert
+from app.radio import RadioManager, RadioOperationBusyError, RadioRebootingError, radio_manager
 from app.radio_sync import (
     _enable_autoevict_on_radio,
     _load_contacts_to_radio,
@@ -26,6 +27,7 @@ from app.radio_sync import (
     is_polling_paused,
     pause_polling,
     sync_and_offload_all,
+    sync_contacts_from_radio,
     sync_radio_time,
 )
 from app.repository import (
@@ -226,9 +228,9 @@ class TestSyncRadioTime:
         )
         mock_mc.commands.reboot = AsyncMock()
 
-        result = await sync_radio_time(mock_mc)
+        with pytest.raises(RadioRebootingError):
+            await sync_radio_time(mock_mc)
 
-        assert result is False
         mock_mc.commands.get_time.assert_called_once()
         mock_mc.commands.reboot.assert_called_once()
 
@@ -292,9 +294,9 @@ class TestSyncRadioTime:
             patch("app.radio_sync.time.time", return_value=1000),
             patch("app.radio_sync._attempt_clock_wraparound", new=AsyncMock(return_value=False)),
         ):
-            result = await sync_radio_time(mock_mc)
+            with pytest.raises(RadioRebootingError):
+                await sync_radio_time(mock_mc)
 
-        assert result is False
         mock_mc.commands.reboot.assert_called_once()
 
     @pytest.mark.asyncio
@@ -331,9 +333,9 @@ class TestSyncRadioTime:
         mock_mc.commands.get_time = AsyncMock(side_effect=Exception("timeout"))
         mock_mc.commands.reboot = AsyncMock()
 
-        result = await sync_radio_time(mock_mc)
+        with pytest.raises(RadioRebootingError):
+            await sync_radio_time(mock_mc)
 
-        assert result is False
         mock_mc.commands.reboot.assert_called_once()
 
     @pytest.mark.asyncio
@@ -372,9 +374,9 @@ class TestSyncRadioTime:
         mock_mc.commands.reboot = AsyncMock()
 
         with caplog.at_level("DEBUG"):
-            result = await sync_radio_time(mock_mc, warn_on_failure=False)
+            with pytest.raises(RadioRebootingError):
+                await sync_radio_time(mock_mc, warn_on_failure=False)
 
-        assert result is False
         assert "Radio rejected time sync:" in caplog.text
         assert not [
             rec
@@ -1934,6 +1936,31 @@ class TestPeriodicSyncLoopRaces:
         assert len(sleep_calls) == 2
 
     @pytest.mark.asyncio
+    async def test_clock_reboot_disconnects_after_releasing_the_radio(self):
+        """The connection monitor then connects again and runs the full setup."""
+        rm, _mc = _make_connected_manager()
+        mock_sleep, _ = _sleep_controller(cancel_after=2)
+        rm.disconnect = AsyncMock(side_effect=lambda: locked.append(rm._operation_lock.locked()))
+        locked: list[bool] = []
+
+        with (
+            patch("app.radio_sync.radio_manager", rm),
+            patch("asyncio.sleep", side_effect=mock_sleep),
+            patch("app.radio_sync.cleanup_expired_acks"),
+            patch(
+                "app.radio_sync.should_run_full_periodic_sync",
+                new=AsyncMock(return_value=False),
+            ),
+            patch(
+                "app.radio_sync.sync_radio_time",
+                new=AsyncMock(side_effect=RadioRebootingError("rebooting")),
+            ),
+        ):
+            await _periodic_sync_loop()
+
+        assert locked == [False]
+
+    @pytest.mark.asyncio
     async def test_busy_lock_skips_iteration(self):
         """RadioOperationBusyError is caught and sync functions are not called."""
         rm, _mc = _make_connected_manager()
@@ -3026,3 +3053,74 @@ def test_normalize_channel_secret_accepts_bytes_list_and_missing():
     assert _normalize_channel_secret({"channel_secret": b"\x01\x02"}) == b"\x01\x02"
     assert _normalize_channel_secret({"channel_secret": [1, 2]}) == b"\x01\x02"
     assert _normalize_channel_secret({}) == b""
+
+
+class TestRadioCopyDoesNotReplaceKnownContact:
+    """The radio's contact snapshot must not undo what the server learned."""
+
+    async def _sync(self, radio_data):
+        mc = MagicMock()
+        mc.commands.get_contacts = AsyncMock(
+            return_value=Event(EventType.CONTACTS, {KEY_A: radio_data})
+        )
+        with patch("app.radio_sync._reconcile_contact_messages_background", new=AsyncMock()):
+            await sync_contacts_from_radio(mc)
+        return await ContactRepository.get_by_key(KEY_A)
+
+    @pytest.mark.asyncio
+    async def test_keeps_route_and_advert_time_when_radio_has_none(self, test_db):
+        await _insert_contact(KEY_A, "Alice", last_advert=3000)
+        await ContactRepository.update_direct_path(KEY_A, "aabb", 2, 0, 3000)
+        contact = await self._sync(
+            {"adv_name": "Alice", "type": 1, "out_path": "", "out_path_len": -1, "last_advert": 0}
+        )
+        assert (contact.direct_path, contact.direct_path_len) == ("aabb", 2)
+        assert contact.last_advert == 3000
+
+    @pytest.mark.asyncio
+    async def test_pushed_override_does_not_become_the_learned_route(self, test_db):
+        await _insert_contact(KEY_A, "Alice", last_advert=3000)
+        await ContactRepository.update_direct_path(KEY_A, "aabb", 2, 0, 3000)
+        await ContactRepository.upsert(
+            ContactUpsert(
+                public_key=KEY_A,
+                type=1,
+                route_override_path="cc",
+                route_override_len=1,
+                route_override_hash_mode=0,
+            )
+        )
+        stored = await ContactRepository.get_by_key(KEY_A)
+        contact = await self._sync(stored.to_radio_dict())
+        assert contact.direct_path == "aabb"
+        assert contact.route_override_path == "cc"
+
+    @pytest.mark.asyncio
+    async def test_takes_a_route_the_radio_learned(self, test_db):
+        await _insert_contact(KEY_A, "Alice")
+        contact = await self._sync(
+            {
+                "adv_name": "Alice",
+                "type": 1,
+                "out_path": "dd",
+                "out_path_len": 1,
+                "out_path_hash_mode": 0,
+                "last_advert": 2000,
+            }
+        )
+        assert contact.direct_path == "dd"
+        assert contact.last_advert == 2000
+
+
+class TestClockRebootOptOut:
+    @pytest.mark.asyncio
+    async def test_no_reboot_when_not_allowed(self, monkeypatch):
+        monkeypatch.setattr("app.radio_sync._clock_reboot_attempted", False)
+        mc = MagicMock()
+        mc.commands.set_time = AsyncMock(return_value=Event(EventType.ERROR, {}))
+        mc.commands.get_time = AsyncMock(
+            return_value=Event(EventType.CURRENT_TIME, {"time": 2**32})
+        )
+        mc.commands.reboot = AsyncMock()
+        assert await sync_radio_time(mc, allow_reboot=False) is False
+        mc.commands.reboot.assert_not_called()

@@ -569,6 +569,46 @@ describe('useConversationMessages forward pagination', () => {
     expect(result.current.hasNewerMessages).toBe(false);
   });
 
+  it('keeps a message that arrives while the last newer page loads', async () => {
+    const conv: Conversation = { type: 'channel', id: 'ch1', name: 'Channel' };
+    const row = (id: number) =>
+      createMessage({
+        id,
+        type: 'CHAN',
+        conversation_key: 'ch1',
+        text: `msg-${id}`,
+        sender_timestamp: 1700000000 + id,
+        received_at: 1700000000 + id,
+      });
+    mockGetMessagesAround.mockResolvedValueOnce({
+      messages: [row(1), row(2)],
+      has_older: false,
+      has_newer: true,
+    });
+    const { result } = renderHook(() => useConversationMessages(conv, 2));
+    await waitFor(() => expect(result.current.hasNewerMessages).toBe(true));
+
+    const page = createDeferred<Message[]>();
+    mockGetMessages.mockReturnValueOnce(page.promise);
+    let loading: Promise<void> = Promise.resolve();
+    act(() => {
+      loading = result.current.fetchNewerMessages();
+    });
+    act(() => {
+      result.current.receiveMessageAck(4, 2);
+      expect(result.current.observeMessage(row(4)).added).toBe(true);
+      expect(result.current.observeMessage(row(4)).added).toBe(false);
+    });
+    await act(async () => {
+      page.resolve([row(3)]);
+      await loading;
+    });
+
+    expect(result.current.messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+    expect(result.current.messages[3].acked).toBe(2);
+    expect(result.current.hasNewerMessages).toBe(false);
+  });
+
   it('fetchNewerMessages deduplicates against seen messages', async () => {
     const conv: Conversation = { type: 'channel', id: 'ch1', name: 'Channel' };
 

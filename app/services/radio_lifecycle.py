@@ -269,6 +269,7 @@ async def run_post_connect_setup(radio_manager) -> None:
 
 async def prepare_connected_radio(radio_manager, *, broadcast_on_success: bool = True) -> bool:
     """Finish setup for an already-connected radio and optionally broadcast health."""
+    from app.radio import RadioRebootingError
     from app.websocket import broadcast_error, broadcast_health
 
     if not radio_manager.connection_desired:
@@ -280,6 +281,12 @@ async def prepare_connected_radio(radio_manager, *, broadcast_on_success: bool =
         try:
             await radio_manager.post_connect_setup()
             break
+        except RadioRebootingError:
+            # Drop the transport, or the library would reconnect it by itself and
+            # skip the setup. The connection monitor picks it up from here.
+            logger.info("Radio is rebooting; setup continues when it is back")
+            await radio_manager.disconnect()
+            return False
         except TimeoutError as exc:
             if attempt < POST_CONNECT_SETUP_MAX_ATTEMPTS:
                 logger.warning(

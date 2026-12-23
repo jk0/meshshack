@@ -33,6 +33,7 @@ interface UseUnreadCountsResult {
   unreadLastReadAts: Record<string, number | null>;
   /** stateKey -> id of the oldest unread message, for placing the unread divider. */
   firstUnreadIds: Record<string, number | null>;
+  openedUnread: OpenedUnread | null;
   recordMessageEvent: (args: {
     msg: Message;
     activeConversation: boolean;
@@ -53,6 +54,13 @@ interface UseUnreadCountsResult {
   markConversationRead: (type: 'channel' | 'contact', id: string) => void;
 }
 
+/** Where the unreads of a conversation begin, as of the moment it was opened. */
+export interface OpenedUnread {
+  stateKey: string;
+  messageId: number | null;
+  lastReadAt: number | null;
+}
+
 export function useUnreadCounts(
   channels: Channel[],
   contacts: Contact[],
@@ -65,6 +73,11 @@ export function useUnreadCounts(
   const [lastMessageTimes, setLastMessageTimes] = useState<ConversationTimes>(getLastMessageTimes);
   const [unreadLastReadAts, setUnreadLastReadAts] = useState<Record<string, number | null>>({});
   const [firstUnreadIds, setFirstUnreadIds] = useState<Record<string, number | null>>({});
+
+  // The conversation that was already open when the first unreads arrived, if it
+  // had any. Its count is never shown, but it still gets an unread divider.
+  const [openedUnread, setOpenedUnread] = useState<OpenedUnread | null>(null);
+  const firstUnreadsAppliedRef = useRef(false);
 
   // Track active conversation via ref so applyUnreads can filter without
   // destabilizing the callback chain (avoids re-creating fetchUnreads on
@@ -87,6 +100,17 @@ export function useUnreadCounts(
     // A conversation marked unread by hand keeps its server count while open,
     // and so does one that is open in a page nobody is looking at.
     const activeKey = viewedKey !== keepUnreadKeyRef.current && isPageInView() ? viewedKey : null;
+
+    if (!firstUnreadsAppliedRef.current) {
+      firstUnreadsAppliedRef.current = true;
+      if (activeKey && data.counts[activeKey] > 0) {
+        setOpenedUnread({
+          stateKey: activeKey,
+          messageId: data.first_unread_ids?.[activeKey] ?? null,
+          lastReadAt: data.last_read_ats[activeKey] ?? null,
+        });
+      }
+    }
 
     if (activeKey) {
       const counts = { ...data.counts };
@@ -552,6 +576,7 @@ export function useUnreadCounts(
     lastMessageTimes,
     unreadLastReadAts,
     firstUnreadIds,
+    openedUnread,
     recordMessageEvent,
     renameConversationState,
     removeConversationState,

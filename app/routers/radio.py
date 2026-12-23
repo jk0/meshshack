@@ -3,6 +3,7 @@ import logging
 import random
 import time
 from contextlib import suppress
+from functools import partial
 from typing import Literal, TypeAlias
 
 from fastapi import APIRouter, HTTPException
@@ -394,7 +395,8 @@ async def update_radio_config(update: RadioConfigUpdate) -> RadioConfigResponse:
                 update,
                 path_hash_mode_supported=radio_manager.path_hash_mode_supported,
                 set_path_hash_mode=lambda mode: setattr(radio_manager, "path_hash_mode", mode),
-                sync_radio_time_fn=sync_radio_time,
+                # The response still reads the radio, so no clock reboot here.
+                sync_radio_time_fn=partial(sync_radio_time, allow_reboot=False),
             )
         except PathHashModeUnsupportedError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

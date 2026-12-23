@@ -418,6 +418,9 @@ export function useConversationMessages(
   // scroll event would see the same oldest message and request the same page.
   const olderFetchedFromRef = useRef<Message[] | null>(null);
   const loadingNewerRef = useRef(false);
+  // Messages for the open conversation that came in while a newer page was
+  // loading. If that page turns out to be the last one, they belong after it.
+  const liveDuringNewerRef = useRef<Message[]>([]);
   const hasOlderMessagesRef = useRef(false);
   const hasNewerMessagesRef = useRef(false);
   const prevConversationIdRef = useRef<string | null>(null);
@@ -647,6 +650,7 @@ export function useConversationMessages(
     if (!newestMessage) return;
 
     loadingNewerRef.current = true;
+    liveDuringNewerRef.current = [];
     setLoadingNewer(true);
     const controller = new AbortController();
     newerAbortControllerRef.current = controller;
@@ -664,10 +668,12 @@ export function useConversationMessages(
 
       if (controller.signal.aborted || fetchingConversationIdRef.current !== conversationId) return;
 
-      const dataWithPendingAck = data.map((msg) => applyPendingAck(msg));
-      const newMessages = dataWithPendingAck.filter(
-        (msg) => !seenMessageContent.current.has(getMessageContentKey(msg))
-      );
+      const stillHasNewerMessages = data.length >= MESSAGE_PAGE_SIZE;
+      // After a full page, the next one brings them.
+      const live = stillHasNewerMessages ? [] : liveDuringNewerRef.current;
+      const newMessages = appendUniqueMessages(data, live)
+        .map((msg) => applyPendingAck(msg))
+        .filter((msg) => !seenMessageContent.current.has(getMessageContentKey(msg)));
 
       if (newMessages.length > 0) {
         setMessages((prev) => [...prev, ...newMessages]);
@@ -675,7 +681,8 @@ export function useConversationMessages(
           seenMessageContent.current.add(getMessageContentKey(msg));
         }
       }
-      const stillHasNewerMessages = dataWithPendingAck.length >= MESSAGE_PAGE_SIZE;
+      // Right away: a message arriving before the next render is appended.
+      hasNewerMessagesRef.current = stillHasNewerMessages;
       setHasNewerMessages(stillHasNewerMessages);
       if (!stillHasNewerMessages && pendingReconnectReconcileRef.current) {
         pendingReconnectReconcileRef.current = false;
@@ -935,22 +942,22 @@ export function useConversationMessages(
 
   const observeMessage = useCallback(
     (msg: Message): { added: boolean; activeConversation: boolean } => {
-      const msgWithPendingAck = applyPendingAck(msg);
-      const activeConversationMessage = isActiveConversationMessage(
-        activeConversation,
-        msgWithPendingAck
-      );
-
-      if (activeConversationMessage) {
+      if (isActiveConversationMessage(activeConversation, msg)) {
         if (hasNewerMessagesRef.current) {
-          return { added: false, activeConversation: true };
+          // Any buffered ACK stays buffered until the message is loaded.
+          if (!loadingNewerRef.current) return { added: false, activeConversation: true };
+          const contentKey = getMessageContentKey(msg);
+          const isNew =
+            !seenMessageContent.current.has(contentKey) &&
+            !liveDuringNewerRef.current.some((m) => getMessageContentKey(m) === contentKey);
+          if (isNew) liveDuringNewerRef.current.push(msg);
+          return { added: isNew, activeConversation: true };
         }
 
-        return {
-          added: appendActiveMessageIfNew(msgWithPendingAck),
-          activeConversation: true,
-        };
+        return { added: appendActiveMessageIfNew(msg), activeConversation: true };
       }
+
+      const msgWithPendingAck = applyPendingAck(msg);
 
       return {
         added: conversationMessageCache.addMessage(
@@ -975,6 +982,7 @@ export function useConversationMessages(
   // echo of a deleted message is not shown again.
   const removeMessage = useCallback(
     (messageId: number) => {
+      liveDuringNewerRef.current = liveDuringNewerRef.current.filter((m) => m.id !== messageId);
       setMessages((prev) =>
         prev.some((m) => m.id === messageId) ? prev.filter((m) => m.id !== messageId) : prev
       );
@@ -996,6 +1004,9 @@ export function useConversationMessages(
       const conversation = activeConversationRef.current;
       if (!isMessageConversation(conversation)) return;
 
+      liveDuringNewerRef.current = liveDuringNewerRef.current.filter(
+        (msg) => !isMessageBlocked(msg, blockedKeys, blockedNames)
+      );
       const visible = messagesRef.current.filter(
         (msg) => !isMessageBlocked(msg, blockedKeys, blockedNames)
       );
