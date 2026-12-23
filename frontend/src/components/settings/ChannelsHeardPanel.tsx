@@ -17,7 +17,7 @@ function errorText(err: unknown): string {
 }
 
 /** Open and hashtag channels heard, added here or not, with a button to add one. */
-export function ChannelsHeardPanel({ onOpenFinder }: { onOpenFinder?: () => void }) {
+export function ChannelsHeardPanel() {
   const [data, setData] = useState<HeardChannels | null>(null);
   const [failed, setFailed] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -201,18 +201,6 @@ export function ChannelsHeardPanel({ onOpenFinder }: { onOpenFinder?: () => void
               Try
             </Button>
           </div>
-          {/* The finder runs on the graphics card, which not every browser offers. */}
-          {onOpenFinder && 'gpu' in navigator && (
-            <div className="space-y-1 pt-1">
-              <Button type="button" variant="outline" size="sm" onClick={onOpenFinder}>
-                Search harder
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                Opens the Channel Finder, which tries combinations of letters and numbers on packets
-                that arrive while it is open, and adds the channels it finds.
-              </p>
-            </div>
-          )}
         </form>
       )}
     </div>

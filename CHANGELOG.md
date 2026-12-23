@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-* Misc: the Channel Finder moved from the sidebar to "Channels heard" in Settings > Statistics, behind "Search harder". That list finds most channels by itself; the finder also tries combinations of letters and numbers. Closing it stops the search
+* Misc: the Channel Finder is gone. It only tried packets that came in while you kept it open. "Channels heard" in Settings > Statistics goes through the last 7 days by itself
 
 ## [3.31.0+jk0.25] - 2026-12-22
 

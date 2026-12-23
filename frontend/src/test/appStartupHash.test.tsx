@@ -114,10 +114,6 @@ vi.mock('../components/VisualizerView', () => ({
   VisualizerView: () => null,
 }));
 
-vi.mock('../components/CrackerPanel', () => ({
-  CrackerPanel: () => null,
-}));
-
 vi.mock('../components/ui/sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SheetContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

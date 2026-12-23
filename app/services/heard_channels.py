@@ -10,7 +10,7 @@ Works on packets already stored, and sends nothing over the radio. Results are
 kept in memory and worked out again after a restart.
 
 ``app/channel_words.txt.gz`` is the English word list of the MIT-licensed
-npm package meshcore-hashtag-cracker, which the Channel Finder also uses.
+npm package meshcore-hashtag-cracker (see ``app/channel_words.LICENSE``).
 """
 
 import asyncio

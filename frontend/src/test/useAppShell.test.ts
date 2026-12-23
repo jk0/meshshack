@@ -126,16 +126,4 @@ describe('useAppShell', () => {
       expect(result.current.showSettings).toBe(false);
     });
   });
-
-  it('toggles the cracker shell without affecting sidebar state', () => {
-    const { result } = renderHook(() => useAppShell());
-
-    act(() => {
-      result.current.setSidebarOpen(true);
-      result.current.handleToggleCracker();
-    });
-
-    expect(result.current.showCracker).toBe(true);
-    expect(result.current.sidebarOpen).toBe(true);
-  });
 });

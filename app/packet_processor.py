@@ -428,7 +428,6 @@ async def process_raw_packet(
                 logger.debug("Buffered/ignored standalone ACK %s from raw packet", ack_code)
 
     # Always broadcast raw packet for the packet feed UI (even duplicates)
-    # This enables the frontend cracker to see all incoming packets in real-time
     broadcast_payload = RawPacketBroadcast(
         id=packet_id,
         observation_id=observation_id,

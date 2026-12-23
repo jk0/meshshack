@@ -15,7 +15,6 @@ function props(overrides: Partial<ComponentProps<typeof AppShell>> = {}) {
     showSettings: false,
     settingsSection: 'radio' as const,
     sidebarOpen: false,
-    showCracker: false,
     contactInfoOpen: false,
     channelInfoOpen: false,
     onSettingsSectionChange: vi.fn(),
@@ -26,7 +25,6 @@ function props(overrides: Partial<ComponentProps<typeof AppShell>> = {}) {
     conversationPane: <div>conversation-slot</div>,
     searchView: <div>search-slot</div>,
     settingsView: <div>settings-slot</div>,
-    crackerPanel: <div>cracker-slot</div>,
     contactInfoPane: <div>contact-info-slot</div>,
     channelInfoPane: <div>channel-info-slot</div>,
     children: <div>modal-child</div>,
@@ -40,7 +38,7 @@ describe('AppShell', () => {
     for (const text of ['status-slot', 'sidebar-slot', 'conversation-slot', 'modal-child']) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
-    for (const text of ['search-slot', 'settings-slot', 'cracker-slot', 'contact-info-slot']) {
+    for (const text of ['search-slot', 'settings-slot', 'contact-info-slot']) {
       expect(screen.queryByText(text)).not.toBeInTheDocument();
     }
   });

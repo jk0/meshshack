@@ -36,7 +36,6 @@ interface AppShellProps {
   showSettings: boolean;
   settingsSection: SettingsSection;
   sidebarOpen: boolean;
-  showCracker: boolean;
   contactInfoOpen: boolean;
   channelInfoOpen: boolean;
   onSettingsSectionChange: (section: SettingsSection) => void;
@@ -47,7 +46,6 @@ interface AppShellProps {
   conversationPane: ReactNode;
   searchView: ReactNode;
   settingsView: ReactNode;
-  crackerPanel: ReactNode;
   contactInfoPane: ReactNode;
   channelInfoPane: ReactNode;
   /** Modals and other overlays, rendered as-is. */
@@ -60,7 +58,6 @@ export function AppShell({
   showSettings,
   settingsSection,
   sidebarOpen,
-  showCracker,
   contactInfoOpen,
   channelInfoOpen,
   onSettingsSectionChange,
@@ -71,7 +68,6 @@ export function AppShell({
   conversationPane,
   searchView,
   settingsView,
-  crackerPanel,
   contactInfoPane,
   channelInfoPane,
   children,
@@ -96,7 +92,6 @@ export function AppShell({
 
   const searchActive = activeConversation?.type === 'search';
   const searchMounted = useMountedOnce(searchActive);
-  const crackerMounted = useMountedOnce(showCracker);
   const contactInfoMounted = useMountedOnce(contactInfoOpen);
   const channelInfoMounted = useMountedOnce(channelInfoOpen);
 
@@ -273,25 +268,6 @@ export function AppShell({
             </div>
           )}
         </main>
-      </div>
-
-      <div
-        className={cn(
-          'border-t border-border bg-background transition-all duration-200 overflow-hidden',
-          showCracker ? 'h-[275px]' : 'h-0'
-        )}
-      >
-        {crackerMounted && (
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                Loading channel finder...
-              </div>
-            }
-          >
-            {crackerPanel}
-          </Suspense>
-        )}
       </div>
 
       {children}

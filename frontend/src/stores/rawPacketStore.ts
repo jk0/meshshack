@@ -15,7 +15,7 @@ import {
  * conversations with a lot of history.
  *
  * The stream lives here instead, outside React, so only the views that actually read
- * packets (map, visualizer, raw feed, cracker) re-render when one arrives.
+ * packets (map, visualizer, raw feed) re-render when one arrives.
  */
 
 export const MAX_RAW_PACKETS = 500;

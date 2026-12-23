@@ -50,8 +50,6 @@ interface SettingsModalBaseProps {
   onHealthRefresh: () => Promise<void>;
   onRefreshAppSettings: () => Promise<void>;
   onLocalLabelChange?: (label: LocalLabel) => void;
-  /** Absent while the Channel Finder is open. */
-  onOpenChannelFinder?: () => void;
   blockedKeys?: string[];
   blockedNames?: string[];
   onToggleBlockedKey?: (key: string) => void;
@@ -95,7 +93,6 @@ export function SettingsModal(props: SettingsModalProps) {
     onHealthRefresh,
     onRefreshAppSettings,
     onLocalLabelChange,
-    onOpenChannelFinder,
     blockedKeys,
     blockedNames,
     onToggleBlockedKey,
@@ -349,10 +346,7 @@ export function SettingsModal(props: SettingsModalProps) {
         <section className={sectionWrapperClass}>
           {renderSectionHeader('statistics')}
           {isSectionVisible('statistics') && (
-            <SettingsStatisticsSection
-              className={sectionContentClass}
-              onOpenChannelFinder={onOpenChannelFinder}
-            />
+            <SettingsStatisticsSection className={sectionContentClass} />
           )}
         </section>
       )}

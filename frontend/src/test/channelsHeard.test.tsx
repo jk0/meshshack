@@ -55,24 +55,6 @@ describe('ChannelsHeardPanel', () => {
     );
   });
 
-  it('offers the Channel Finder only where the browser can run it', async () => {
-    const open = vi.fn();
-    const { unmount } = render(<ChannelsHeardPanel onOpenFinder={open} />);
-    await screen.findByText('Added');
-    expect(screen.queryByRole('button', { name: 'Search harder' })).toBeNull();
-    unmount();
-
-    Object.defineProperty(navigator, 'gpu', { value: {}, configurable: true });
-    try {
-      render(<ChannelsHeardPanel onOpenFinder={open} />);
-      fireEvent.click(await screen.findByRole('button', { name: 'Search harder' }));
-      expect(open).toHaveBeenCalledOnce();
-      expect(api.tryChannelName).not.toHaveBeenCalled();
-    } finally {
-      Reflect.deleteProperty(navigator, 'gpu');
-    }
-  });
-
   it('tries a name on the packets without one', async () => {
     vi.mocked(api.tryChannelName).mockResolvedValue({ name: '#mke', packets: 0 });
     render(<ChannelsHeardPanel />);

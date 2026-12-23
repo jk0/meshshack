@@ -13,7 +13,6 @@ Keep it aligned with `frontend/src` source code.
 - Sonner (toasts)
 - Leaflet / react-leaflet (map)
 - `@michaelhart/meshcore-decoder` installed via npm alias to `meshcore-decoder-multibyte-patch`
-- `meshcore-hashtag-cracker` + `nosleep.js` (channel cracker)
 - Multibyte-aware decoder build published as `meshcore-decoder-multibyte-patch`
 
 ## Code Ethos
@@ -57,7 +56,7 @@ frontend/src/
 │   ├── useConversationMessages.ts  # Conversation timeline loading, cache restore, jump-target loading, pagination, dedup, pending ACK buffering
 │   ├── useUnreadCounts.ts          # Unread counters, mentions, recent-sort timestamps
 │   ├── useRealtimeAppState.ts      # WebSocket event application and reconnect recovery
-│   ├── useAppShell.ts              # App-shell view state (settings/sidebar/modals/cracker)
+│   ├── useAppShell.ts              # App-shell view state (settings/sidebar/modals)
 │   ├── useRepeaterDashboard.ts      # Repeater dashboard state (login, panes, console, retries)
 │   ├── useRadioControl.ts          # Radio health/config state, reconnection, mesh discovery sweeps
 │   ├── useAppSettings.ts           # Settings, favorites, preferences migration
@@ -135,7 +134,6 @@ frontend/src/
 │   ├── PacketVisualizer3D.tsx
 │   ├── PathModal.tsx
 │   ├── PathRouteMap.tsx
-│   ├── CrackerPanel.tsx        # Channel Finder; opened by Search harder in ChannelsHeardPanel
 │   ├── BotCodeEditor.tsx
 │   ├── ContactAvatar.tsx
 │   ├── ContactInfoPane.tsx     # Contact detail sheet (stats, name history, paths)
@@ -244,15 +242,15 @@ frontend/src/
 
 ### State ownership
 
-`App.tsx` wires the hook layer and renders every pane itself (status bar, sidebar, conversation pane, search, settings, cracker, info panes, modals), handing them to `AppShell` as element slots. `AppShell.tsx` owns layout only and never sees pane props:
+`App.tsx` wires the hook layer and renders every pane itself (status bar, sidebar, conversation pane, search, settings, info panes, modals), handing them to `AppShell` as element slots. `AppShell.tsx` owns layout only and never sees pane props:
 - local label banner
 - desktop/mobile sidebar container and swipe gestures; settings nav replaces the sidebar in settings mode
 - search/settings surface switching
-- mount-on-first-use gating for the lazy panes (search, cracker, info panes), kept mounted afterwards
+- mount-on-first-use gating for the lazy panes (search, info panes), kept mounted afterwards
 - toast offset measuring
 
 High-level state is delegated to hooks:
-- `useAppShell`: app-shell view state (settings section, sidebar, cracker, new-message modal)
+- `useAppShell`: app-shell view state (settings section, sidebar, new-message modal)
 - `useRadioControl`: radio config state, reconnect/reboot polling; writes health to `stores/healthStore.ts`
 - `useAppSettings`: settings CRUD, favorites, preferences migration
 - Settings and radio config refreshes go through `keepUnchanged` (`utils/keepUnchanged.ts`): values that did not change keep their identity. A settings form resets each draft in its own effect on its own setting, never on the whole `appSettings`, or a save elsewhere wipes what is being typed.
@@ -272,7 +270,7 @@ High-level state is delegated to hooks:
 
 `Sidebar` is memoized, so App keeps its props stable: list fallbacks use the module-level `NO_STRINGS` instead of a fresh `[]`.
 
-**The overheard packet stream is the one piece of app state that deliberately does not live in React.** It is held in `stores/rawPacketStore.ts` and read through `useSyncExternalStore`, because it updates several times a second with every packet the node hears — far more often than anything else — and only four surfaces consume it (`MapView`, `VisualizerView`, `RawPacketFeedView`, `CrackerPanel`). Held in `App` state it re-rendered the entire tree, including `MessageList`, which is neither memoized nor cheap on a long history.
+**The overheard packet stream is the one piece of app state that deliberately does not live in React.** It is held in `stores/rawPacketStore.ts` and read through `useSyncExternalStore`, because it updates several times a second with every packet the node hears — far more often than anything else — and only three surfaces consume it (`MapView`, `VisualizerView`, `RawPacketFeedView`). Held in `App` state it re-rendered the entire tree, including `MessageList`, which is neither memoized nor cheap on a long history.
 
 That gives the store a load-bearing invariant: **no ancestor of `MessageList` may call `useRawPackets()` / `useRawPacketStatsSession()`.** Nothing about the prop signatures enforces it — an innocuous-looking subscription added to `App`, `AppShell`, or `ConversationPane` silently restores the original slowdown. `src/test/appPacketIsolation.test.tsx` pins it by mounting the real ancestor chain and asserting `MessageList` does not re-render when packets arrive; it carries a negative control so the assertion cannot pass vacuously. Reach for packets in a new view by subscribing in that view, never by lifting them up.
 
@@ -500,7 +498,7 @@ The `SearchView` component (`components/SearchView.tsx`) provides full-text sear
 
 - **State**: `targetMessageId` is shared between `useConversationNavigation` and `useConversationMessages`. When a search result is clicked, `handleNavigateToMessage` sets the target ID and switches to the target conversation.
 - **Same-conversation clear**: when `targetMessageId` is cleared after the target is reached, the hook preserves the around-loaded mid-history view instead of replacing it with the latest page.
-- **Persistence**: `SearchView` stays mounted after first open using the same `hidden` class pattern as `CrackerPanel`, preserving search state when navigating to results.
+- **Persistence**: `SearchView` stays mounted after first open and is only hidden, preserving search state when navigating to results.
 - **Jump-to-message**: `useConversationMessages` handles optional `targetMessageId` by calling `api.getMessagesAround()` instead of the normal latest-page fetch, loading context around the target message. `MessageList` resolves the target to an index and calls `virtualizer.scrollToIndex(...)`, then applies a `message-highlight` CSS animation. A pending target suppresses the bottom-pin (see Virtualization below), since the around-load clears the list first and would otherwise be yanked to the newest message.
 - **Bidirectional pagination**: After jumping mid-history, `hasNewerMessages` enables forward pagination via `fetchNewerMessages`. The scroll-to-bottom button calls `jumpToBottom` (re-fetches latest page) instead of just scrolling.
 - **WS message suppression**: When `hasNewerMessages` is true, incoming WS messages for the active conversation are not added to the message list (the user is viewing historical context, not the latest page).

@@ -93,6 +93,18 @@ frontend_licenses() {
     echo "## Frontend (npm) Dependencies"
     echo
     frontend_licenses
+    echo "## Bundled Data"
+    echo
+    echo "### Word list (app/channel_words.txt.gz), from meshcore-hashtag-cracker — MIT"
+    echo
+    echo "<details>"
+    echo "<summary>Full license text</summary>"
+    echo
+    echo '```'
+    cat "$REPO_ROOT/app/channel_words.LICENSE"
+    echo '```'
+    echo
+    echo "</details>"
 } > "$OUT"
 
 echo "Wrote $OUT" >&2

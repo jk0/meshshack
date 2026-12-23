@@ -43,9 +43,6 @@ Ancillary AGENTS.md files which should generally not be reviewed unless specific
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────────┐ │
 │  │ StatusBar│  │ Sidebar  │  │MessageList│  │  MessageInput   │ │
 │  └──────────┘  └──────────┘  └──────────┘  └──────────────────┘ │
-│  ┌────────────────────────────────────────────────────────────┐ │
-│  │      CrackerPanel (global collapsible, WebGPU cracking)    │ │
-│  └────────────────────────────────────────────────────────────┘ │
 │                           │                                     │
 │                    useWebSocket ←──── Real-time updates         │
 │                           │                                     │
@@ -81,7 +78,6 @@ Ancillary AGENTS.md files which should generally not be reviewed unless specific
 - Outgoing DMs are stored as plaintext by the send endpoint — no decryption needed
 
 **Secondary:**
-- Channel key cracker (WebGPU brute-force)
 - Repeater management (telemetry, CLI commands, ACL)
 
 **Tertiary (best-effort, quality-of-life):**
@@ -219,7 +215,6 @@ This message-layer echo/path handling is independent of raw-packet storage dedup
 │   │   ├── api.ts          # REST client
 │   │   ├── useWebSocket.ts # WebSocket hook
 │   │   └── components/
-│   │       ├── CrackerPanel.tsx  # WebGPU key cracking
 │   │       ├── MapView.tsx       # Leaflet map showing node locations
 │   │       └── ...
 │   └── vite.config.ts

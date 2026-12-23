@@ -10,7 +10,6 @@ interface UseAppShellResult {
   showSettings: boolean;
   settingsSection: SettingsSection;
   sidebarOpen: boolean;
-  showCracker: boolean;
   localLabel: LocalLabel;
   setSettingsSection: (section: SettingsSection) => void;
   setSidebarOpen: (open: boolean) => void;
@@ -19,7 +18,6 @@ interface UseAppShellResult {
   handleToggleSettingsView: () => void;
   handleOpenNewMessage: () => void;
   handleCloseNewMessage: () => void;
-  handleToggleCracker: () => void;
 }
 
 export function useAppShell(): UseAppShellResult {
@@ -30,7 +28,6 @@ export function useAppShell(): UseAppShellResult {
     () => initialSettingsSection ?? 'radio'
   );
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showCracker, setShowCracker] = useState(false);
   const [localLabel, setLocalLabel] = useState(getLocalLabel);
   usePreferenceSync(() => setLocalLabel(getLocalLabel()), LOCAL_LABEL_KEY);
   const previousHashRef = useRef('');
@@ -109,16 +106,11 @@ export function useAppShell(): UseAppShellResult {
     setShowNewMessage(false);
   }, []);
 
-  const handleToggleCracker = useCallback(() => {
-    setShowCracker((prev) => !prev);
-  }, []);
-
   return {
     showNewMessage,
     showSettings,
     settingsSection,
     sidebarOpen,
-    showCracker,
     localLabel,
     setSettingsSection,
     setSidebarOpen,
@@ -127,6 +119,5 @@ export function useAppShell(): UseAppShellResult {
     handleToggleSettingsView,
     handleOpenNewMessage,
     handleCloseNewMessage,
-    handleToggleCracker,
   };
 }

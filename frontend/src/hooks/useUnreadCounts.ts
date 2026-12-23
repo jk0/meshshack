@@ -140,8 +140,8 @@ export function useUnreadCounts(
 
   // On mount, consume the prefetched promise (started in index.html before
   // React loaded) or fall back to a fresh fetch.
-  // Re-fetch when channel/contact count changes mid-session (new sync, cracker
-  // channel created, etc.). The counts seen once both startup loads finish are
+  // Re-fetch when channel/contact count changes mid-session (new sync,
+  // channel added, etc.). The counts seen once both startup loads finish are
   // the baseline: the lists filling in at startup are not a change, and
   // re-fetching for them tripled the startup unreads (and mark-read) requests.
   // After that, any count change triggers a refresh, even if the other

@@ -56,9 +56,6 @@ import { getContactDisplayName } from './utils/pubkey';
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
 );
-const CrackerPanel = lazy(() =>
-  import('./components/CrackerPanel').then((m) => ({ default: m.CrackerPanel }))
-);
 const SearchView = lazy(() =>
   import('./components/SearchView').then((m) => ({ default: m.SearchView }))
 );
@@ -145,7 +142,6 @@ export function App() {
     showSettings,
     settingsSection,
     sidebarOpen,
-    showCracker,
     localLabel,
     setSettingsSection,
     setSidebarOpen,
@@ -154,7 +150,6 @@ export function App() {
     handleToggleSettingsView,
     handleOpenNewMessage: openNewMessageModal,
     handleCloseNewMessage: closeNewMessageModal,
-    handleToggleCracker,
   } = useAppShell();
 
   // Shared refs between useConversationRouter and useContactsAndChannels
@@ -610,22 +605,6 @@ export function App() {
     [handleSendMessage, removeMessage]
   );
 
-  const handleCreateCrackedChannel = useCallback(
-    async (name: string, key: string) => {
-      const created = await api.createChannel(name, key);
-      const updatedChannels = await api.getChannels();
-      setChannels(updatedChannels);
-      await api.decryptHistoricalPackets({
-        key_type: 'channel',
-        channel_key: created.key,
-      });
-      void fetchUndecryptedCount().catch((error) => {
-        console.error('Failed to refresh undecrypted count after cracked channel create:', error);
-      });
-    },
-    [fetchUndecryptedCount, setChannels]
-  );
-
   const handleRepeaterAutoLogin = useCallback(
     (publicKey: string, displayName: string) => {
       handleSelectConversationWithTargetReset({
@@ -807,7 +786,6 @@ export function App() {
       showSettings={showSettings}
       settingsSection={settingsSection}
       sidebarOpen={sidebarOpen}
-      showCracker={showCracker}
       contactInfoOpen={infoPaneContactKey !== null}
       channelInfoOpen={infoPaneChannelKey !== null}
       onSettingsSectionChange={setSettingsSection}
@@ -1014,15 +992,6 @@ export function App() {
           desktopSection={settingsSection}
           onClose={handleCloseSettingsView}
           onLocalLabelChange={setLocalLabel}
-          onOpenChannelFinder={showCracker ? undefined : handleToggleCracker}
-        />
-      }
-      crackerPanel={
-        <CrackerPanel
-          channels={channels}
-          onChannelCreate={handleCreateCrackedChannel}
-          visible={showCracker}
-          onClose={handleToggleCracker}
         />
       }
       contactInfoPane={
