@@ -135,7 +135,7 @@ frontend/src/
 │   ├── PacketVisualizer3D.tsx
 │   ├── PathModal.tsx
 │   ├── PathRouteMap.tsx
-│   ├── CrackerPanel.tsx
+│   ├── CrackerPanel.tsx        # Channel Finder; opened by Search harder in ChannelsHeardPanel
 │   ├── BotCodeEditor.tsx
 │   ├── ContactAvatar.tsx
 │   ├── ContactInfoPane.tsx     # Contact detail sheet (stats, name history, paths)

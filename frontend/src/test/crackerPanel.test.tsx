@@ -45,7 +45,9 @@ describe('CrackerPanel', () => {
   });
 
   it('allows clearing max length while editing', async () => {
-    render(<CrackerPanel channels={[]} onChannelCreate={vi.fn()} visible={false} />);
+    render(
+      <CrackerPanel channels={[]} onChannelCreate={vi.fn()} onClose={vi.fn()} visible={false} />
+    );
 
     await waitFor(() => {
       expect(mockedApi.getUndecryptedPacketCount).toHaveBeenCalled();
@@ -55,6 +57,13 @@ describe('CrackerPanel', () => {
     fireEvent.change(maxLengthInput, { target: { value: '' } });
 
     expect(maxLengthInput.value).toBe('');
+  });
+
+  it('can be closed', () => {
+    const onClose = vi.fn();
+    render(<CrackerPanel channels={[]} onChannelCreate={vi.fn()} onClose={onClose} visible />);
+    fireEvent.click(screen.getByRole('button', { name: 'Close Channel Finder' }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('queues packets that arrive once the feed is full', async () => {
@@ -71,7 +80,9 @@ describe('CrackerPanel', () => {
       decrypted_info: null,
     });
     for (let id = 1; id <= MAX_RAW_PACKETS; id++) recordRawPacket(packet(id));
-    render(<CrackerPanel channels={[]} onChannelCreate={vi.fn()} visible={false} />);
+    render(
+      <CrackerPanel channels={[]} onChannelCreate={vi.fn()} onClose={vi.fn()} visible={false} />
+    );
     const pending = () => screen.getByText(/^Pending:/).textContent;
     await waitFor(() => expect(pending()).toBe(`Pending: ${MAX_RAW_PACKETS}`));
 

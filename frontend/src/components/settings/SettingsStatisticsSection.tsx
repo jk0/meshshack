@@ -256,7 +256,13 @@ function NoiseFloorChart({
   );
 }
 
-export function SettingsStatisticsSection({ className }: { className?: string }) {
+export function SettingsStatisticsSection({
+  className,
+  onOpenChannelFinder,
+}: {
+  className?: string;
+  onOpenChannelFinder?: () => void;
+}) {
   const [stats, setStats] = useState<StatisticsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
@@ -389,7 +395,7 @@ export function SettingsStatisticsSection({ className }: { className?: string })
 
           <div>
             <h3 className="text-base font-semibold tracking-tight mb-2">Channels heard</h3>
-            <ChannelsHeardPanel />
+            <ChannelsHeardPanel onOpenFinder={onOpenChannelFinder} />
           </div>
 
           <Separator />

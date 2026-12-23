@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSavedFlag, useSavedSetting } from '../hooks/useSavedSetting';
 import { GroupTextCracker, type ProgressReport } from 'meshcore-hashtag-cracker';
 import NoSleep from 'nosleep.js';
+import { X } from 'lucide-react';
 import type { RawPacket, Channel } from '../types';
 import { api } from '../api';
 import { toast } from './ui/sonner';
@@ -28,14 +29,15 @@ interface QueueItem {
 export interface CrackerPanelProps {
   channels: Channel[];
   onChannelCreate: (name: string, key: string) => Promise<void>;
-  onRunningChange?: (running: boolean) => void;
+  /** Hide the panel. The search is stopped first: hidden, nothing would show it runs. */
+  onClose: () => void;
   visible?: boolean;
 }
 
 export function CrackerPanel({
   channels,
   onChannelCreate,
-  onRunningChange,
+  onClose,
   visible = false,
 }: CrackerPanelProps) {
   const packets = useRawPackets();
@@ -206,11 +208,6 @@ export function CrackerPanel({
   useEffect(() => {
     decryptedIdsRef.current = new Set(packets.filter((p) => p.decrypted).map((p) => p.id));
   }, [packets]);
-
-  // Notify parent of running state changes
-  useEffect(() => {
-    onRunningChange?.(isRunning);
-  }, [isRunning, onRunningChange]);
 
   // Stats (cracking count is implicit - if progress is shown, we're cracking one)
   const pendingCount = Array.from(queue.values()).filter((q) => q.status === 'pending').length;
@@ -427,6 +424,21 @@ export function CrackerPanel({
 
   return (
     <div className="flex flex-col h-full p-3 gap-3 bg-background border-t border-border overflow-auto">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">Channel Finder</h2>
+        <button
+          type="button"
+          onClick={() => {
+            if (isRunning) handleStop();
+            onClose();
+          }}
+          className="tap-area rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Close Channel Finder"
+          title="Close"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <label htmlFor="cracker-max-length" className="text-sm text-muted-foreground">

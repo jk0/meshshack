@@ -1,3 +1,7 @@
+## [Unreleased]
+
+* Misc: the Channel Finder moved from the sidebar to "Channels heard" in Settings > Statistics, behind "Search harder". That list finds most channels by itself; the finder also tries combinations of letters and numbers. Closing it stops the search
+
 ## [3.31.0+jk0.25] - 2026-12-22
 
 * Bugfix: when a repeater stops answering because it no longer knows your login, RemoteTerm logs in again by itself and loads what you asked for, instead of leaving it to the Retry button. At most once every 5 minutes per repeater

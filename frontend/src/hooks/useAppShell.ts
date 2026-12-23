@@ -11,11 +11,9 @@ interface UseAppShellResult {
   settingsSection: SettingsSection;
   sidebarOpen: boolean;
   showCracker: boolean;
-  crackerRunning: boolean;
   localLabel: LocalLabel;
   setSettingsSection: (section: SettingsSection) => void;
   setSidebarOpen: (open: boolean) => void;
-  setCrackerRunning: (running: boolean) => void;
   setLocalLabel: (label: LocalLabel) => void;
   handleCloseSettingsView: () => void;
   handleToggleSettingsView: () => void;
@@ -33,7 +31,6 @@ export function useAppShell(): UseAppShellResult {
   );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showCracker, setShowCracker] = useState(false);
-  const [crackerRunning, setCrackerRunning] = useState(false);
   const [localLabel, setLocalLabel] = useState(getLocalLabel);
   usePreferenceSync(() => setLocalLabel(getLocalLabel()), LOCAL_LABEL_KEY);
   const previousHashRef = useRef('');
@@ -122,11 +119,9 @@ export function useAppShell(): UseAppShellResult {
     settingsSection,
     sidebarOpen,
     showCracker,
-    crackerRunning,
     localLabel,
     setSettingsSection,
     setSidebarOpen,
-    setCrackerRunning,
     setLocalLabel,
     handleCloseSettingsView,
     handleToggleSettingsView,

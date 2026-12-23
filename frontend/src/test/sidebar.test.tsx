@@ -82,9 +82,6 @@ function renderSidebar(overrides?: {
       lastMessageTimes={overrides?.lastMessageTimes ?? {}}
       unreadCounts={unreadCounts}
       mentions={overrides?.mentions ?? {}}
-      showCracker={false}
-      crackerRunning={false}
-      onToggleCracker={vi.fn()}
       onMarkAllRead={vi.fn()}
       isConversationNotificationsEnabled={overrides?.isConversationNotificationsEnabled}
     />
@@ -128,9 +125,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -200,9 +194,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{ [getStateKey('contact', alice.public_key)]: 3 }}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -229,9 +220,6 @@ describe('Sidebar section summaries', () => {
           lastMessageTimes={{}}
           unreadCounts={{ [roomKey]: 2 }}
           mentions={mentions}
-          showCracker={false}
-          crackerRunning={false}
-          onToggleCracker={vi.fn()}
           onMarkAllRead={vi.fn()}
         />
       );
@@ -340,9 +328,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -379,9 +364,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -450,9 +432,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -498,9 +477,6 @@ describe('Sidebar section summaries', () => {
       },
       unreadCounts: {},
       mentions: {},
-      showCracker: false,
-      crackerRunning: false,
-      onToggleCracker: vi.fn(),
       onMarkAllRead: vi.fn(),
     };
 
@@ -568,9 +544,6 @@ describe('Sidebar section summaries', () => {
         }}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -601,9 +574,6 @@ describe('Sidebar section summaries', () => {
         }}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -636,9 +606,6 @@ describe('Sidebar section summaries', () => {
           [getStateKey('contact', unreadOld.public_key)]: 3,
         }}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -684,9 +651,6 @@ describe('Sidebar section summaries', () => {
         }}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -725,9 +689,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -758,9 +719,6 @@ describe('Sidebar section summaries', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );
@@ -790,9 +748,6 @@ describe('Sidebar section summaries', () => {
       },
       unreadCounts: {},
       mentions: {},
-      showCracker: false,
-      crackerRunning: false,
-      onToggleCracker: vi.fn(),
       onMarkAllRead: vi.fn(),
     };
 
@@ -837,9 +792,6 @@ describe('Sidebar section summaries', () => {
       },
       unreadCounts: {},
       mentions: {},
-      showCracker: false,
-      crackerRunning: false,
-      onToggleCracker: vi.fn(),
       onMarkAllRead: vi.fn(),
     };
 
@@ -889,9 +841,6 @@ describe('Sidebar section summaries', () => {
         }}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );

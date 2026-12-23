@@ -46,9 +46,6 @@ const sidebarProps = {
   lastMessageTimes: {},
   unreadCounts: {},
   mentions: {},
-  showCracker: false,
-  crackerRunning: false,
-  onToggleCracker: noop,
   onMarkAllRead: noop,
 };
 

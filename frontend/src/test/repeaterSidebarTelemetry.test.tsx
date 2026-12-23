@@ -72,9 +72,6 @@ describe('Sidebar repeater telemetry', () => {
         lastMessageTimes={{}}
         unreadCounts={{}}
         mentions={{}}
-        showCracker={false}
-        crackerRunning={false}
-        onToggleCracker={vi.fn()}
         onMarkAllRead={vi.fn()}
       />
     );

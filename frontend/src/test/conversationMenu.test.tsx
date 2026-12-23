@@ -66,9 +66,6 @@ function setup({
       }}
       unreadCounts={unread}
       mentions={{}}
-      showCracker={false}
-      crackerRunning={false}
-      onToggleCracker={vi.fn()}
       onMarkAllRead={vi.fn()}
       menuActions={actions}
     />

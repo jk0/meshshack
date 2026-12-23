@@ -146,11 +146,9 @@ export function App() {
     settingsSection,
     sidebarOpen,
     showCracker,
-    crackerRunning,
     localLabel,
     setSettingsSection,
     setSidebarOpen,
-    setCrackerRunning,
     setLocalLabel,
     handleCloseSettingsView,
     handleToggleSettingsView,
@@ -834,9 +832,6 @@ export function App() {
           lastMessageTimes={lastMessageTimes}
           unreadCounts={unreadCounts}
           mentions={mentions}
-          showCracker={showCracker}
-          crackerRunning={crackerRunning}
-          onToggleCracker={handleToggleCracker}
           onMarkAllRead={markAllRead}
           isConversationNotificationsEnabled={isConversationNotificationsEnabled}
           blockedKeys={blockedKeys}
@@ -1019,6 +1014,7 @@ export function App() {
           desktopSection={settingsSection}
           onClose={handleCloseSettingsView}
           onLocalLabelChange={setLocalLabel}
+          onOpenChannelFinder={showCracker ? undefined : handleToggleCracker}
         />
       }
       crackerPanel={
@@ -1026,7 +1022,7 @@ export function App() {
           channels={channels}
           onChannelCreate={handleCreateCrackedChannel}
           visible={showCracker}
-          onRunningChange={setCrackerRunning}
+          onClose={handleToggleCracker}
         />
       }
       contactInfoPane={

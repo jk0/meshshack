@@ -9,7 +9,6 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronRight,
-  LockOpen,
   Logs,
   Map,
   Search as SearchIcon,
@@ -183,9 +182,6 @@ interface SidebarProps {
   unreadCounts: Record<string, number>;
   /** Tracks which conversations have unread messages that mention the user */
   mentions: Record<string, boolean>;
-  showCracker: boolean;
-  crackerRunning: boolean;
-  onToggleCracker: () => void;
   onMarkAllRead: () => void;
   isConversationNotificationsEnabled?: (type: 'channel' | 'contact', id: string) => boolean;
   blockedKeys?: string[];
@@ -221,9 +217,6 @@ export const Sidebar = memo(function Sidebar({
   lastMessageTimes,
   unreadCounts,
   mentions,
-  showCracker,
-  crackerRunning,
-  onToggleCracker,
   onMarkAllRead,
   isConversationNotificationsEnabled,
   blockedKeys = [],
@@ -969,25 +962,6 @@ export const Sidebar = memo(function Sidebar({
           label: 'Saved Messages',
           onClick: () =>
             handleSelectConversation({ type: 'saved', id: 'saved', name: 'Saved Messages' }),
-        }),
-        renderSidebarActionRow({
-          key: 'tool-cracker',
-          active: showCracker,
-          icon: <LockOpen className="h-4 w-4" />,
-          label: (
-            <>
-              {showCracker ? 'Hide' : 'Show'} Channel Finder
-              <span
-                className={cn(
-                  'ml-1 text-[0.6875rem]',
-                  crackerRunning ? 'text-primary' : 'text-muted-foreground'
-                )}
-              >
-                ({crackerRunning ? 'running' : 'idle'})
-              </span>
-            </>
-          ),
-          onClick: onToggleCracker,
         }),
       ]
     : [];
