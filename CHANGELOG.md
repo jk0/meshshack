@@ -1,4 +1,4 @@
-## [Unreleased]
+## [3.31.0+jk0.26] - 2026-12-22
 
 * Misc: the Channel Finder is gone. It only tried packets that came in while you kept it open. "Channels heard" in Settings > Statistics goes through the last 7 days by itself
 * Bugfix: a contact marked as a favorite on the radio itself stays out of your favorites once you remove it. It came back at the next sync
@@ -8,6 +8,7 @@
 * Bugfix: turning the quiet alert for favorites off, or giving it more hours, no longer says a silent contact was heard again
 * Bugfix: the automatic resend of a channel message keeps the region chosen for that message
 * Bugfix: a failed MQTT publish is one line in the log instead of a full error trace, and a late failure on an old connection no longer drops the new one
+* Misc: updated two packages of the web app with known security problems (es-toolkit, postcss-selector-parser)
 
 ## [3.31.0+jk0.25] - 2026-12-22
 
