@@ -1,3 +1,7 @@
+## [4.1.3] - 2026-12-22
+
+* Bugfix: on a phone, a chat you only touched while scrolling the sidebar no longer stays highlighted like the open one
+
 ## [4.1.2] - 2026-12-22
 
 * Bugfix: a message that arrives while you scroll down to the newest ones is no longer missing from the chat until it reloads

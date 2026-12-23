@@ -1251,12 +1251,13 @@ const MessageRow = memo(function MessageRow({
           </div>
         </div>
         {canReact && !reacting && (
+          // Not group-hover, which is for a mouse only: a tap shows this too.
           <button
             type="button"
             aria-label="React to this message"
             title="React"
             onClick={() => setReacting(true)}
-            className="reaction-picker-button self-center mx-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+            className="reaction-picker-button self-center mx-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [.group:hover_&]:opacity-100"
           >
             <Smile className="h-4 w-4" aria-hidden="true" />
           </button>

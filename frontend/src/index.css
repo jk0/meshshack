@@ -162,15 +162,24 @@
   transition: color 150ms ease;
 }
 
-.sidebar-action-row:hover .sidebar-tool-icon,
 .sidebar-action-row:focus-visible .sidebar-tool-icon {
   color: var(--sidebar-icon-hover-color);
   opacity: 1;
 }
 
-.sidebar-action-row:hover .sidebar-tool-label,
 .sidebar-action-row:focus-visible .sidebar-tool-label {
   color: var(--sidebar-label-hover-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-action-row:hover .sidebar-tool-icon {
+    color: var(--sidebar-icon-hover-color);
+    opacity: 1;
+  }
+
+  .sidebar-action-row:hover .sidebar-tool-label {
+    color: var(--sidebar-label-hover-color);
+  }
 }
 
 .sidebar-action-row[data-active='true'] .sidebar-tool-icon {
