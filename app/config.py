@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # is reachable only through that proxy.
     trust_forwarded_host: bool = False
     # Comma-separated host names (and optional :port) this server answers to,
-    # such as "godric.lan,192.168.1.10". Empty answers to any Host. Set it to
+    # such as "meshshack.lan,192.168.1.10". Empty answers to any Host. Set it to
     # stop DNS rebinding: a page on another site pointing its own name at this
     # server's address passes the same-origin check, because Origin and Host
     # then match.

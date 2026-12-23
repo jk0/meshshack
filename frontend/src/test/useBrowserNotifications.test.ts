@@ -152,16 +152,16 @@ describe('useBrowserNotifications', () => {
       type: 'PRIV',
       conversation_key: 'cc'.repeat(32),
       sender_key: '49'.repeat(32),
-      sender_name: 'KE4RNY Mobile',
+      sender_name: 'N0CALL Mobile',
       channel_name: null,
     };
 
     act(() => {
-      result.current.notifyIncomingMessage(post, { always: true, roomName: 'SW_Wisc Room' });
+      result.current.notifyIncomingMessage(post, { always: true, roomName: 'Valley Room' });
     });
 
-    expect(window.Notification).toHaveBeenCalledWith('New post in SW_Wisc Room', {
-      body: 'KE4RNY Mobile: hello room',
+    expect(window.Notification).toHaveBeenCalledWith('New post in Valley Room', {
+      body: 'N0CALL Mobile: hello room',
       icon: './favicon-256x256.png',
       tag: 'meshcore-message-42',
     });

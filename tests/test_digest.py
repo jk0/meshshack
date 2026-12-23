@@ -47,7 +47,7 @@ async def test_report_lists_what_changed(test_db):
     for i, age in enumerate((DAY, 2 * DAY, 3 * DAY, 9 * DAY)):
         await MessageRepository.create(
             msg_type="CHAN",
-            text="Al: @[KE4RNY] hi" if i == 0 else f"Al: hi {i}",
+            text="Al: @[N0CALL] hi" if i == 0 else f"Al: hi {i}",
             conversation_key=CHAN,
             sender_timestamp=NOW - age,
             received_at=NOW - age,
@@ -70,7 +70,7 @@ async def test_report_lists_what_changed(test_db):
     await _heard(same, "01", 60 * DAY, 60, 4)
     await _heard(same, "010203", 4 * DAY, 60, 4)
 
-    with patch("app.routers.messages.current_radio_name", return_value="KE4RNY"):
+    with patch("app.routers.messages.current_radio_name", return_value="N0CALL"):
         report = await compute_report(7, NOW)
 
     assert (report.channel_messages, report.channel_messages_before) == (3, 1)

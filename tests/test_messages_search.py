@@ -822,9 +822,9 @@ class TestMentionFilter:
     async def test_watch_words_ignore_the_sender_label(self, test_db):
         for i, (sender, text) in enumerate(
             [
-                ("KE4RNY Mobile", "KE4RNY Mobile: testing the net"),
-                ("Al", "Al: anyone hear KE4RNY Mobile?"),
-                ("KE4RNY Mobile", "KE4RNY Mobile: KE4RNY here"),
+                ("N0CALL Mobile", "N0CALL Mobile: testing the net"),
+                ("Al", "Al: anyone hear N0CALL Mobile?"),
+                ("N0CALL Mobile", "N0CALL Mobile: N0CALL here"),
             ]
         ):
             await MessageRepository.create(
@@ -836,8 +836,8 @@ class TestMentionFilter:
                 sender_name=sender,
             )
 
-        results = await MessageRepository.get_all(mention_name="KE4RNY", watch_words=["{name}"])
+        results = await MessageRepository.get_all(mention_name="N0CALL", watch_words=["{name}"])
         assert sorted(r.text for r in results) == [
-            "Al: anyone hear KE4RNY Mobile?",
-            "KE4RNY Mobile: KE4RNY here",
+            "Al: anyone hear N0CALL Mobile?",
+            "N0CALL Mobile: N0CALL here",
         ]

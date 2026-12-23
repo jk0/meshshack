@@ -22,7 +22,7 @@ describe('statistics extras', () => {
       nodes: [
         {
           public_key: 'aa'.repeat(32),
-          name: 'KE4RNY Repeater',
+          name: 'N0CALL Repeater',
           type: 2,
           last_heard: Math.floor(Date.now() / 1000) - 120,
           first_heard: null,
@@ -33,7 +33,7 @@ describe('statistics extras', () => {
       ],
     });
     render(<HeardDirectPanel />);
-    expect(await screen.findByText('KE4RNY Repeater')).toBeInTheDocument();
+    expect(await screen.findByText('N0CALL Repeater')).toBeInTheDocument();
     expect(screen.getByText('Repeater')).toBeInTheDocument();
     expect(screen.getByText('282')).toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe('statistics extras', () => {
       repeaters: [
         {
           prefix: '109219',
-          name: 'KE4RNY Repeater',
+          name: 'N0CALL Repeater',
           public_key: '109219' + '0'.repeat(58),
           recent_count: 10,
           recent_total: 20,
@@ -82,9 +82,9 @@ describe('statistics extras', () => {
       ],
     });
     render(<RepeaterHealthPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'KE4RNY Repeater' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'N0CALL Repeater' }));
     expect(
-      await screen.findByRole('img', { name: /KE4RNY Repeater: daily relay share/ })
+      await screen.findByRole('img', { name: /N0CALL Repeater: daily relay share/ })
     ).toBeInTheDocument();
     expect(api.getRepeaterRelayHistory).toHaveBeenCalledWith(
       '109219',

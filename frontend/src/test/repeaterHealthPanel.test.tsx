@@ -11,7 +11,7 @@ vi.mock('../api', () => ({
       repeaters: [
         {
           prefix: '5fefca',
-          name: 'ITDaemon_RPR',
+          name: 'Hilltop_RPR',
           public_key: '5fefca' + '00'.repeat(29),
           recent_count: 55,
           recent_total: 123,
@@ -40,7 +40,7 @@ describe('RepeaterHealthPanel', () => {
   it('shows usual and current share, and flags a repeater that dropped', async () => {
     render(<RepeaterHealthPanel />);
 
-    const row = (await screen.findByText('ITDaemon_RPR')).closest('tr')!;
+    const row = (await screen.findByText('Hilltop_RPR')).closest('tr')!;
     expect(row).toHaveTextContent('93%');
     expect(row).toHaveTextContent('45%');
     expect(row).toHaveTextContent('Much lower than usual');

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 @layer base {
-  /* The one look of the app. Its colors and fonts are those of jk0.org and postureradar.com. */
+  /* The one look of the app. */
   :root {
     color-scheme: dark;
     accent-color: hsl(var(--primary)); /* native checkboxes and sliders */

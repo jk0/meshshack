@@ -66,11 +66,11 @@ describe('messageContainsMention', () => {
 describe('messageContainsMention {name} watch words', () => {
   it('replaces {name} with the radio name', () => {
     const words = ['{name}', '{name} Mobile'];
-    expect(messageContainsMention('Al: KE4RNY around?', 'KE4RNY', words)).toBe(true);
-    expect(messageContainsMention('Al: heard ke4rny mobile', 'KE4RNY', ['{name} Mobile'])).toBe(
+    expect(messageContainsMention('Al: N0CALL around?', 'N0CALL', words)).toBe(true);
+    expect(messageContainsMention('Al: heard n0call mobile', 'N0CALL', ['{name} Mobile'])).toBe(
       true
     );
-    expect(messageContainsMention('Al: hello', 'KE4RNY', words)).toBe(false);
+    expect(messageContainsMention('Al: hello', 'N0CALL', words)).toBe(false);
   });
 
   it('skips {name} words while the name is unknown', () => {

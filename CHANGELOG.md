@@ -61,7 +61,7 @@
 
 ## [4.1.0] - 2026-12-22
 
-* Misc: MeshShack has its own look, in the colors and type of jk0.org and postureradar.com, with its own logo and icons. It replaces all color themes: the theme list in Settings and the light/dark button at the top are gone. To see the new icon on a phone's home screen, add the app again
+* Misc: MeshShack has its own look, with its own colors, type, logo and icons. It replaces all color themes: the theme list in Settings and the light/dark button at the top are gone. To see the new icon on a phone's home screen, add the app again
 * Bugfix: the dark map works again. Its provider, CARTO, now wants an API key and sent empty tiles; it is drawn from OpenStreetMap's tiles instead
 * Misc: maps are dark by default. The node map keeps the layer you picked, if you picked one
 
@@ -264,7 +264,7 @@
 
 * Feature: rooms have the notification bell, like channels and DMs, for desktop notifications and Web Push of every post. Posts arrive only while RemoteTerm is logged in to the room
 * Bugfix: every Web Push notification alerts. Pushes in one conversation replaced each other silently, so on macOS Safari only the first one showed a banner
-* Bugfix: mentions ignore the sender's own name, so a message from "KE4RNY Mobile" no longer counts as mentioning KE4RNY. Applies to badges, Mentions, Apprise, Web Push and desktop notifications
+* Bugfix: mentions ignore the sender's own name, so a message from "N0CALL Mobile" no longer counts as mentioning N0CALL. Applies to badges, Mentions, Apprise, Web Push and desktop notifications
 * Bugfix: while RemoteTerm restarts behind a proxy or tunnel, errors read "It may be restarting; try again in a moment" instead of showing the proxy's error page
 * Change: the watch word and keyword help no longer suggests {name} Mobile; {name} alone already catches it
 
@@ -276,7 +276,7 @@
 ## [3.31.0+jk0.3] - 2026-12-20
 
 * Feature: Web Push for mentions in any channel. A new switch under Watch Words sends a push notification when a channel message contains @[your name] or a watch word, also in channels without push turned on and in muted ones, so no external notification app is needed
-* Feature: watch words accept {name} for your radio's name. {name} on its own catches any message containing it, such as "KE4RNY Mobile", and it follows a rename
+* Feature: watch words accept {name} for your radio's name. {name} on its own catches any message containing it, such as "N0CALL Mobile", and it follows a rename
 * Feature: Apprise, Pushover and Pushbullet integrations have their own Keywords list for "Only channel messages that mention me", with {name} too
 
 ## [3.31.0+jk0.2] - 2026-12-20

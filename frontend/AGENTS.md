@@ -534,7 +534,7 @@ Do not rely on old class-only layout assumptions.
 
 ### Canonical style reference
 
-The app has one look, with no light mode and no theme choice. Its colors and fonts are those of jk0.org and postureradar.com, and all of them are variables in `index.css`. Use the Tailwind names mapped to them (`bg-card`, `text-success`, …), not fixed colors such as `text-green-600`. `components/BrandMark.tsx` and `public/favicon.svg` draw the same mark; after a change, redraw the PNG and ICO files in `public/` from the SVG (the two `web-app-manifest-*` ones with the mark at 80%, since Android crops them).
+The app has one look, with no light mode and no theme choice. All its colors and fonts are variables in `index.css`. Use the Tailwind names mapped to them (`bg-card`, `text-success`, …), not fixed colors such as `text-green-600`. `components/BrandMark.tsx` and `public/favicon.svg` draw the same mark; after a change, redraw the PNG and ICO files in `public/` from the SVG (the two `web-app-manifest-*` ones with the mark at 80%, since Android crops them).
 
 **When adding or modifying UI, match these patterns rather than inventing new ones:**
 

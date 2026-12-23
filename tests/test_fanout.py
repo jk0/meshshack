@@ -1033,7 +1033,7 @@ class TestAppriseModule:
 
         from app.fanout.apprise_mod import AppriseModule
 
-        alert = {"message": "ITDaemon_RPR is relaying much less than usual", "level": "warning"}
+        alert = {"message": "Hilltop_RPR is relaying much less than usual", "level": "warning"}
         off = AppriseModule("test", {"urls": "ntfy://topic"})
         on = AppriseModule("test", {"urls": "ntfy://topic", "alerts": True})
         with _patch("app.fanout.apprise_mod._send_sync", return_value=True) as mock_send:
@@ -1042,7 +1042,7 @@ class TestAppriseModule:
             await on.on_alert(alert)
             mock_send.assert_called_once()
             body = mock_send.call_args.args[1]
-            assert "MeshShack: ITDaemon_RPR is relaying much less than usual" in body
+            assert "MeshShack: Hilltop_RPR is relaying much less than usual" in body
             assert mock_send.call_args.kwargs["markdown"] is False
 
     @pytest.mark.asyncio
@@ -1181,10 +1181,10 @@ class TestAppriseModule:
     @pytest.mark.parametrize(
         ("name", "text", "sent"),
         [
-            ("KE4RNY", "Al: KE4RNY you there?", True),
-            ("KE4RNY", "Al: heard ke4rny mobile on 2m", True),
-            ("KE4RNY", "Al: the BBQ is at noon", True),
-            ("KE4RNY", "Al: hi", False),
+            ("N0CALL", "Al: N0CALL you there?", True),
+            ("N0CALL", "Al: heard n0call mobile on 2m", True),
+            ("N0CALL", "Al: the BBQ is at noon", True),
+            ("N0CALL", "Al: hi", False),
             ("", "Al: hi Mobile", False),
         ],
     )

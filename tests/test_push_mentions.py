@@ -12,7 +12,7 @@ CHAN = "AB" * 16
 SUB = {"id": "s1", "endpoint": "https://push.example/1", "p256dh": "k", "auth": "a"}
 
 
-async def _dispatch(text: str, *, name: str = "KE4RNY") -> bool:
+async def _dispatch(text: str, *, name: str = "N0CALL") -> bool:
     manager = PushManager()
     send = AsyncMock()
     with (
@@ -33,19 +33,19 @@ async def _dispatch(text: str, *, name: str = "KE4RNY") -> bool:
 
 @pytest.mark.asyncio
 async def test_off_by_default(test_db):
-    assert not await _dispatch("Al: @[KE4RNY] you there?")
+    assert not await _dispatch("Al: @[N0CALL] you there?")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("text", "sent"),
     [
-        ("Al: @[KE4RNY] you there?", True),
-        ("Al: anyone hear ke4rny mobile?", True),
-        ("Al: KE4RNY around?", True),
+        ("Al: @[N0CALL] you there?", True),
+        ("Al: anyone hear n0call mobile?", True),
+        ("Al: N0CALL around?", True),
         ("Al: hello all", False),
-        ("KE4RNY Mobile: testing the net", False),
-        ("KE4RNY Mobile: KE4RNY here", True),
+        ("N0CALL Mobile: testing the net", False),
+        ("N0CALL Mobile: N0CALL here", True),
     ],
 )
 async def test_mentions_and_name_watch_words_push(test_db, text, sent):
@@ -71,14 +71,14 @@ async def test_muted_push_channel_still_pushes_a_mention(test_db):
     ):
         assert not await _dispatch("Al: hello all")
         await AppSettingsRepository.update(push_mentions=True)
-        assert await _dispatch("Al: @[KE4RNY] ping")
+        assert await _dispatch("Al: @[N0CALL] ping")
 
 
 async def _dispatch_priv(key: str, text: str) -> bool:
     manager = PushManager()
     send = AsyncMock()
     with (
-        patch("app.routers.messages.current_radio_name", return_value="KE4RNY"),
+        patch("app.routers.messages.current_radio_name", return_value="N0CALL"),
         patch(
             "app.push.manager.PushSubscriptionRepository.get_all",
             new=AsyncMock(return_value=[SUB]),
@@ -104,7 +104,7 @@ async def test_dms_from_people_push_but_repeaters_do_not(test_db):
     assert await _dispatch_priv("dd" * 32, "hi")  # unknown sender: still a DM
     assert not await _dispatch_priv(repeater, "hi")
     assert not await _dispatch_priv(room, "Al: hello room")
-    assert await _dispatch_priv(room, "Al: @[KE4RNY] see this?")
+    assert await _dispatch_priv(room, "Al: @[N0CALL] see this?")
 
 
 def test_each_message_gets_its_own_tag():
@@ -130,15 +130,15 @@ def test_room_post_names_the_room_and_the_author():
                 "type": "PRIV",
                 "conversation_key": room,
                 "sender_key": author,
-                "sender_name": "KE4RNY Mobile",
+                "sender_name": "N0CALL Mobile",
                 "text": "hello room",
                 "id": 5,
             },
-            room_name="SW_Wisc Room",
+            room_name="Valley Room",
         )
     )
-    assert post["title"] == "SW_Wisc Room"
-    assert post["body"] == "KE4RNY Mobile: hello room"
+    assert post["title"] == "Valley Room"
+    assert post["body"] == "N0CALL Mobile: hello room"
 
     dm = json.loads(
         _build_payload(
@@ -170,13 +170,13 @@ async def test_busy_conversation_is_summed_up_but_mentions_are_not_held(test_db)
 
     msg = {"type": "CHAN", "conversation_key": CHAN, "sender_name": "Al", "channel_name": "#local"}
     with (
-        patch("app.routers.messages.current_radio_name", return_value="KE4RNY"),
+        patch("app.routers.messages.current_radio_name", return_value="N0CALL"),
         patch.object(manager, "_deliver", new=deliver),
         patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 1.5),
     ):
-        for i, text in enumerate(["Al: one", "Al: two", "Al: three", "Al: KE4RNY look"]):
+        for i, text in enumerate(["Al: one", "Al: two", "Al: three", "Al: N0CALL look"]):
             await manager.dispatch_message({**msg, "id": i, "text": text})
-        assert [d["body"] for d in delivered] == ["Al: one", "Al: KE4RNY look"]
+        assert [d["body"] for d in delivered] == ["Al: one", "Al: N0CALL look"]
 
         await asyncio.sleep(2)
         assert delivered[-1]["body"] == "2 more new messages"
@@ -224,9 +224,9 @@ async def test_a_flood_of_dms_is_summed_up_after_the_first_few(test_db):
 @pytest.mark.asyncio
 async def test_a_blocked_sender_never_pushes(test_db):
     await AppSettingsRepository.update(push_mentions=True)
-    assert await _dispatch("Al: @[KE4RNY] ping")
+    assert await _dispatch("Al: @[N0CALL] ping")
     await AppSettingsRepository.toggle_blocked_name("Al")
-    assert not await _dispatch("Al: @[KE4RNY] ping")
+    assert not await _dispatch("Al: @[N0CALL] ping")
 
 
 @pytest.mark.asyncio

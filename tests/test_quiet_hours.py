@@ -79,9 +79,9 @@ async def test_each_exception_can_be_turned_off(test_db, always_quiet):
     dm = {"type": "PRIV", "conversation_key": PERSON, "text": "hi"}
     from_repeater = {"type": "PRIV", "conversation_key": REPEATER, "text": "ok"}
     room_post = {"type": "PRIV", "conversation_key": ROOM, "sender_key": "dd" * 4, "text": "hi"}
-    mention = _chan("Al: @[KE4RNY] ping")
+    mention = _chan("Al: @[N0CALL] ping")
 
-    with patch("app.routers.messages.current_radio_name", return_value="KE4RNY"):
+    with patch("app.routers.messages.current_radio_name", return_value="N0CALL"):
         await _quiet()
         assert not await holds_message(dm)
         assert not await holds_message(mention)
