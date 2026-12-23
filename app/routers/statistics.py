@@ -11,6 +11,7 @@ from app.models import (
     HeardDirectEntry,
     HeardDirectResponse,
     MeshReport,
+    MostHopsResponse,
     NodeCoverageEntry,
     RelayHistoryDay,
     RepeaterHealthResponse,
@@ -18,7 +19,7 @@ from app.models import (
     RepeaterRelayHistoryResponse,
     StatisticsResponse,
 )
-from app.repository import StatisticsRepository
+from app.repository import AppSettingsRepository, MessageRepository, StatisticsRepository
 from app.routers.channels import _normalize_bulk_hashtag_name
 from app.services.coverage import DEFAULT_DAYS as DEFAULT_COVERAGE_DAYS
 from app.services.coverage import compute_coverage
@@ -157,6 +158,22 @@ async def get_heard_direct(days: int = Query(default=7, ge=1, le=90)) -> HeardDi
             )
         )
     return HeardDirectResponse(days=days, nodes=nodes)
+
+
+@router.get("/most-hops", response_model=MostHopsResponse)
+async def get_most_hops(
+    days: int = Query(default=0, ge=0, le=365, description="0 = everything stored"),
+    limit: int = Query(default=10, ge=1, le=50),
+) -> MostHopsResponse:
+    """The messages that took the most hops to reach this radio, one per sender."""
+    settings = await AppSettingsRepository.get()
+    entries = await MessageRepository.get_most_hops(
+        int(time.time()) - days * 86400 if days else 0,
+        limit,
+        blocked_keys=settings.blocked_keys,
+        blocked_names=settings.blocked_names,
+    )
+    return MostHopsResponse(days=days, entries=entries)
 
 
 @router.get("/channel/{channel_key}", response_model=ChannelActivityResponse)

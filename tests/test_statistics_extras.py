@@ -1,11 +1,18 @@
 """Heard-direct list and per-channel activity statistics."""
 
+import itertools
+import json
 import time
 
 import pytest
 
 from app.models import ContactUpsert
-from app.repository import ContactRepository, StatisticsRepository
+from app.repository import (
+    AppSettingsRepository,
+    ChannelRepository,
+    ContactRepository,
+    StatisticsRepository,
+)
 
 CHAN = "AB" * 16
 
@@ -76,3 +83,49 @@ async def test_channel_activity_by_local_hour_and_sender(test_db):
     assert {"name": None, "is_you": True, "count": 1, "last_at": day + 2 * 3600 + 5} in data[
         "top_senders"
     ]
+
+
+@pytest.mark.asyncio
+async def test_most_hops_takes_each_senders_longest_route(test_db, client):
+    now = int(time.time())
+    room, friend = "aa" * 32, "bb" * 32
+    await ContactRepository.upsert(ContactUpsert(public_key=room, name="Board", type=3))
+    await ContactRepository.upsert(ContactUpsert(public_key=friend, name="Cy", type=1))
+    await ChannelRepository.upsert(key=CHAN, name="#far")
+
+    def path(hops: int, at: int = now, legacy: bool = False) -> dict:
+        entry: dict = {"path": "1122" * hops, "received_at": at}
+        return {**entry, "path": "11" * hops} if legacy else {**entry, "path_len": hops}
+
+    numbers = itertools.count()
+
+    async def add(kind, key, sender, paths, at=now, outgoing=0):
+        async with test_db.tx() as conn:
+            await conn.execute(
+                "INSERT INTO messages (type, conversation_key, text, received_at, outgoing, "
+                "sender_name, sender_timestamp, paths) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (kind, key, str(next(numbers)), at, outgoing, sender, at, paths),
+            )
+
+    await add("CHAN", CHAN, "Al", json.dumps([path(3), path(12)]))
+    await add("CHAN", CHAN, "Al", json.dumps([path(9)]))
+    await add("CHAN", CHAN, "Old", json.dumps([path(20, now - 9 * 86400)]), at=now - 9 * 86400)
+    await add("CHAN", CHAN, "Near", json.dumps([path(0)]))
+    await add("CHAN", CHAN, "Broken", "not json")
+    await add("CHAN", CHAN, "Blocked", json.dumps([path(30)]))
+    await add("CHAN", CHAN, "Me", json.dumps([path(40)]), outgoing=1)
+    await add("PRIV", room, "Bo", json.dumps([path(5)]))
+    await add("PRIV", friend, None, json.dumps([path(4, legacy=True)]))
+    await AppSettingsRepository.update(blocked_names=["Blocked"])
+
+    async def listed(days: int):
+        response = await client.get(f"/api/statistics/most-hops?days={days}")
+        assert response.status_code == 200
+        return [
+            (e["hops"], e["sender_name"], e["conversation_name"])
+            for e in response.json()["entries"]
+        ]
+
+    week = [(12, "Al", "#far"), (5, "Bo", "Board"), (4, "Cy", None)]
+    assert await listed(7) == week
+    assert await listed(0) == [(20, "Old", "#far"), *week]

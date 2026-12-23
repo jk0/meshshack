@@ -346,7 +346,11 @@ export function SettingsModal(props: SettingsModalProps) {
         <section className={sectionWrapperClass}>
           {renderSectionHeader('statistics')}
           {isSectionVisible('statistics') && (
-            <SettingsStatisticsSection className={sectionContentClass} />
+            <SettingsStatisticsSection
+              contacts={contacts}
+              config={config}
+              className={sectionContentClass}
+            />
           )}
         </section>
       )}

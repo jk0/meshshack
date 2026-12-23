@@ -7,11 +7,13 @@ from typing import Any
 
 from app.database import db
 from app.models import (
+    CONTACT_TYPE_ROOM,
     ContactAnalyticsHourlyBucket,
     ContactAnalyticsWeeklyBucket,
     Message,
     MessagePath,
     MessageReaction,
+    MostHopsEntry,
 )
 from app.repository.raw_packets import adjust_undecrypted_count
 
@@ -910,6 +912,67 @@ class MessageRepository:
                 (start, end),
             ) as cursor:
                 return [(row["received_at"], row["paths"]) for row in await cursor.fetchall()]
+
+    @staticmethod
+    async def get_most_hops(
+        since: int,
+        limit: int,
+        blocked_keys: list[str] | None = None,
+        blocked_names: list[str] | None = None,
+    ) -> list[MostHopsEntry]:
+        """Longest routes incoming messages took, each sender once, most hops first."""
+        blocked, blocked_params = MessageRepository._build_blocked_incoming_clause(
+            "m", blocked_keys, blocked_names
+        )
+        async with db.readonly() as conn:
+            async with conn.execute(
+                f"""
+                WITH heard AS (
+                    SELECT m.id, m.type, p.value AS path,
+                           CASE WHEN m.type = 'CHAN' OR c.type = {CONTACT_TYPE_ROOM}
+                                THEN m.sender_name ELSE c.name END AS sender_name,
+                           CASE WHEN m.type = 'CHAN' OR c.type = {CONTACT_TYPE_ROOM}
+                                THEN m.sender_key ELSE m.conversation_key END AS sender_key,
+                           CASE WHEN m.type = 'CHAN' THEN ch.name
+                                WHEN c.type = {CONTACT_TYPE_ROOM} THEN c.name END AS place,
+                           COALESCE(json_extract(p.value, '$.path_len'),
+                                    length(json_extract(p.value, '$.path')) / 2) AS hops,
+                           json_extract(p.value, '$.received_at') AS heard_at
+                    FROM messages m
+                    JOIN json_each(
+                        CASE WHEN json_valid(m.paths) THEN m.paths ELSE '[]' END
+                    ) p
+                    LEFT JOIN channels ch
+                        ON m.type = 'CHAN' AND ch.key = m.conversation_key
+                    LEFT JOIN contacts c
+                        ON m.type = 'PRIV' AND c.public_key = m.conversation_key
+                    WHERE m.outgoing = 0 AND m.received_at >= ?
+                    {f"AND {blocked}" if blocked else ""}
+                ), ranked AS (
+                    SELECT *, ROW_NUMBER() OVER (
+                        PARTITION BY COALESCE(sender_name, sender_key)
+                        ORDER BY hops DESC, heard_at DESC
+                    ) AS place_for_sender
+                    FROM heard WHERE hops > 0
+                )
+                SELECT * FROM ranked WHERE place_for_sender = 1
+                ORDER BY hops DESC, heard_at DESC LIMIT ?
+                """,
+                [since, *blocked_params, limit],
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [
+            MostHopsEntry(
+                message_id=row["id"],
+                type=row["type"],
+                sender_name=row["sender_name"],
+                sender_key=row["sender_key"],
+                conversation_name=row["place"],
+                hops=row["hops"],
+                path=MessagePath(**json.loads(row["path"])),
+            )
+            for row in rows
+        ]
 
     @staticmethod
     async def delete_with_raw_packets(message_id: int) -> bool:

@@ -385,6 +385,7 @@ All endpoints are prefixed with `/api` (e.g., `/api/health`).
 | GET | `/api/statistics/repeater-health` | Per-repeater share of channel traffic heard through it, last 6 hours against the 7 days before; `quiet` when it fell below half its usual share (stored paths only, no radio traffic) |
 | GET | `/api/statistics/repeater-health/history` | One repeater's daily relay share (`prefix`, optional `public_key`, `days` default 14), oldest first, for the health table's trend chart |
 | GET | `/api/statistics/heard-direct` | Nodes whose adverts reached this radio with no repeater between, in `days` (default 7): last heard, advert count, distance, best direct SNR |
+| GET | `/api/statistics/most-hops` | Messages that took the most hops to reach this radio, one per sender, in `days` (default 0 = all stored): sender, channel or room, longest path |
 | GET | `/api/area-alerts` | Area alerts: last check, any feed error, recent alerts |
 | GET | `/api/area-alerts/counties` | Counties of a US state (`state`, two letters) |
 | POST | `/api/area-alerts/test` | Send a message marked TEST (`target` = `me` or `channel`) |

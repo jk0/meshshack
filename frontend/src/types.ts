@@ -967,6 +967,23 @@ export interface HeardDirectEntry {
   direct_snr: number | null;
 }
 
+export interface MostHopsEntry {
+  message_id: number;
+  type: 'PRIV' | 'CHAN';
+  sender_name: string | null;
+  sender_key: string | null;
+  /** Channel or room name; null for a direct message. */
+  conversation_name: string | null;
+  hops: number;
+  path: MessagePath;
+}
+
+export interface MostHopsResponse {
+  /** 0 = everything stored. */
+  days: number;
+  entries: MostHopsEntry[];
+}
+
 export interface HeardDirectResponse {
   days: number;
   nodes: HeardDirectEntry[];

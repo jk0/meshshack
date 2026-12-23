@@ -15,9 +15,10 @@ import { Separator } from '../ui/separator';
 import { ChannelsHeardPanel } from './ChannelsHeardPanel';
 import { HeardDirectPanel } from './HeardDirectPanel';
 import { MeshReportPanel } from './MeshReportPanel';
+import { MostHopsPanel } from './MostHopsPanel';
 import { RepeaterHealthPanel } from './RepeaterHealthPanel';
 import { api } from '../../api';
-import type { RegionScopeStats, StatisticsResponse } from '../../types';
+import type { Contact, RadioConfig, RegionScopeStats, StatisticsResponse } from '../../types';
 
 function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
@@ -256,7 +257,15 @@ function NoiseFloorChart({
   );
 }
 
-export function SettingsStatisticsSection({ className }: { className?: string }) {
+export function SettingsStatisticsSection({
+  contacts,
+  config,
+  className,
+}: {
+  contacts?: Contact[];
+  config?: RadioConfig | null;
+  className?: string;
+}) {
   const [stats, setStats] = useState<StatisticsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
@@ -397,6 +406,13 @@ export function SettingsStatisticsSection({ className }: { className?: string })
           <div>
             <h3 className="text-base font-semibold tracking-tight mb-2">Heard directly</h3>
             <HeardDirectPanel />
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="text-base font-semibold tracking-tight mb-2">Most hops heard</h3>
+            <MostHopsPanel contacts={contacts} config={config} />
           </div>
 
           <Separator />

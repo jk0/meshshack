@@ -23,6 +23,7 @@ import type {
   HeardChannels,
   LinkPreview,
   MeshReport,
+  MostHopsResponse,
   Message,
   MessageReaction,
   MessagesAroundResponse,
@@ -639,6 +640,7 @@ export const api = {
   getMeshReport: (days: number) => fetchJson<MeshReport>(`/statistics/report?days=${days}`),
   sendMeshReport: (days: number) =>
     fetchJson<{ status: string }>(`/statistics/report/send?days=${days}`, { method: 'POST' }),
+  getMostHops: (days: number) => fetchJson<MostHopsResponse>(`/statistics/most-hops?days=${days}`),
   getHeardDirect: (days = 7) =>
     fetchJson<HeardDirectResponse>(`/statistics/heard-direct?days=${days}`),
   getChannelActivity: (channelKey: string, days = 30) =>

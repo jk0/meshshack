@@ -1567,6 +1567,25 @@ class HeardDirectResponse(BaseModel):
     nodes: list[HeardDirectEntry]
 
 
+class MostHopsEntry(BaseModel):
+    """The longest route a message from one sender took to this radio."""
+
+    message_id: int
+    type: str = Field(description="PRIV or CHAN")
+    sender_name: str | None = None
+    sender_key: str | None = None
+    conversation_name: str | None = Field(
+        default=None, description="Channel or room name; None for a direct message"
+    )
+    hops: int
+    path: MessagePath
+
+
+class MostHopsResponse(BaseModel):
+    days: int = Field(description="0 = everything stored")
+    entries: list[MostHopsEntry]
+
+
 class ChannelSender(BaseModel):
     name: str | None = Field(description="Sender name; null for your own messages")
     is_you: bool

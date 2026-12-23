@@ -30,8 +30,13 @@ import {
 } from '../utils/meshcoreOpenPayloads';
 import { useRichPayloads } from '../contexts/RichPayloadContext';
 import { usePathHopWidth } from '../contexts/PathHopWidthContext';
-import { formatHopCounts, formatPathHopWidths, type SenderInfo } from '../utils/pathUtils';
-import { getDirectContactRoute } from '../utils/pathUtils';
+import {
+  formatHopCounts,
+  formatPathHopWidths,
+  senderInfoFromContact,
+  unknownSenderInfo,
+  type SenderInfo,
+} from '../utils/pathUtils';
 import { ContactAvatar } from './ContactAvatar';
 import { PathModal } from './PathModal';
 import { ImageViewer } from './ImageViewer';
@@ -664,21 +669,6 @@ function getSenderGroupKey(msg: Message, lookup: ContactLookup): string {
   if (senderName) return `name:${senderName}`;
   if (isCorruptUnnamedChannelMessage(msg, parsedSender)) return `corrupt:${msg.id}`;
   return '__unknown__';
-}
-
-function senderInfoFromContact(contact: Contact, name: string): SenderInfo {
-  const directRoute = getDirectContactRoute(contact);
-  return {
-    name,
-    publicKeyOrPrefix: contact.public_key,
-    lat: contact.lat,
-    lon: contact.lon,
-    pathHashMode: directRoute?.path_hash_mode ?? null,
-  };
-}
-
-function unknownSenderInfo(name: string, publicKeyOrPrefix: string): SenderInfo {
-  return { name, publicKeyOrPrefix, lat: null, lon: null, pathHashMode: null };
 }
 
 // Build sender info for the path modal

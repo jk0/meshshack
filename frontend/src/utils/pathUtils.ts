@@ -699,3 +699,18 @@ function calculateTotalDistances(
   // Return total if we calculated any distance
   return hasAnyDistance ? [totalDistance] : null;
 }
+
+export function senderInfoFromContact(contact: Contact, name: string): SenderInfo {
+  const directRoute = getDirectContactRoute(contact);
+  return {
+    name,
+    publicKeyOrPrefix: contact.public_key,
+    lat: contact.lat,
+    lon: contact.lon,
+    pathHashMode: directRoute?.path_hash_mode ?? null,
+  };
+}
+
+export function unknownSenderInfo(name: string, publicKeyOrPrefix: string): SenderInfo {
+  return { name, publicKeyOrPrefix, lat: null, lon: null, pathHashMode: null };
+}

@@ -1,10 +1,11 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useState } from 'react';
 import type { Contact, RadioConfig, MessagePath, PacketReach } from '../types';
 import { api } from '../api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import { Button } from './ui/button';
+import { RouteMapDialog } from './RouteMapDialog';
+import { useHeardDirectKeys } from '../hooks/useHeardDirectKeys';
 import {
-  heardDirectRepeaterKeys,
   resolvePath,
   parsePathHops,
   calculateDistance,
@@ -18,10 +19,6 @@ import { formatTime } from '../utils/messageParser';
 import { getMapFocusHash } from '../utils/urlHash';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import type { DistanceUnit } from '../utils/distanceUnits';
-
-const PathRouteMap = lazy(() =>
-  import('./PathRouteMap').then((m) => ({ default: m.PathRouteMap }))
-);
 
 interface PathModalProps {
   open: boolean;
@@ -70,22 +67,7 @@ export function PathModal({
       );
   };
 
-  // Repeaters heard directly, to tell apart repeaters sharing a short hash on
-  // the last hop. Best effort: without it, such a hop just stays ambiguous.
-  const [heardDirectKeys, setHeardDirectKeys] = useState<Set<string> | undefined>();
-  useEffect(() => {
-    if (!open || !hasPaths) return;
-    let cancelled = false;
-    api.getRepeaterAdvertPaths(10).then(
-      (summaries) => {
-        if (!cancelled) setHeardDirectKeys(heardDirectRepeaterKeys(summaries));
-      },
-      () => {}
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [open, hasPaths]);
+  const heardDirectKeys = useHeardDirectKeys(open && hasPaths);
 
   // Resolve all paths
   const resolvedPaths = hasPaths
@@ -249,39 +231,19 @@ export function PathModal({
             ))}
 
             {/* Map modal — opens when a "Map route" button is clicked */}
-            <Dialog
-              open={mapModalIndex !== null}
-              onOpenChange={(open) => !open && setMapModalIndex(null)}
-            >
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>
-                    {mapModalIndex !== null && !hasSinglePath
-                      ? `Path ${mapModalIndex + 1} Route Map`
-                      : 'Route Map'}
-                  </DialogTitle>
-                  <DialogDescription>
-                    Map of known node locations along this message route.
-                  </DialogDescription>
-                </DialogHeader>
-                {mapModalIndex !== null && (
-                  <Suspense
-                    fallback={
-                      <div
-                        className="rounded border border-border bg-muted/30 animate-pulse"
-                        style={{ height: 400 }}
-                      />
-                    }
-                  >
-                    <PathRouteMap
-                      resolved={resolvedPaths[mapModalIndex].resolved}
-                      senderInfo={senderInfo}
-                      height={400}
-                    />
-                  </Suspense>
-                )}
-              </DialogContent>
-            </Dialog>
+            <RouteMapDialog
+              title={
+                mapModalIndex !== null && !hasSinglePath
+                  ? `Path ${mapModalIndex + 1} Route Map`
+                  : undefined
+              }
+              route={
+                mapModalIndex !== null
+                  ? { resolved: resolvedPaths[mapModalIndex].resolved, senderInfo }
+                  : null
+              }
+              onClose={() => setMapModalIndex(null)}
+            />
           </div>
         )}
 

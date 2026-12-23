@@ -1,3 +1,7 @@
+## [4.2.0] - 2026-12-23
+
+* Feature: "Most hops heard" in Settings > Statistics lists the messages that came through the most repeaters, with the sender, the channel, how far away it was when known, and a map of the route
+
 ## [4.1.5] - 2026-12-22
 
 * Bugfix: a slow answer from the radio no longer counts as a refusal. It could restart the radio over its clock, show a false "radio inconsistencies" error, stop the stats of a community feed until a restart, or report "Failed to send command" for a command the repeater did get

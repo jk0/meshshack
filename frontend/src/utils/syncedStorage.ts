@@ -32,6 +32,7 @@ const SYNCED_KEYS = [
   'meshshack-map-packets',
   'meshshack-map-since',
   'meshshack-mesh-report-days',
+  'meshshack-most-hops-days',
   'meshshack-packet-feed-autoscroll',
   'meshshack-packet-feed-hidden-types',
   'meshshack-packet-feed-stats-hidden',
