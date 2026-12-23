@@ -218,6 +218,51 @@ describe('useUnreadCounts', () => {
     expect(result.current.firstUnreadIds[stateKey]).toBe(7);
   });
 
+  it.each(['mark all read here', 'read on another device', 'all read on another device'])(
+    'an open conversation marked unread by hand is read again after: %s',
+    async (how) => {
+      const mocks = await getMockedApi();
+      const stateKey = `channel-${CHANNEL_KEY}`;
+      const { result } = renderWith({
+        channels: [makeChannel(CHANNEL_KEY, 'Test')],
+        activeConversation: { type: 'channel', id: CHANNEL_KEY, name: 'Test' },
+      });
+      await act(async () => {
+        await vi.waitFor(() => expect(mocks.markChannelRead).toHaveBeenCalled());
+      });
+      act(() =>
+        result.current.applyRemoteRead({
+          state_key: stateKey,
+          last_read_at: 100,
+          unread_from_id: 5,
+          unread_count: 2,
+        })
+      );
+      expect(result.current.unreadCounts[stateKey]).toBe(2);
+
+      act(() => {
+        if (how === 'mark all read here') result.current.markAllRead();
+        else {
+          result.current.applyRemoteRead({
+            state_key: how === 'read on another device' ? stateKey : null,
+            last_read_at: 200,
+          });
+        }
+      });
+      expect(result.current.unreadCounts[stateKey]).toBeUndefined();
+
+      // What comes in now is being read, so it does not count.
+      act(() =>
+        result.current.recordMessageEvent({
+          msg: makeMessage({ id: 9, type: 'CHAN', conversation_key: CHANNEL_KEY }),
+          activeConversation: true,
+          isNewMessage: true,
+        })
+      );
+      expect(result.current.unreadCounts[stateKey]).toBeUndefined();
+    }
+  );
+
   it('a refresh does not clear an open conversation marked unread by hand', async () => {
     const mocks = await getMockedApi();
     const stateKey = getStateKey('channel', CHANNEL_KEY);

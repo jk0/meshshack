@@ -913,5 +913,39 @@ describe('RepeaterDashboard', () => {
 
       expect(screen.getByText('1 samples')).toBeInTheDocument();
     });
+
+    it('shows stored history that is newer than the status kept from the last visit', async () => {
+      const { api } = await import('../api');
+      vi.mocked(api.repeaterTelemetryHistory).mockResolvedValue([
+        { timestamp: 1700000000, data: { battery_volts: 4.2 } },
+        { timestamp: 1700030000, data: { battery_volts: 4.1 } },
+      ]);
+      mockHook.loggedIn = true;
+      mockHook.paneData.status = {
+        battery_volts: 4.2,
+        tx_queue_len: 0,
+        noise_floor_dbm: -120,
+        last_rssi_dbm: -85,
+        last_snr_db: 7.5,
+        packets_received: 100,
+        packets_sent: 50,
+        airtime_seconds: 600,
+        rx_airtime_seconds: 1200,
+        uptime_seconds: 86400,
+        sent_flood: 10,
+        sent_direct: 40,
+        recv_flood: 30,
+        recv_direct: 70,
+        flood_dups: 1,
+        direct_dups: 0,
+        full_events: 0,
+        recv_errors: null,
+        telemetry_history: [{ timestamp: 1700000000, data: { battery_volts: 4.2 } }],
+      };
+
+      render(<RepeaterDashboard {...defaultProps} />);
+
+      expect(await screen.findByText('2 samples')).toBeInTheDocument();
+    });
   });
 });

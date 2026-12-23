@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, tzinfo
 from typing import Literal
@@ -66,6 +67,15 @@ def _when(ts: int, tz: tzinfo) -> str:
     return datetime.fromtimestamp(ts, tz).strftime("%Y-%m-%d %H:%M:%S")
 
 
+# What a spreadsheet takes for a formula. "@[name]" is a mention, not one.
+_FORMULA_START = re.compile(r"[=+\-\t\r]|@(?!\[)")
+
+
+def _cell(text: str) -> str:
+    """Text from the mesh as a CSV cell: a leading ' keeps a spreadsheet from running it."""
+    return f"'{text}" if _FORMULA_START.match(text) else text
+
+
 async def export_conversation(
     *,
     fmt: ExportFormat,
@@ -92,8 +102,8 @@ async def export_conversation(
                 (
                     msg.id,
                     datetime.fromtimestamp(msg.received_at, tz).isoformat(),
-                    sender,
-                    text,
+                    _cell(sender),
+                    _cell(text),
                     "out" if msg.outgoing else "in",
                     "" if (hops := _hops(msg)) is None else hops,
                     msg.acked,

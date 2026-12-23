@@ -339,6 +339,18 @@ class TestSyncRadioTime:
         mock_mc.commands.reboot.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_no_reboot_when_the_radio_does_not_answer(self):
+        """Silence says nothing about the clock, so it is no reason to reboot."""
+        silence = MagicMock(type=EventType.ERROR, payload={"reason": "no_event_received"})
+        mock_mc = MagicMock()
+        mock_mc.commands.set_time = AsyncMock(return_value=silence)
+        mock_mc.commands.get_time = AsyncMock(return_value=silence)
+        mock_mc.commands.reboot = AsyncMock()
+
+        assert await sync_radio_time(mock_mc) is False
+        mock_mc.commands.reboot.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_no_reboot_for_small_skew(self):
         """No reboot when radio is only slightly ahead (within tolerance)."""
         import time as _time
@@ -1801,6 +1813,23 @@ class TestChannelSendCacheAudit:
 
         mock_broadcast_error.assert_called_once()
         assert radio_manager.get_cached_channel_slot(chan_key) is None
+
+    @pytest.mark.asyncio
+    async def test_audit_channel_send_cache_does_not_take_silence_for_a_mismatch(self, test_db):
+        radio_manager.note_channel_slot_loaded("AA" * 16, 0)
+        mock_mc = MagicMock()
+        mock_mc.commands.get_channel = AsyncMock(
+            return_value=MagicMock(type=EventType.ERROR, payload={"reason": "no_event_received"})
+        )
+
+        with (
+            patch.object(radio_manager, "channel_slot_reuse_enabled", return_value=True),
+            patch("app.radio_sync.broadcast_error") as mock_error,
+        ):
+            assert await audit_channel_send_cache(mock_mc) is True
+
+        assert radio_manager.get_cached_channel_slot("AA" * 16) == 0
+        mock_error.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_audit_channel_send_cache_skips_when_reuse_forced_off(self, test_db):

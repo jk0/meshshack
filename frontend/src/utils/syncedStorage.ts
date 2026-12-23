@@ -117,9 +117,10 @@ export async function flushPreferences(options: { keepalive?: boolean } = {}): P
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch (err) {
     console.debug('Could not save preferences to the server; will retry', err);
-    // Keep anything changed again meanwhile; it is newer.
-    pending = { ...body, ...pending };
-    schedule(RETRY_DELAY_MS);
+    // Keep anything changed again meanwhile, waiting or already sent; it is newer.
+    const retry = Object.entries(body).filter(([key, value]) => sending[key] === value);
+    pending = { ...Object.fromEntries(retry), ...pending };
+    if (Object.keys(pending).length > 0) schedule(RETRY_DELAY_MS);
   } finally {
     for (const key of Object.keys(body)) {
       if (sending[key] === body[key]) delete sending[key];

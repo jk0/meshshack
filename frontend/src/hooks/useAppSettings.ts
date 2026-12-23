@@ -87,6 +87,21 @@ export function useAppSettings() {
     }
   }, []);
 
+  /** A deleted contact is no longer tracked; the server did the same on its side. */
+  const forgetTrackedTelemetry = useCallback((publicKey: string) => {
+    setAppSettings((prev) => {
+      if (!prev) return prev;
+      const repeaters = prev.tracked_telemetry_repeaters ?? [];
+      const contacts = prev.tracked_telemetry_contacts ?? [];
+      if (!repeaters.includes(publicKey) && !contacts.includes(publicKey)) return prev;
+      return {
+        ...prev,
+        tracked_telemetry_repeaters: repeaters.filter((k) => k !== publicKey),
+        tracked_telemetry_contacts: contacts.filter((k) => k !== publicKey),
+      };
+    });
+  }, []);
+
   const handleToggleTrackedTelemetry = useCallback(async (publicKey: string) => {
     const key = publicKey.toLowerCase();
     setAppSettings((prev) => {
@@ -192,6 +207,7 @@ export function useAppSettings() {
     handleSaveAppSettings,
     handleToggleBlockedKey,
     handleToggleBlockedName,
+    forgetTrackedTelemetry,
     handleToggleTrackedTelemetry,
     handleToggleTrackedTelemetryContact,
   };

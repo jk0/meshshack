@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '../types';
 
@@ -97,5 +97,30 @@ describe('MentionsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Mention in #mesh')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('asks for the newest mentions again when the refresh that failed was for those', async () => {
+    mockGetMessages.mockResolvedValueOnce([mention(1, 100)]);
+    const view = (refreshNonce: number) => (
+      <MentionsView
+        contacts={[]}
+        channels={[channel]}
+        myName="MyNode"
+        mentions={{}}
+        lastReadAts={{}}
+        refreshNonce={refreshNonce}
+        onNavigateToMessage={vi.fn()}
+      />
+    );
+    const { rerender } = render(view(0));
+    await screen.findByLabelText('Mention in #mesh');
+
+    mockGetMessages.mockRejectedValueOnce(new Error('offline'));
+    rerender(view(1));
+    mockGetMessages.mockResolvedValueOnce([mention(2, 200), mention(1, 100)]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(mockGetMessages.mock.lastCall?.[0]).toMatchObject({ offset: 0 });
+    await waitFor(() => expect(screen.getAllByLabelText('Mention in #mesh')).toHaveLength(2));
   });
 });

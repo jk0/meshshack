@@ -21,6 +21,7 @@ from app.radio_sync import (
 )
 from app.repository import AppSettingsRepository, MessageRepository, StatisticsRepository
 from app.routers.health import FanoutStatusResponse, build_health_data
+from app.services.radio_commands import radio_did_not_answer
 from app.services.radio_runtime import radio_runtime
 from app.version_info import get_app_build_info, git_output
 
@@ -86,6 +87,7 @@ class DebugChannelSlotMismatch(BaseModel):
 class DebugChannelAudit(BaseModel):
     matched_slots: int
     wrong_slots: list[DebugChannelSlotMismatch]
+    unanswered_slots: list[int] = Field(default_factory=list)
 
 
 class DebugRadioProbe(BaseModel):
@@ -316,8 +318,12 @@ async def _build_channel_audit(mc: Any, max_channels: int | None = None) -> Debu
 
     matched_slots = 0
     wrong_slots: list[DebugChannelSlotMismatch] = []
+    unanswered_slots: list[int] = []
     for slot in range(get_radio_channel_limit(max_channels)):
         event = await mc.commands.get_channel(slot)
+        if radio_did_not_answer(event):
+            unanswered_slots.append(slot)
+            continue
         expected_key = cache_key_by_slot.get(slot)
         observed_key = _observed_channel_key(event)
         if expected_key == observed_key:
@@ -334,6 +340,7 @@ async def _build_channel_audit(mc: Any, max_channels: int | None = None) -> Debu
     return DebugChannelAudit(
         matched_slots=matched_slots,
         wrong_slots=wrong_slots,
+        unanswered_slots=unanswered_slots,
     )
 
 

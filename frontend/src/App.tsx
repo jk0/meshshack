@@ -192,6 +192,7 @@ export function App() {
     handleSaveAppSettings,
     handleToggleBlockedKey,
     handleToggleBlockedName,
+    forgetTrackedTelemetry,
     handleToggleTrackedTelemetry,
     handleToggleTrackedTelemetryContact,
   } = useAppSettings();
@@ -521,6 +522,7 @@ export function App() {
     removeConversationMessages,
     receiveMessageAck,
     removeMessage,
+    forgetTrackedTelemetry,
     applyRemoteRead,
     notifyIncomingMessage: notifyUnlessQuiet,
     isMentionOrDm,

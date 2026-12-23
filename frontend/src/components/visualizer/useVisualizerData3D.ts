@@ -580,7 +580,8 @@ export function useVisualizerData3D({
     }
     timersRef.current.clear();
     pendingRef.current.clear();
-    processedRef.current.clear();
+    // Packets still buffered count as drawn, or the next one would bring them all back.
+    processedRef.current = new Set(packets.map(getRawPacketObservationKey));
     particlesRef.current.length = 0;
     clearPacketNetworkState(networkStateRef.current, { selfName: config?.name || 'Me' });
 
@@ -600,7 +601,7 @@ export function useVisualizerData3D({
     }
 
     setStats({ processed: 0, animated: 0, nodes: selfNode ? 1 : 0, links: 0 });
-  }, [config?.name, upsertRenderNode]);
+  }, [config?.name, packets, upsertRenderNode]);
 
   useEffect(() => {
     const stretchRaf = stretchRafRef;

@@ -53,6 +53,15 @@ interface RepeaterDashboardProps {
   onAutoLoginConsumed?: () => void;
 }
 
+function newerHistory(
+  current: TelemetryHistoryEntry[],
+  incoming: TelemetryHistoryEntry[]
+): TelemetryHistoryEntry[] {
+  const latest = (entries: TelemetryHistoryEntry[]) =>
+    entries.reduce((max, entry) => Math.max(max, entry.timestamp), 0);
+  return latest(incoming) >= latest(current) ? incoming : current;
+}
+
 export function RepeaterDashboard({
   conversation,
   contacts,
@@ -105,14 +114,13 @@ export function RepeaterDashboard({
     syncClock,
   } = useRepeaterDashboard(conversation, { hasAdvertLocation, savedPassword: password });
 
-  // Telemetry history: preload from stored data, refresh from live status
+  // Telemetry history: from stored data and from the live status. That status can be
+  // one kept from an earlier visit, so whichever reaches furthest wins.
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryHistoryEntry[]>([]);
-  const telemetryHistorySourceRef = useRef<'none' | 'preload' | 'live'>('none');
   const telemetryHistoryRequestRef = useRef(0);
 
   useEffect(() => {
     telemetryHistoryRequestRef.current += 1;
-    telemetryHistorySourceRef.current = 'none';
     setTelemetryHistory([]);
 
     if (!loggedIn) return;
@@ -122,9 +130,7 @@ export function RepeaterDashboard({
       .repeaterTelemetryHistory(conversation.id)
       .then((history) => {
         if (telemetryHistoryRequestRef.current !== requestId) return;
-        if (telemetryHistorySourceRef.current === 'live') return;
-        telemetryHistorySourceRef.current = 'preload';
-        setTelemetryHistory(history);
+        setTelemetryHistory((prev) => newerHistory(prev, history));
       })
       .catch(() => {});
   }, [loggedIn, conversation.id]);
@@ -133,8 +139,7 @@ export function RepeaterDashboard({
   useEffect(() => {
     const liveHistory = paneData.status?.telemetry_history;
     if (!liveHistory) return;
-    telemetryHistorySourceRef.current = 'live';
-    setTelemetryHistory(liveHistory);
+    setTelemetryHistory((prev) => newerHistory(prev, liveHistory));
   }, [paneData.status?.telemetry_history]);
 
   // Command palette "ACL login + load all" auto-action

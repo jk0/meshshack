@@ -6,6 +6,9 @@ vi.mock('../api', () => ({
   api: { getDebugSnapshot: () => mockGetDebugSnapshot() },
 }));
 
+const mockToastError = vi.hoisted(() => vi.fn());
+vi.mock('../components/ui/sonner', () => ({ toast: { error: mockToastError } }));
+
 import { SettingsAboutSection } from '../components/settings/SettingsAboutSection';
 
 const health = {
@@ -75,5 +78,6 @@ describe('SettingsAboutSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open debug support snapshot/i }));
 
     await waitFor(() => expect(tab.close).toHaveBeenCalled());
+    expect(mockToastError).toHaveBeenCalledWith('Could not make the debug snapshot');
   });
 });

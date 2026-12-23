@@ -119,17 +119,19 @@ async def _stats_sampling_loop() -> None:
         try:
             snapshot = await _sample_all_stats()
             if snapshot:
-                _latest_stats = snapshot
+                # A command that went unanswered keeps its last readings.
+                _latest_stats = {**_latest_stats, **snapshot}
             elif not radio_manager.is_connected:
                 _latest_stats = {}
             from app.websocket import broadcast_health
 
             broadcast_health(radio_manager.is_connected, radio_manager.connection_info)
 
-            # Dispatch enriched health snapshot to fanout modules
+            # Dispatch enriched health snapshot to fanout modules. The last readings
+            # stand in when the radio was busy; nulls would show as "unknown".
             from app.fanout.manager import fanout_manager
 
-            await fanout_manager.broadcast_health_fanout(_build_fanout_payload(snapshot))
+            await fanout_manager.broadcast_health_fanout(_build_fanout_payload(_latest_stats))
         except asyncio.CancelledError:
             raise
         except Exception:

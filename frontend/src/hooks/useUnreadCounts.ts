@@ -476,11 +476,13 @@ export function useUnreadCounts(
       const activeKey = isUnreadTrackedConversation(ac) ? getStateKey(ac.type, ac.id) : null;
       if (
         activeKey !== null &&
-        unseenKeyRef.current === activeKey &&
+        (unseenKeyRef.current === activeKey || keepUnreadKeyRef.current === activeKey) &&
         (stateKey === null || stateKey === activeKey)
       ) {
-        // Came in while this page was out of view, and read on another device.
+        // Came in while this page was out of view, or marked unread by hand, and
+        // read on another device.
         unseenKeyRef.current = null;
+        keepUnreadKeyRef.current = null;
         const drop = <T>({ [activeKey]: _, ...rest }: Record<string, T>) => rest;
         setUnreadCounts(drop);
         setMentions(drop);
@@ -526,6 +528,7 @@ export function useUnreadCounts(
   // Calls single bulk API endpoint to persist read state
   const markAllRead = useCallback(() => {
     // Update local state immediately
+    keepUnreadKeyRef.current = null;
     setUnreadCounts({});
     setMentions({});
     setUnreadLastReadAts({});

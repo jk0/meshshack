@@ -23,6 +23,20 @@ class KeystoreRefreshError(RadioCommandServiceError):
     """Raised when server-side keystore refresh fails after import."""
 
 
+def radio_did_not_answer(result: Any) -> bool:
+    """True when a command timed out: the radio may have carried it out, or not.
+
+    meshcore_py reports a timeout as an ERROR event of its own making, not None.
+    """
+    if result is None:
+        return True
+    return (
+        result.type == EventType.ERROR
+        and isinstance(result.payload, dict)
+        and result.payload.get("reason") in ("no_event_received", "timeout")
+    )
+
+
 async def _current_repeat_mode(mc) -> int | None:
     """The companion's repeat flag, to send back unchanged with new radio params.
 

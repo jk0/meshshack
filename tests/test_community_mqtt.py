@@ -1366,6 +1366,30 @@ class TestFetchStats:
         assert pub._stats_supported is False
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("silent", ["get_stats_core", "get_stats_radio"])
+    async def test_silence_is_not_missing_support(self, silent):
+        """One unanswered request stopped the statistics until a restart."""
+        from meshcore.events import Event, EventType
+
+        pub = CommunityMqttPublisher()
+        mc_mock = MagicMock()
+        mc_mock.commands.get_stats_core = AsyncMock(
+            return_value=Event(EventType.STATS_CORE, {"battery_mv": 4200})
+        )
+        mc_mock.commands.get_stats_radio = AsyncMock(
+            return_value=Event(EventType.STATS_RADIO, {"noise_floor": -120})
+        )
+        answers = getattr(mc_mock.commands, silent)
+        answer = answers.return_value
+        answers.return_value = Event(EventType.ERROR, {"reason": "no_event_received"})
+
+        with patch("app.radio.radio_manager") as mock_rm:
+            mock_rm.radio_operation = _mock_radio_operation(mc_mock)
+            await pub._fetch_stats()
+            answers.return_value = answer
+            assert await pub._fetch_stats() == {"battery_mv": 4200, "noise_floor": -120}
+
+    @pytest.mark.asyncio
     async def test_stats_unsupported_skips_radio(self):
         """When _stats_supported=False, should return cached stats without radio call."""
         pub = CommunityMqttPublisher()

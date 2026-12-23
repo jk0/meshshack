@@ -6,6 +6,7 @@ import {
   conversationMessageCache,
   useConversationMessages,
 } from '../hooks/useConversationMessages';
+import { noteResponse } from '../stores/offlineStore';
 import type { Conversation, Message } from '../types';
 
 const mockGetMessages = vi.fn<typeof api.getMessages>();
@@ -1188,5 +1189,45 @@ describe('useConversationMessages load-older', () => {
 
     expect(olderCursors()).toEqual([1000, 1000]);
     expect(result.current.messages).toHaveLength(400);
+  });
+});
+
+describe('own messages deleted elsewhere while this browser was away', () => {
+  const answer = (offline: boolean) =>
+    noteResponse({ headers: new Headers(offline ? { 'X-MeshShack-Offline': '1' } : {}) });
+  const first = createMessage({ id: 1, text: 'one', received_at: 1700000001 });
+  const second = createMessage({ id: 2, text: 'two', received_at: 1700000002 });
+
+  beforeEach(() => {
+    mockGetMessages.mockReset();
+    conversationMessageCache.clear();
+    answer(false);
+  });
+
+  it('go on reconnect, but not for a copy saved for offline reading', async () => {
+    mockGetMessages.mockResolvedValueOnce([second, first]);
+    const { result } = renderHook(() => useConversationMessages(createConversation()));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+
+    mockGetMessages.mockImplementationOnce(async () => {
+      answer(true);
+      return [first];
+    });
+    await act(async () => result.current.reconcileOnReconnect());
+    expect(result.current.messages).toHaveLength(2);
+
+    mockGetMessages.mockImplementationOnce(async () => {
+      answer(false);
+      return [first];
+    });
+    await act(async () => result.current.reconcileOnReconnect());
+    expect(result.current.messages.map((m) => m.id)).toEqual([1]);
+  });
+
+  it('go when a conversation opens from the cache', async () => {
+    conversationMessageCache.set('abc123', { messages: [first, second], hasOlderMessages: false });
+    mockGetMessages.mockResolvedValueOnce([first]);
+    const { result } = renderHook(() => useConversationMessages(createConversation()));
+    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual([1]));
   });
 });

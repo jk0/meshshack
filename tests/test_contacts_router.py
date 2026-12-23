@@ -453,6 +453,31 @@ class TestDeleteContact:
         assert contact is None
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("bulk", [False, True])
+    async def test_delete_stops_telemetry_tracking(self, test_db, client, bulk):
+        """A deleted contact must not keep using up one of the tracking places."""
+        from app.repository import AppSettingsRepository
+
+        await _insert_contact(KEY_A)
+        await AppSettingsRepository.update(
+            tracked_telemetry_repeaters=[KEY_A, KEY_B], tracked_telemetry_contacts=[KEY_A]
+        )
+
+        with patch("app.routers.contacts.radio_manager") as mock_rm:
+            mock_rm.is_connected = False
+            if bulk:
+                response = await client.post(
+                    "/api/contacts/bulk-delete", json={"public_keys": [KEY_A]}
+                )
+            else:
+                response = await client.delete(f"/api/contacts/{KEY_A}")
+
+        assert response.status_code == 200
+        settings = await AppSettingsRepository.get()
+        assert settings.tracked_telemetry_repeaters == [KEY_B]
+        assert settings.tracked_telemetry_contacts == []
+
+    @pytest.mark.asyncio
     async def test_delete_not_found(self, test_db, client):
         response = await client.delete(f"/api/contacts/{KEY_A}")
 

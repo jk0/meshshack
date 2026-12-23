@@ -575,4 +575,54 @@ describe('useVisualizerData3D repeater hints', () => {
     expect(result.current.nodes.has('109219000000')).toBe(true);
     expect(result.current.nodes.has('?10')).toBe(false);
   });
+
+  it('stays cleared when the next packet arrives', async () => {
+    const contacts = [
+      createContact('aa'.repeat(32), 'Alice'),
+      createContact('bb'.repeat(32), 'Bob'),
+    ];
+    for (const [data, srcHash] of [
+      ['dm-from-alice', 'aaaaaaaaaaaa'],
+      ['dm-from-bob', 'bbbbbbbbbbbb'],
+    ]) {
+      packetFixtures.set(data, {
+        payloadType: PayloadType.TextMessage,
+        messageHash: data,
+        pathBytes: [],
+        srcHash,
+        dstHash: 'ffffffffffff',
+        advertPubkey: null,
+        groupTextSender: null,
+        anonRequestPubkey: null,
+      });
+    }
+    const options = {
+      contacts,
+      config: createConfig('ff'.repeat(32)),
+      repeaterAdvertPaths: [],
+      showAmbiguousPaths: false,
+      showAmbiguousNodes: false,
+      useAdvertPathHints: false,
+      collapseLikelyKnownSiblingRepeaters: true,
+      splitAmbiguousByTraffic: false,
+      chargeStrength: -200,
+      letEmDrift: false,
+      particleSpeedMultiplier: 1,
+      observationWindowSec: 15,
+      pruneStaleNodes: false,
+      pruneStaleMinutes: 5,
+    };
+    const first = createPacket('dm-from-alice', { id: 1 });
+    const { result, rerender } = renderHook(
+      (packets: RawPacket[]) => useVisualizerData3D({ ...options, packets }),
+      { initialProps: [first] }
+    );
+    await waitFor(() => expect(result.current.nodes.has('aaaaaaaaaaaa')).toBe(true));
+
+    act(() => result.current.clearAndReset());
+    rerender([first, createPacket('dm-from-bob', { id: 2 })]);
+
+    await waitFor(() => expect(result.current.nodes.has('bbbbbbbbbbbb')).toBe(true));
+    expect(result.current.nodes.has('aaaaaaaaaaaa')).toBe(false);
+  });
 });

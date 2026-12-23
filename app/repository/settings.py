@@ -229,6 +229,24 @@ class AppSettingsRepository:
             return await AppSettingsRepository._get_in_conn(conn)
 
     @staticmethod
+    async def forget_tracked_telemetry(public_key: str) -> None:
+        """Stop collecting telemetry from a contact that was deleted."""
+        key = public_key.lower()
+        async with db.tx() as conn:
+            settings = await AppSettingsRepository._get_in_conn(conn)
+            repeaters = settings.tracked_telemetry_repeaters
+            contacts = settings.tracked_telemetry_contacts
+            if key not in repeaters and key not in contacts:
+                return
+            await AppSettingsRepository._apply_updates(
+                conn,
+                {
+                    "tracked_telemetry_repeaters": [k for k in repeaters if k != key],
+                    "tracked_telemetry_contacts": [k for k in contacts if k != key],
+                },
+            )
+
+    @staticmethod
     async def toggle_blocked_key(key: str) -> AppSettings:
         """Toggle a public key in the blocked list. Keys are normalized to lowercase.
 

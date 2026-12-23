@@ -470,6 +470,23 @@ describe('messageCache', () => {
       expect(ids([at(501), at(500)])).toEqual([...page.map((m) => m.id), 500]);
     });
 
+    it('drops own messages that were deleted elsewhere while disconnected', () => {
+      const at = (id: number, outgoing = true) =>
+        createMessage({ id, outgoing, received_at: 1700000000 + id });
+      const known = new Set([1, 2, 3]);
+      const ids = (current: Message[], fetched: Message[]) =>
+        reconcileConversationMessages(current, fetched, known)?.map((m) => m.id);
+
+      expect(ids([at(1), at(2), at(3)], [at(3), at(1)])).toEqual([1, 3]);
+      // 4 was sent after the request: the answer cannot have it yet.
+      expect(ids([at(1), at(2), at(4)], [at(1)])).toEqual([1, 4]);
+      // Messages of others cannot be deleted.
+      expect(ids([at(1), at(2, false)], [at(1)])).toBeUndefined();
+      // Older than a full page: not part of the answer.
+      const page = Array.from({ length: 200 }, (_, i) => at(202 - i)); // 202 down to 3
+      expect(ids([at(3), at(2)], page)).toEqual([...page.map((m) => m.id), 2]);
+    });
+
     it('returns null for empty fetched and empty current', () => {
       expect(reconcileConversationMessages([], [])).toBeNull();
     });

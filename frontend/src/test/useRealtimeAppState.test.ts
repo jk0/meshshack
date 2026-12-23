@@ -95,6 +95,7 @@ function createRealtimeArgs(overrides: Partial<Parameters<typeof useRealtimeAppS
       renameConversationMessages: vi.fn(),
       removeConversationMessages: vi.fn(),
       receiveMessageAck: vi.fn(),
+      forgetTrackedTelemetry: vi.fn(),
       notifyIncomingMessage: vi.fn(),
       ...overrides,
     },
@@ -272,6 +273,7 @@ describe('useRealtimeAppState', () => {
 
     expect(fns.setContacts).toHaveBeenCalledWith(expect.any(Function));
     expect(args.removeConversationMessages).toHaveBeenCalledWith(incomingDm.conversation_key);
+    expect(args.forgetTrackedTelemetry).toHaveBeenCalledWith(incomingDm.conversation_key);
     expect(args.setActiveConversation).toHaveBeenCalledWith(null);
     expect(pendingDeleteFallbackRef.current).toBe(true);
   });

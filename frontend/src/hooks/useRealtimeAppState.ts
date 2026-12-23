@@ -62,6 +62,7 @@ interface UseRealtimeAppStateArgs {
   applyRemoteRead?: (read: ReadStatePayload) => void;
   /** Remove a message deleted on the server. Optional so older callers keep working. */
   removeMessage?: (messageId: number) => void;
+  forgetTrackedTelemetry?: (publicKey: string) => void;
   notifyIncomingMessage?: (
     msg: Message,
     options?: { always?: boolean; roomName?: string | null }
@@ -123,6 +124,7 @@ export function useRealtimeAppState({
   removeConversationMessages,
   receiveMessageAck,
   removeMessage,
+  forgetTrackedTelemetry,
   applyRemoteRead,
   notifyIncomingMessage,
   isMentionOrDm,
@@ -268,6 +270,7 @@ export function useRealtimeAppState({
         setContacts((prev) => prev.filter((c) => c.public_key !== publicKey));
         removeConversationMessages(publicKey);
         removeConversationState(getStateKey('contact', publicKey));
+        forgetTrackedTelemetry?.(publicKey);
         const active = activeConversationRef.current;
         if (active?.type === 'contact' && active.id === publicKey) {
           pendingDeleteFallbackRef.current = true;
@@ -321,6 +324,7 @@ export function useRealtimeAppState({
       recordMessageEvent,
       receiveMessageAck,
       removeMessage,
+      forgetTrackedTelemetry,
       applyRemoteRead,
       observeMessage,
       refreshUnreads,

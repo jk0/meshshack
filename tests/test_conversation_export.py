@@ -129,3 +129,33 @@ async def test_errors(test_db):
     with pytest.raises(HTTPException) as exc:
         await export_messages(type="CHAN", conversation_key=CHAN, format="csv", tz="Mars/Base")
     assert exc.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_csv_text_is_never_a_spreadsheet_formula(test_db):
+    """Anyone in radio range writes these cells; a spreadsheet must not run them."""
+    await ChannelRepository.upsert(key=CHAN, name="#x")
+    texts = ['=HYPERLINK("http://x")', "+1", "@SUM(A1)", "@[Al] hi", "plain"]
+    for i, text in enumerate(texts):
+        await MessageRepository.create(
+            msg_type="CHAN",
+            text=f"=Bo: {text}",
+            conversation_key=CHAN,
+            sender_timestamp=1000 + i,
+            received_at=1000 + i,
+            sender_name="=Bo",
+        )
+
+    body = await _body(
+        await export_messages(type="CHAN", conversation_key=CHAN, format="csv", tz=None)
+    )
+
+    rows = list(csv.reader(io.StringIO(body)))[1:]
+    assert {row[2] for row in rows} == {"'=Bo"}
+    assert [row[3] for row in rows] == [
+        '\'=HYPERLINK("http://x")',
+        "'+1",
+        "'@SUM(A1)",
+        "@[Al] hi",
+        "plain",
+    ]

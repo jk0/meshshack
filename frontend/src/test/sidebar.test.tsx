@@ -290,6 +290,24 @@ describe('Sidebar section summaries', () => {
     });
   });
 
+  it('never stores the sections as open just because a search ended', async () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole('button', { name: 'Contacts' }));
+    const search = screen.getByLabelText('Search conversations');
+    fireEvent.change(search, { target: { value: 'alice' } });
+    await screen.findByText('Alice');
+
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    fireEvent.change(search, { target: { value: '' } });
+    await waitFor(() => expect(screen.queryByText('Alice')).not.toBeInTheDocument());
+
+    const stored = setItem.mock.calls
+      .filter(([key]) => key === 'meshshack-sidebar-collapse-state')
+      .map(([, value]) => JSON.parse(value).contacts);
+    setItem.mockRestore();
+    expect(stored).not.toContain(false);
+  });
+
   it('persists collapsed section state across unmount and remount', () => {
     const { opsChannel, aliceName, roomName, unmount } = renderSidebar();
 

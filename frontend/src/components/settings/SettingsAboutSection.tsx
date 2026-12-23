@@ -2,6 +2,7 @@ import { BrandMark } from '../BrandMark';
 import { api } from '../../api';
 import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
+import { toast } from '../ui/sonner';
 import { useWhatsNew, WhatsNewDialog } from '../WhatsNewDialog';
 
 const GITHUB_URL = 'https://github.com/jk0/meshshack';
@@ -38,6 +39,7 @@ export function SettingsAboutSection({
       .catch((err: unknown) => {
         tab?.close();
         console.error('Debug snapshot failed:', err);
+        toast.error('Could not make the debug snapshot');
       });
   };
 

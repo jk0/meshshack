@@ -851,11 +851,11 @@ class TestSqsModule:
                 {"queue_url": "https://sqs.us-east-1.amazonaws.com/123456789012/mesh-events.fifo"},
             )
             await mod.start()
-            await mod.on_raw({"observation_id": "obs-123", "id": 7, "raw": "abcd"})
+            await mod.on_raw({"observation_id": 3, "id": 7, "raw": "abcd"})
 
         kwargs = mock_client.send_message.call_args.kwargs
         assert kwargs["MessageGroupId"] == "raw-packets"
-        assert kwargs["MessageDeduplicationId"] == "raw-obs-123"
+        assert kwargs["MessageDeduplicationId"] == "raw-7-3"
 
 
 # ---------------------------------------------------------------------------

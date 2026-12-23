@@ -30,6 +30,7 @@ from app.services.messages import (
     create_outgoing_direct_message,
     increment_ack_and_broadcast,
 )
+from app.services.radio_commands import radio_did_not_answer
 from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
@@ -96,20 +97,6 @@ def may_have_been_sent(exc: Exception) -> bool:
     return isinstance(exc, HTTPException) and exc.detail in (
         NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
         UNCONFIRMED_CHANNEL_SEND_DETAIL,
-    )
-
-
-def _radio_did_not_answer(result: Any) -> bool:
-    """True when a send command timed out, so the message may be on the air.
-
-    meshcore_py reports a timeout as an ERROR event of its own making, not None.
-    """
-    if result is None:
-        return True
-    return (
-        result.type == EventType.ERROR
-        and isinstance(result.payload, dict)
-        and result.payload.get("reason") in ("no_event_received", "timeout")
     )
 
 
@@ -437,7 +424,7 @@ async def send_channel_message_with_effective_scope(
             msg=text,
             timestamp=timestamp_bytes,
         )
-        if _radio_did_not_answer(send_result):
+        if radio_did_not_answer(send_result):
             radio_manager.invalidate_cached_channel_slot(channel_key)
             logger.warning(
                 "No response from radio after %s for channel %s; send outcome is unknown",
@@ -861,7 +848,7 @@ async def send_direct_message_to_contact(
                     timestamp=sender_timestamp,
                 )
 
-        if _radio_did_not_answer(result):
+        if radio_did_not_answer(result):
             logger.warning(
                 "No response from radio after direct send to %s; send outcome is unknown",
                 contact.public_key[:12],

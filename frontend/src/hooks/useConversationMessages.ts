@@ -3,6 +3,7 @@ import { MESSAGE_PAGE_SIZE } from '../utils/messagePage';
 import { toast } from '../components/ui/sonner';
 import { api, isAbortError } from '../api';
 import { takePrefetchedMessages } from '../prefetch';
+import { isOffline } from '../stores/offlineStore';
 import type { Conversation, Message, MessagePath } from '../types';
 import { getMessageContentKey } from '../utils/messageIdentity';
 import { isMessageBlocked } from './useRealtimeAppState';
@@ -164,10 +165,38 @@ export class ConversationMessageCache {
   }
 }
 
-export function reconcileConversationMessages(
+const isBefore = (a: Message, b: Message) =>
+  a.received_at < b.received_at || (a.received_at === b.received_at && a.id < b.id);
+
+/**
+ * Own messages among `known` (loaded when the page was requested) that the
+ * newest page should hold but does not: deleted while this browser was away.
+ */
+function withoutDeleted(
   current: Message[],
-  fetched: Message[]
+  fetched: Message[],
+  known: ReadonlySet<number>
+): Message[] {
+  const fetchedIds = new Set(fetched.map((message) => message.id));
+  const oldest =
+    fetched.length >= MESSAGE_PAGE_SIZE
+      ? fetched.reduce((acc, message) => (isBefore(message, acc) ? message : acc))
+      : null;
+  return current.filter(
+    (message) =>
+      !message.outgoing ||
+      !known.has(message.id) ||
+      fetchedIds.has(message.id) ||
+      (oldest !== null && isBefore(message, oldest))
+  );
+}
+
+export function reconcileConversationMessages(
+  loaded: Message[],
+  fetched: Message[],
+  known?: ReadonlySet<number>
 ): Message[] | null {
+  const current = known ? withoutDeleted(loaded, fetched, known) : loaded;
   const currentById = new Map<
     number,
     { acked: number; pathsLen: number; text: string; packetId: number | null | undefined }
@@ -195,15 +224,13 @@ export function reconcileConversationMessages(
       break;
     }
   }
-  if (!needsUpdate) return null;
+  if (!needsUpdate) return current.length === loaded.length ? null : current;
 
   const fetchedIds = new Set(fetched.map((message) => message.id));
   let olderMessages = current.filter((message) => !fetchedIds.has(message.id));
   // A full page that does not reach back to what is loaded leaves messages
   // missing in between. Keep only what follows it; scrolling up loads the rest.
   if (fetched.length >= MESSAGE_PAGE_SIZE) {
-    const isBefore = (a: Message, b: Message) =>
-      a.received_at < b.received_at || (a.received_at === b.received_at && a.id < b.id);
     const oldest = fetched.reduce((acc, message) => (isBefore(message, acc) ? message : acc));
     if (!currentById.has(oldest.id)) {
       olderMessages = olderMessages.filter((message) => !isBefore(message, oldest));
@@ -521,8 +548,14 @@ export function useConversationMessages(
   );
 
   const reconcileFromBackend = useCallback(
-    (conversation: Conversation, signal: AbortSignal, requestId: number) => {
+    (
+      conversation: Conversation,
+      signal: AbortSignal,
+      requestId: number,
+      loaded: Message[] = messagesRef.current
+    ) => {
       const conversationId = conversation.id;
+      const known = new Set(loaded.map((message) => message.id));
       api
         .getMessages(
           {
@@ -538,7 +571,12 @@ export function useConversationMessages(
 
           const dataWithPendingAck = data.map((msg) => applyPendingAck(msg));
           setHasOlderMessages(dataWithPendingAck.length >= MESSAGE_PAGE_SIZE);
-          const merged = reconcileConversationMessages(messagesRef.current, dataWithPendingAck);
+          // A copy saved for offline reading can be older than what is loaded.
+          const merged = reconcileConversationMessages(
+            messagesRef.current,
+            dataWithPendingAck,
+            isOffline() ? undefined : known
+          );
           if (!merged) return;
 
           setMessages(merged);
@@ -848,7 +886,7 @@ export function useConversationMessages(
         setMessagesLoading(false);
         const requestId = latestReconcileRequestIdRef.current + 1;
         latestReconcileRequestIdRef.current = requestId;
-        reconcileFromBackend(activeConversation, controller.signal, requestId);
+        reconcileFromBackend(activeConversation, controller.signal, requestId, cached.messages);
       } else {
         void fetchLatestMessages(true, controller.signal);
       }

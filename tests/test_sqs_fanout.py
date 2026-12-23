@@ -100,15 +100,15 @@ class TestBuildMessageDeduplicationId:
         result = _build_message_deduplication_id(data, event_type="message", body=body)
         assert result == hashlib.sha256(body.encode()).hexdigest()
 
-    def test_raw_with_observation_id(self):
-        data = {"observation_id": "obs-123", "id": 7}
-        result = _build_message_deduplication_id(data, event_type="raw_packet", body="{}")
-        assert result == "raw-obs-123"
-
-    def test_raw_with_empty_observation_id_falls_to_packet_id(self):
-        data = {"observation_id": "  ", "id": 7}
-        result = _build_message_deduplication_id(data, event_type="raw_packet", body="{}")
-        assert result == "raw-7"
+    def test_each_hearing_of_a_packet_has_its_own_id(self):
+        """A repeat has the packet id of the first hearing; SQS dropped it within five minutes."""
+        ids = {
+            _build_message_deduplication_id(
+                {"observation_id": observation, "id": 7}, event_type="raw_packet", body="{}"
+            )
+            for observation in (1, 2)
+        }
+        assert ids == {"raw-7-1", "raw-7-2"}
 
     def test_raw_with_no_observation_id_uses_packet_id(self):
         data = {"id": 99}
@@ -120,8 +120,3 @@ class TestBuildMessageDeduplicationId:
         data = {}
         result = _build_message_deduplication_id(data, event_type="raw_packet", body=body)
         assert result == hashlib.sha256(body.encode()).hexdigest()
-
-    def test_raw_with_non_string_observation_id_falls_to_packet_id(self):
-        data = {"observation_id": 123, "id": 5}
-        result = _build_message_deduplication_id(data, event_type="raw_packet", body="{}")
-        assert result == "raw-5"

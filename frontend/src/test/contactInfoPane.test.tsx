@@ -119,6 +119,39 @@ describe('ContactInfoPane', () => {
     baseProps.onSearchMessagesByName = vi.fn();
   });
 
+  it('leaves out nearby repeaters not heard lately, whatever their own clock says', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const contact = createContact({ type: 2, lat: 40, lon: -105 });
+    const repeater = { type: 2, lat: 40.1, lon: -105.1 };
+    getContactAnalytics.mockResolvedValue(createAnalytics(contact));
+
+    render(
+      <ContactInfoPane
+        {...baseProps}
+        contactKey={contact.public_key}
+        contacts={[
+          contact,
+          createContact({
+            ...repeater,
+            public_key: 'BB'.repeat(32),
+            name: 'Fast Clock',
+            last_seen: now - 30 * 86400,
+            last_advert: now + 365 * 86400,
+          }),
+          createContact({
+            ...repeater,
+            public_key: 'CC'.repeat(32),
+            name: 'Recent',
+            last_seen: now - 3600,
+          }),
+        ]}
+      />
+    );
+
+    expect(await screen.findByText('Recent')).toBeInTheDocument();
+    expect(screen.queryByText('Fast Clock')).not.toBeInTheDocument();
+  });
+
   it('shows hop width when contact has a stored path hash mode', async () => {
     const contact = createContact({ direct_path_hash_mode: 1, direct_path_len: 1 });
     getContactAnalytics.mockResolvedValue(createAnalytics(contact));

@@ -524,6 +524,35 @@ export const Sidebar = memo(function Sidebar({
       : visible;
   }, [sortedRepeaters, query, isContactBlocked]);
 
+  useEffect(() => {
+    // Also skip the moment a search ends, when the effect below has yet to close
+    // the sections it opened.
+    if (isSearching || collapseSnapshotRef.current) return;
+
+    const state: CollapseState = {
+      tools: toolsCollapsed,
+      favorites: favoritesCollapsed,
+      channels: channelsCollapsed,
+      contacts: contactsCollapsed,
+      rooms: roomsCollapsed,
+      repeaters: repeatersCollapsed,
+    };
+
+    try {
+      storeSet(SIDEBAR_COLLAPSE_STATE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore localStorage write failures (e.g., disabled storage)
+    }
+  }, [
+    isSearching,
+    toolsCollapsed,
+    favoritesCollapsed,
+    channelsCollapsed,
+    contactsCollapsed,
+    roomsCollapsed,
+    repeatersCollapsed,
+  ]);
+
   // Expand sections while searching; restore prior collapse state when search ends.
   useEffect(() => {
     if (isSearching) {
@@ -565,33 +594,6 @@ export const Sidebar = memo(function Sidebar({
       setContactsCollapsed(prev.contacts);
       setRoomsCollapsed(prev.rooms);
       setRepeatersCollapsed(prev.repeaters);
-    }
-  }, [
-    isSearching,
-    toolsCollapsed,
-    favoritesCollapsed,
-    channelsCollapsed,
-    contactsCollapsed,
-    roomsCollapsed,
-    repeatersCollapsed,
-  ]);
-
-  useEffect(() => {
-    if (isSearching) return;
-
-    const state: CollapseState = {
-      tools: toolsCollapsed,
-      favorites: favoritesCollapsed,
-      channels: channelsCollapsed,
-      contacts: contactsCollapsed,
-      rooms: roomsCollapsed,
-      repeaters: repeatersCollapsed,
-    };
-
-    try {
-      storeSet(SIDEBAR_COLLAPSE_STATE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore localStorage write failures (e.g., disabled storage)
     }
   }, [
     isSearching,

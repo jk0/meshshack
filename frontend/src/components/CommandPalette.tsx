@@ -154,6 +154,11 @@ export function CommandPalette({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // However it was closed, it opens empty again.
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+
   const select = useCallback((action: () => void) => {
     setOpen(false);
     action();
@@ -233,13 +238,7 @@ export function CommandPalette({
     fChannels.length;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (!nextOpen) setQuery('');
-      }}
-    >
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="overflow-hidden p-0 shadow-lg" hideCloseButton>
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">

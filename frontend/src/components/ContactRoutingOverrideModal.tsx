@@ -38,13 +38,16 @@ export function ContactRoutingOverrideModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // By value: the contact is a new object each time the node is heard, and that
+  // must not clear what is being typed.
+  const savedRoute = formatRoutingOverrideInput(contact);
   useEffect(() => {
     if (!open) {
       return;
     }
-    setRoute(formatRoutingOverrideInput(contact));
+    setRoute(savedRoute);
     setError(null);
-  }, [contact, open]);
+  }, [savedRoute, open]);
 
   const learnedRouteSummary = useMemo(() => formatLearnedRouteSummary(contact), [contact]);
   const forcedRouteSummary = useMemo(() => formatForcedRouteSummary(contact), [contact]);

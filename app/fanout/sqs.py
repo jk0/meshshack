@@ -68,11 +68,12 @@ def _build_message_deduplication_id(data: dict, *, event_type: str, body: str) -
         if isinstance(message_id, int):
             return f"message-{message_id}"
     else:
-        observation_id = data.get("observation_id")
-        if isinstance(observation_id, str) and observation_id.strip():
-            return f"raw-{observation_id}"
         packet_id = data.get("id")
+        observation_id = data.get("observation_id")
         if isinstance(packet_id, int):
+            # Repeats share the packet id, and observations count from 1 after a restart.
+            if isinstance(observation_id, int):
+                return f"raw-{packet_id}-{observation_id}"
             return f"raw-{packet_id}"
     return hashlib.sha256(body.encode()).hexdigest()
 

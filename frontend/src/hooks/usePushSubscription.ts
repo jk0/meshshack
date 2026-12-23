@@ -3,8 +3,11 @@ import { toast } from '../components/ui/sonner';
 import { api } from '../api';
 import type { PushSubscriptionInfo } from '../types';
 
-function generateLabel(): string {
-  const ua = navigator.userAgent;
+export function browserLabel(ua: string): string {
+  // Every browser on an iPhone says "Safari"; the others add a name of their own.
+  if (/CriOS/i.test(ua)) return 'Chrome on iOS';
+  if (/FxiOS/i.test(ua)) return 'Firefox on iOS';
+  if (/EdgiOS/i.test(ua)) return 'Edge on iOS';
   if (/Firefox/i.test(ua)) {
     if (/Android/i.test(ua)) return 'Firefox on Android';
     if (/Mac/i.test(ua)) return 'Firefox on macOS';
@@ -216,7 +219,7 @@ export function usePushSubscription(): PushSubscriptionState {
         endpoint: json.endpoint!,
         p256dh: json.keys!.p256dh!,
         auth: json.keys!.auth!,
-        label: generateLabel(),
+        label: browserLabel(navigator.userAgent),
       });
 
       setCurrentSubscriptionId(result.id);

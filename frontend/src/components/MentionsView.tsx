@@ -33,7 +33,9 @@ export function MentionsView({
   const [results, setResults] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // The page that could not be loaded, for "Try again".
+  const [failedOffset, setFailedOffset] = useState<number | null>(null);
+  const failed = failedOffset !== null;
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchPage = useCallback((offset: number) => {
@@ -41,7 +43,7 @@ export function MentionsView({
     const controller = new AbortController();
     abortRef.current = controller;
     setLoading(true);
-    setFailed(false);
+    setFailedOffset(null);
     api
       .getMessages({ mentions: true, limit: PAGE_SIZE, offset }, controller.signal)
       .then((data) => {
@@ -55,7 +57,7 @@ export function MentionsView({
       .catch((err) => {
         if (isAbortError(err)) return;
         console.error('Failed to load mentions:', err);
-        setFailed(true);
+        setFailedOffset(offset);
       })
       .finally(() => {
         if (abortRef.current === controller) setLoading(false);
@@ -109,7 +111,7 @@ export function MentionsView({
               variant="outline"
               size="sm"
               className="mt-3"
-              onClick={() => fetchPage(results.length)}
+              onClick={() => fetchPage(failedOffset ?? 0)}
             >
               Try again
             </Button>

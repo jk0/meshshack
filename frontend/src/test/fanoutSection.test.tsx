@@ -333,6 +333,27 @@ describe('SettingsFanoutSection', () => {
     });
   });
 
+  it.each([
+    ['{"Authorization": "Bearer x"', '{"Authorization": "Bearer x"'],
+    ['', {}],
+  ])('saves webhook headers as typed, so the server can refuse %j', async (typed, sent) => {
+    const saved = { ...webhookConfig, config: { ...webhookConfig.config, headers: { A: '1' } } };
+    mockedApi.getFanoutConfigs.mockResolvedValue([saved]);
+    mockedApi.updateFanoutConfig.mockResolvedValue(saved);
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    fireEvent.change(screen.getByLabelText('Extra Headers (JSON)'), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as Enabled' }));
+
+    await waitFor(() =>
+      expect(mockedApi.updateFanoutConfig).toHaveBeenCalledWith(
+        'wh-1',
+        expect.objectContaining({ config: expect.objectContaining({ headers: sent }) })
+      )
+    );
+  });
+
   it('webhook with persisted "none" scope renders "All messages" selected', async () => {
     const wh: FanoutConfig = {
       ...webhookConfig,

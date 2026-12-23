@@ -1,3 +1,27 @@
+## [4.1.5] - 2026-12-22
+
+* Bugfix: a slow answer from the radio no longer counts as a refusal. It could restart the radio over its clock, show a false "radio inconsistencies" error, stop the stats of a community feed until a restart, or report "Failed to send command" for a command the repeater did get
+* Bugfix: Home Assistant and other integrations keep the last radio readings when the radio is busy or answers only in part, instead of showing "unknown"
+* Bugfix: an SQS FIFO queue gets every time a packet was heard, not only the first
+* Bugfix: a chat you marked unread while it was open counts as read again after "mark all read", or after you read it on another device
+* Bugfix: a message you deleted on another device while this one was disconnected no longer stays in the chat
+* Bugfix: when a send fails while you are typing the next message, the error has a button that puts the text back. Before, the text was lost
+* Bugfix: a setting you changed twice on a bad connection no longer goes back to the first choice
+* Bugfix: a route you are typing for a contact is no longer wiped when that contact is heard, and ticking "Extra Direct ACK Transmission" no longer wipes other radio settings you typed but did not save
+* Bugfix: webhook headers that are not valid JSON are refused with an error. Before, it said "Integration saved" and kept the old headers
+* Bugfix: "Clear & Reset" in the visualizer stays cleared, instead of drawing every recent packet again when the next one arrives
+* Bugfix: "Nearest Repeaters" in contact details leaves out a repeater not heard for a week, also when its own clock runs ahead
+* Bugfix: the command palette opens empty, instead of with your last search
+* Bugfix: direct messages from a contact could stop being stored if one of them was already saved twice, under the full key and under only its first characters
+* Bugfix: deleting a contact also stops its telemetry collection. Before, it kept using up one of the places
+* Bugfix: a repeater's telemetry chart shows the newest stored readings when you open the repeater again
+* Bugfix: a repeater's Actions buttons no longer move the cursor to the console, which opened the keyboard on a phone
+* Bugfix: the mesh report no longer shows the last period's numbers while the new period loads, and "Try again" on Mentions loads the newest ones when those had failed
+* Bugfix: ending a sidebar search no longer opens the closed sections for a moment on your other devices
+* Bugfix: the debug report lists channels the radio did not answer for separately, not as wrong, and an error shows when the report cannot be made
+* Bugfix: notification devices are named right for Chrome, Firefox and Edge on an iPhone
+* Security: in a CSV export, a message or name that a spreadsheet would run as a formula is kept as text
+
 ## [4.1.4] - 2026-12-22
 
 * Bugfix: when the radio does not answer a send in time, the message counts as "may have been sent". Before, a scheduled message or an area alert could go out twice, and a channel message disappeared from the chat and could come back as one from someone with your name

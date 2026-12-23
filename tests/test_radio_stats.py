@@ -47,6 +47,62 @@ class TestRadioStatsSamplingLoop:
         mock_exception.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_a_busy_radio_does_not_blank_the_integrations(self, monkeypatch):
+        """Home Assistant shows "unknown" for readings sent as null."""
+        monkeypatch.setattr(radio_stats, "_latest_stats", {})
+        samples = iter([{"timestamp": 1, "noise_floor": -110}, {}])
+
+        async def fake_sample():
+            return next(samples)
+
+        mock_fanout = MagicMock()
+        mock_fanout.broadcast_health_fanout = AsyncMock()
+        with (
+            patch.object(radio_stats, "_sample_all_stats", side_effect=fake_sample),
+            patch.object(
+                radio_stats.asyncio, "sleep", side_effect=[None, asyncio.CancelledError()]
+            ),
+            patch.object(radio_stats, "radio_manager", MagicMock(is_connected=True)),
+            patch("app.websocket.broadcast_health"),
+            patch("app.fanout.manager.fanout_manager", mock_fanout),
+        ):
+            with pytest.raises(asyncio.CancelledError):
+                await radio_stats._stats_sampling_loop()
+
+        sent = [call.args[0] for call in mock_fanout.broadcast_health_fanout.await_args_list]
+        assert [payload.get("noise_floor_dbm") for payload in sent] == [-110, -110]
+
+    @pytest.mark.asyncio
+    async def test_one_unanswered_command_keeps_its_last_readings(self, monkeypatch):
+        monkeypatch.setattr(radio_stats, "_latest_stats", {})
+        samples = iter(
+            [
+                {"timestamp": 1, "battery_mv": 4100, "noise_floor": -110},
+                {"timestamp": 2, "noise_floor": -105},
+            ]
+        )
+
+        async def fake_sample():
+            return next(samples)
+
+        mock_fanout = MagicMock()
+        mock_fanout.broadcast_health_fanout = AsyncMock()
+        with (
+            patch.object(radio_stats, "_sample_all_stats", side_effect=fake_sample),
+            patch.object(
+                radio_stats.asyncio, "sleep", side_effect=[None, asyncio.CancelledError()]
+            ),
+            patch.object(radio_stats, "radio_manager", MagicMock(is_connected=True)),
+            patch("app.websocket.broadcast_health"),
+            patch("app.fanout.manager.fanout_manager", mock_fanout),
+        ):
+            with pytest.raises(asyncio.CancelledError):
+                await radio_stats._stats_sampling_loop()
+
+        last = mock_fanout.broadcast_health_fanout.await_args_list[-1].args[0]
+        assert (last["battery_mv"], last["noise_floor_dbm"]) == (4100, -105)
+
+    @pytest.mark.asyncio
     async def test_broadcasts_health_every_cycle(self):
         """The loop should push a WS health broadcast and fanout after every iteration."""
         sleep_calls = 0

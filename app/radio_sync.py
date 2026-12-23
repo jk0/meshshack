@@ -38,6 +38,7 @@ from app.services.contact_reconciliation import (
 )
 from app.services.dm_ack_tracker import cleanup_expired_acks
 from app.services.messages import create_fallback_channel_message
+from app.services.radio_commands import radio_did_not_answer
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.telemetry_interval import clamp_telemetry_interval
 from app.websocket import broadcast_error, broadcast_event, spawn_background
@@ -613,6 +614,9 @@ async def audit_channel_send_cache(mc: MeshCore) -> bool:
     mismatches: list[str] = []
     for channel_key, slot in cached_slots:
         result = await mc.commands.get_channel(slot)
+        if radio_did_not_answer(result):
+            logger.debug("Skipping channel slot audit: no answer from the radio")
+            return True
         if result.type != EventType.CHANNEL_INFO:
             mismatches.append(
                 f"slot {slot}: expected {channel_key[:8]} but radio returned {result.type}"
@@ -984,6 +988,9 @@ async def sync_radio_time(
                 radio_time,
                 now,
             )
+        elif radio_did_not_answer(result):
+            log_failure("Radio did not answer the time sync; trying again later.")
+            return False
         else:
             delta = None
             log_failure(

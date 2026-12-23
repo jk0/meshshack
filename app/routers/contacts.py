@@ -31,6 +31,7 @@ from app.radio_sync import evict_removed_contact_from_library_cache
 from app.region_scope import parse_override_input
 from app.repository import (
     AmbiguousPublicKeyPrefixError,
+    AppSettingsRepository,
     ContactAdvertPathRepository,
     ContactNameHistoryRepository,
     ContactRepository,
@@ -413,6 +414,7 @@ async def bulk_delete_contacts(request: BulkDeleteRequest) -> dict:
     deleted = 0
     for contact in contacts_to_delete:
         await ContactRepository.delete(contact.public_key)
+        await AppSettingsRepository.forget_tracked_telemetry(contact.public_key)
         broadcast_event("contact_deleted", {"public_key": contact.public_key})
         deleted += 1
 
@@ -437,6 +439,7 @@ async def delete_contact(public_key: str) -> dict:
 
     # Delete from database
     await ContactRepository.delete(contact.public_key)
+    await AppSettingsRepository.forget_tracked_telemetry(contact.public_key)
     logger.info("Deleted contact %s", contact.public_key[:12])
 
     from app.websocket import broadcast_event

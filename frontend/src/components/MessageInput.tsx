@@ -95,6 +95,8 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
   }
   const draftKeyRef = useRef(draftKey);
   draftKeyRef.current = draftKey;
+  const textRef = useRef(text);
+  textRef.current = text;
   useEffect(() => {
     saveDraft(textDraftKey, text);
   }, [textDraftKey, text]);
@@ -224,18 +226,28 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
         const description = err instanceof Error ? err.message : 'Check radio connection';
         const isRadioNoResponse =
           err instanceof Error && err.message.toLowerCase().includes(RADIO_NO_RESPONSE_SNIPPET);
-        toast.error(isRadioNoResponse ? 'Radio did not confirm send' : 'Failed to send message', {
-          description,
-        });
         // A channel message the radio did not confirm is kept in the chat, to
         // resend from there. Typing it again would send a second one.
-        if (isRadioNoResponse && description.includes('stays in the chat')) return;
-        if (draftKeyRef.current === sentFrom) {
-          setText((prev) => prev || payload);
-        } else if (!loadDraft(sentFrom)) {
-          // Moved on to another conversation: keep the text as that one's draft.
-          saveDraft(sentFrom, payload);
-        }
+        const inChat = isRadioNoResponse && description.includes('stays in the chat');
+        // After moving on to another conversation, the text goes in that one's draft.
+        const putBack = () => {
+          const add = (prev: string) => (prev.trim() ? `${payload} ${prev}` : payload);
+          if (draftKeyRef.current === sentFrom) {
+            textRef.current = add(textRef.current);
+            setText(add);
+          } else saveDraft(sentFrom, add(loadDraft(sentFrom)));
+        };
+        const typed = draftKeyRef.current === sentFrom ? textRef.current : loadDraft(sentFrom);
+        const inTheWay = !inChat && typed.trim() !== '';
+        toast.error(isRadioNoResponse ? 'Radio did not confirm send' : 'Failed to send message', {
+          description,
+          // The next message is being typed: adding to it unasked could send both.
+          ...(inTheWay && {
+            duration: Infinity,
+            action: { label: 'Put text back', onClick: putBack },
+          }),
+        });
+        if (!inChat && !inTheWay) putBack();
       });
     },
     [onSend]

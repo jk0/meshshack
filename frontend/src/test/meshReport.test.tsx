@@ -34,6 +34,31 @@ describe('MeshReportPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Day' }));
     await waitFor(() => expect(api.getMeshReport).toHaveBeenLastCalledWith(1));
   });
+
+  it('does not show the last period under the new one while that loads', async () => {
+    const week = { days: 7, channel_messages: 12, channel_messages_before: 9 };
+    vi.mocked(api.getMeshReport).mockResolvedValue({
+      ...week,
+      start: 0,
+      end: 1,
+      direct_messages: 2,
+      mentions: 1,
+      top_channels: [],
+      new_count: 0,
+      new_nodes: [],
+      quiet_count: 0,
+      quiet_nodes: [],
+      route_changes: [],
+      relay_changes: [],
+    });
+    localStorage.clear();
+    render(<MeshReportPanel />);
+    await screen.findByText(/12 channel messages/);
+    vi.mocked(api.getMeshReport).mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText(/12 channel messages/)).toBeNull();
+  });
 });
 
 describe('DigestSetting', () => {

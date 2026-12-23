@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageInput } from '../components/MessageInput';
+import { toast } from '../components/ui/sonner';
 import { loadDraft, saveDraft } from '../utils/drafts';
 
 function input(draftKey: string, onSend = vi.fn().mockResolvedValue(undefined)) {
@@ -51,6 +52,23 @@ describe('message drafts', () => {
 
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(loadDraft('channel-A')).toBe('lost?');
+  });
+
+  it('offers the text of a failed send when the next message is being typed', async () => {
+    const showError = vi.spyOn(toast, 'error').mockReturnValue(1);
+    const user = userEvent.setup();
+    let fail: (err: Error) => void = () => {};
+    const onSend = vi.fn(() => new Promise<void>((_, reject) => (fail = reject)));
+    render(input('channel-A', onSend));
+    await user.type(screen.getByRole('textbox'), 'first{Enter}second');
+
+    await act(async () => fail(new Error('radio gone')));
+    expect(screen.getByRole('textbox')).toHaveValue('second');
+
+    const options = showError.mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    act(() => options.action.onClick());
+    expect(screen.getByRole('textbox')).toHaveValue('first second');
+    showError.mockRestore();
   });
 
   it('drops blank drafts', () => {

@@ -277,11 +277,13 @@ class MessageRepository:
 
         When a full key becomes known for a contact, any messages stored with
         only a prefix as conversation_key are updated to use the full key.
+        One that is already stored under the full key as well stays where it is:
+        this runs before every incoming DM is stored, so it must not fail.
         """
         lower_key = full_key.lower()
         async with db.tx() as conn:
             async with conn.execute(
-                """UPDATE messages SET conversation_key = ?,
+                """UPDATE OR IGNORE messages SET conversation_key = ?,
                        sender_key = CASE
                            WHEN sender_key IS NOT NULL AND length(sender_key) < 64
                                 AND ? LIKE sender_key || '%'

@@ -464,6 +464,27 @@ class TestRadioDisconnectedHandler:
         assert "not connected" in response.json()["detail"].lower()
 
 
+class TestDebugChannelAudit:
+    @pytest.mark.asyncio
+    async def test_a_slot_the_radio_did_not_answer_for_is_not_a_mismatch(self):
+        from meshcore import EventType
+
+        from app.routers.debug import _build_channel_audit
+
+        timeout = MagicMock(type=EventType.ERROR, payload={"reason": "no_event_received"})
+        empty = MagicMock(type=EventType.ERROR, payload={"error_code": 2})
+        mc = MagicMock()
+        mc.commands.get_channel = AsyncMock(side_effect=[timeout, empty])
+
+        with patch("app.routers.debug.radio_runtime") as runtime:
+            runtime.get_channel_send_cache_snapshot.return_value = [("AB" * 16, 0)]
+            audit = await _build_channel_audit(mc, max_channels=2)
+
+        assert audit.wrong_slots == []
+        assert audit.matched_slots == 1
+        assert audit.unanswered_slots == [0]
+
+
 class TestDebugApplicationInfo:
     """Test debug application metadata resolution."""
 

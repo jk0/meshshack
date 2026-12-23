@@ -76,6 +76,20 @@ describe('syncedStorage', () => {
     expect(putBodies()).toEqual([{ [ORDER]: 'alpha' }, { [ORDER]: 'recent' }]);
   });
 
+  it('does not send an old value again when a newer one was saved meanwhile', async () => {
+    let failFirst: (err: Error) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => (failFirst = reject)));
+    storeSet(ORDER, 'alpha');
+    await vi.advanceTimersByTimeAsync(300);
+    storeSet(ORDER, 'recent');
+    await vi.advanceTimersByTimeAsync(300); // saved while the first is still under way
+
+    failFirst(new Error('timed out'));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(putBodies()).toEqual([{ [ORDER]: 'alpha' }, { [ORDER]: 'recent' }]);
+  });
+
   it('on load, takes the server values, including cleared ones', async () => {
     localStorage.setItem(ORDER, 'recent');
     localStorage.setItem(RICH, 'true');

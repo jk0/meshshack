@@ -219,7 +219,20 @@ export function SettingsRadioSection({
   const [discoverError, setDiscoverError] = useState<string | null>(null);
   const [connectionBusy, setConnectionBusy] = useState(false);
 
+  const shownConfigRef = useRef<RadioConfig | null>(null);
   useEffect(() => {
+    const shown = shownConfigRef.current;
+    shownConfigRef.current = config;
+    setMultiAcksEnabled(config.multi_acks_enabled ?? false);
+    // That box saves itself: the rest of the form keeps what is typed in it.
+    if (
+      shown &&
+      shown.multi_acks_enabled !== config.multi_acks_enabled &&
+      JSON.stringify({ ...shown, multi_acks_enabled: null }) ===
+        JSON.stringify({ ...config, multi_acks_enabled: null })
+    ) {
+      return;
+    }
     setName(config.name);
     setLat(String(config.lat));
     setLon(String(config.lon));
@@ -230,7 +243,6 @@ export function SettingsRadioSection({
     setCr(String(config.radio.cr));
     setPathHashMode(String(config.path_hash_mode));
     setAdvertLocationSource(config.advert_location_source ?? 'current');
-    setMultiAcksEnabled(config.multi_acks_enabled ?? false);
     setTelemetryModeBase(config.telemetry_mode_base ?? 0);
     setTelemetryModeLoc(config.telemetry_mode_loc ?? 0);
     setTelemetryModeEnv(config.telemetry_mode_env ?? 0);

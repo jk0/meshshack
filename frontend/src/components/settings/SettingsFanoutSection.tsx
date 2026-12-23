@@ -3184,17 +3184,22 @@ function WebhookConfigEditor({
 
   const handleHeadersChange = (text: string) => {
     setHeadersText(text);
+    // Text that is no JSON object is passed on as it is: the server refuses it.
+    // Keeping the last good headers instead would save those without a word.
+    let headers: unknown = text;
+    let error: string | null = null;
     try {
-      const parsed = JSON.parse(text);
+      const parsed = text.trim() === '' ? {} : JSON.parse(text);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        setHeadersError('Must be a JSON object');
-        return;
+        error = 'Must be a JSON object';
+      } else {
+        headers = parsed;
       }
-      setHeadersError(null);
-      onChange({ ...config, headers: parsed });
     } catch {
-      setHeadersError('Invalid JSON');
+      error = 'Invalid JSON';
     }
+    setHeadersError(error);
+    onChange({ ...config, headers });
   };
 
   return (

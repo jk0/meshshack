@@ -407,6 +407,7 @@ class CommunityMqttPublisher(BaseMqttPublisher):
             return self._cached_stats
 
         from app.radio import RadioDisconnectedError, RadioOperationBusyError
+        from app.services.radio_commands import radio_did_not_answer
         from app.services.radio_runtime import radio_runtime as radio_manager
 
         try:
@@ -416,6 +417,8 @@ class CommunityMqttPublisher(BaseMqttPublisher):
                 result: dict[str, Any] = {}
 
                 core_event = await mc.commands.get_stats_core()
+                if radio_did_not_answer(core_event):
+                    return self._cached_stats
                 if core_event.type == EventType.ERROR:
                     logger.info("Community MQTT: firmware does not support stats commands")
                     self._stats_supported = False
@@ -424,6 +427,8 @@ class CommunityMqttPublisher(BaseMqttPublisher):
                     result.update(core_event.payload)
 
                 radio_event = await mc.commands.get_stats_radio()
+                if radio_did_not_answer(radio_event):
+                    return self._cached_stats
                 if radio_event.type == EventType.ERROR:
                     logger.info("Community MQTT: firmware does not support stats commands")
                     self._stats_supported = False

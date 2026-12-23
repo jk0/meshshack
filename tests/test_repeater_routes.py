@@ -426,6 +426,28 @@ class TestRepeaterCommandRoute:
         mc.start_auto_message_fetching.assert_awaited_once()
 
     @pytest.mark.asyncio
+    async def test_reply_counts_when_the_radio_did_not_confirm_the_send(self, test_db):
+        """The command may be on the air, so a "failed" here invites sending it twice."""
+        mc = _mock_mc()
+        await _insert_contact(KEY_A, name="Repeater", contact_type=2)
+        mc.commands.send_cmd = AsyncMock(
+            return_value=_radio_result(EventType.ERROR, {"reason": "no_event_received"})
+        )
+        reply = _radio_result(EventType.CONTACT_MSG_RECV, {"text": "> v1.15"})
+        fetch = AsyncMock(return_value=reply)
+        contact = _make_contact()
+        with (
+            patch("app.routers.repeaters.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            patch("app.routers.server_control._flush_pending_messages", new_callable=AsyncMock),
+            patch("app.routers.server_control.fetch_contact_cli_response", fetch),
+            patch("app.routers.server_control.asyncio.sleep", new_callable=AsyncMock),
+        ):
+            response = await send_repeater_command(KEY_A, CommandRequest(command="ver"))
+            assert response.response == "v1.15"
+            assert await batch_cli_fetch(contact, "test_op", [("ver", "a")]) == {"a": "v1.15"}
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("command", ["password hunter2", "get guest.password", "GET PRV.KEY"])
     async def test_secrets_stay_out_of_the_log(self, test_db, caplog, command):
         """The debug report people share contains the log."""

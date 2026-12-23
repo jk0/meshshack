@@ -977,7 +977,8 @@ function NearbyRepeatersSection({
     const sevenDaysAgo = Math.floor(Date.now() / 1000) - 7 * 86400;
     const results: Array<{ name: string; publicKey: string; distance: number }> = [];
     for (const other of contacts) {
-      const heardAt = Math.max(other.last_seen ?? 0, other.last_advert ?? 0);
+      // last_advert is on the node's own clock, which can run years ahead.
+      const heardAt = other.last_seen || other.last_advert || 0;
       if (
         other.public_key === contact.public_key ||
         other.type !== CONTACT_TYPE_REPEATER ||

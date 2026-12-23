@@ -20,6 +20,7 @@ from app.radio_sync import (
     drain_pending_messages,
 )
 from app.routers.contacts import _ensure_on_radio
+from app.services.radio_commands import radio_did_not_answer
 from app.services.radio_runtime import radio_runtime as radio_manager
 
 if TYPE_CHECKING:
@@ -441,7 +442,8 @@ async def batch_cli_fetch(
             await _flush_pending_messages(mc)
 
             send_result = await mc.commands.send_cmd(contact.public_key, cmd)
-            if send_result.type == EventType.ERROR:
+            # Without an answer the command may still be on the air: wait for the reply.
+            if send_result.type == EventType.ERROR and not radio_did_not_answer(send_result):
                 logger.debug("Command '%s' send error: %s", cmd, send_result.payload)
                 continue
 
@@ -587,7 +589,8 @@ async def send_contact_cli_command(
         )
         send_result = await mc.commands.send_cmd(contact.public_key, command)
 
-        if send_result.type == EventType.ERROR:
+        # Without an answer the command may still be on the air: wait for the reply.
+        if send_result.type == EventType.ERROR and not radio_did_not_answer(send_result):
             raise HTTPException(
                 status_code=422, detail=f"Failed to send command: {send_result.payload}"
             )

@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { usePushSubscription } from '../hooks/usePushSubscription';
+import { browserLabel, usePushSubscription } from '../hooks/usePushSubscription';
 
 const mocks = vi.hoisted(() => ({
   api: {
@@ -228,5 +228,17 @@ describe('usePushSubscription', () => {
       label: expect.any(String),
     });
     expect(result.current.currentSubscriptionId).toBe('sub-2');
+  });
+});
+
+describe('browserLabel', () => {
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15';
+  it.each([
+    [`${ios} CriOS/140.0 Mobile/15E148 Safari/604.1`, 'Chrome on iOS'],
+    [`${ios} FxiOS/140.0 Mobile/15E148 Safari/605.1.15`, 'Firefox on iOS'],
+    [`${ios} EdgiOS/140.0 Version/18.0 Mobile/15E148 Safari/604.1`, 'Edge on iOS'],
+    [`${ios} Version/18.0 Mobile/15E148 Safari/604.1`, 'Safari on iOS'],
+  ])('names the browser in %s', (ua, label) => {
+    expect(browserLabel(ua)).toBe(label);
   });
 });

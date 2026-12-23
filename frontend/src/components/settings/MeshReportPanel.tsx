@@ -88,6 +88,8 @@ export function MeshReportPanel() {
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
+    // The last period's numbers must not stand under the new period's name.
+    setReport(null);
     api.getMeshReport(days).then(
       (result) => !cancelled && setReport(result),
       () => !cancelled && setFailed(true)

@@ -27,6 +27,7 @@ export function ConsolePane({
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevLoadingRef = useRef(loading);
+  const typedHereRef = useRef(false);
 
   useEffect(() => {
     if (!suggestion) return;
@@ -41,9 +42,11 @@ export function ConsolePane({
     }
   }, [history]);
 
-  // Refocus input after command completes
+  // Refocus input after a command typed here completes. The buttons elsewhere on
+  // the page share `loading`; for those it would only pull up a phone's keyboard.
   useEffect(() => {
-    if (prevLoadingRef.current && !loading) {
+    if (prevLoadingRef.current && !loading && typedHereRef.current) {
+      typedHereRef.current = false;
       inputRef.current?.focus();
     }
     prevLoadingRef.current = loading;
@@ -75,6 +78,7 @@ export function ConsolePane({
       if (!trimmed || loading) return;
       setInput('');
       setHistoryIndex(-1);
+      typedHereRef.current = true;
       await onSend(trimmed);
     },
     [input, loading, onSend]
