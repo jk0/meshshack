@@ -1,3 +1,8 @@
+## [4.3.0] - 2026-12-23
+
+* Feature: the visualizer's Live graph starts with the packets of the last 30 minutes instead of empty, and fills in what came in while the page was disconnected or a phone had the app in the background
+* Misc: the visualizer now keeps nodes heard in the last 30 minutes instead of 5. A window you set yourself stays, and it also decides how far back the graph starts
+
 ## [4.2.0] - 2026-12-23
 
 * Feature: "Most hops heard" in Settings > Statistics lists the messages that came through the most repeaters, with the sender, the channel, how far away it was when known, and a map of the route

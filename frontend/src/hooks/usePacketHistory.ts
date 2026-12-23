@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../api';
+import { useRawPacketGaps } from '../stores/rawPacketStore';
 import type { RawPacket } from '../types';
 
 /** Most packets one historical range loads; the newest are kept. */
@@ -102,6 +103,31 @@ export function usePacketHistory() {
 }
 
 export type PacketHistory = ReturnType<typeof usePacketHistory>;
+
+/**
+ * Stored packets of the last `minutes`, for a live view to start from. Loaded again
+ * after the connection was lost, for what came in meanwhile. null until loaded.
+ */
+export function useRecentPackets(enabled: boolean, minutes: number): RawPacket[] | null {
+  const [recent, setRecent] = useState<RawPacket[] | null>(null);
+  const gaps = useRawPacketGaps();
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const now = Math.floor(Date.now() / 1000);
+    loadRange(now - minutes * 60, now, controller.signal).then(
+      ({ packets }) => {
+        if (!controller.signal.aborted) setRecent(packets);
+      },
+      (error) => {
+        // Not fatal: the view fills up from live packets, as it goes.
+        if (!controller.signal.aborted) console.error('Failed to load recent packets:', error);
+      }
+    );
+    return () => controller.abort();
+  }, [enabled, minutes, gaps]);
+  return recent;
+}
 
 /** The inspected packet. Range listings omit message text, so fetch it on demand. */
 export function useInspectedPacket(historical: boolean) {

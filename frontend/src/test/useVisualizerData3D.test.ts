@@ -625,4 +625,64 @@ describe('useVisualizerData3D repeater hints', () => {
     await waitFor(() => expect(result.current.nodes.has('bbbbbbbbbbbb')).toBe(true));
     expect(result.current.nodes.has('aaaaaaaaaaaa')).toBe(false);
   });
+
+  it('starts from stored packets, draws a live one once, and stays cleared', async () => {
+    const contacts = [
+      createContact('aa'.repeat(32), 'Alice'),
+      createContact('bb'.repeat(32), 'Bob'),
+      createContact('cc'.repeat(32), 'Cy'),
+    ];
+    for (const key of ['aa', 'bb', 'cc']) {
+      packetFixtures.set(`dm-${key}`, {
+        payloadType: PayloadType.TextMessage,
+        messageHash: key,
+        pathBytes: [],
+        srcHash: key.repeat(6),
+        dstHash: 'ffffffffffff',
+        advertPubkey: null,
+        groupTextSender: null,
+        anonRequestPubkey: null,
+      });
+    }
+    const ingest = vi.spyOn(packetNetworkGraph, 'ingestPacketIntoPacketNetwork');
+    const options = {
+      contacts,
+      config: createConfig('ff'.repeat(32)),
+      repeaterAdvertPaths: [],
+      showAmbiguousPaths: false,
+      showAmbiguousNodes: false,
+      useAdvertPathHints: false,
+      collapseLikelyKnownSiblingRepeaters: true,
+      splitAmbiguousByTraffic: false,
+      chargeStrength: -200,
+      letEmDrift: false,
+      particleSpeedMultiplier: 1,
+      observationWindowSec: 15,
+      pruneStaleNodes: false,
+      pruneStaleMinutes: 30,
+    };
+    const stored = (data: string, id: number) => ({
+      ...createPacket(data, { id }),
+      observation_id: undefined,
+    });
+    const live = [createPacket('dm-aa', { id: 1, observationId: 90 })];
+    const { result, rerender } = renderHook(
+      (props: { packets: RawPacket[]; recentPackets: RawPacket[] | null }) =>
+        useVisualizerData3D({ ...options, ...props }),
+      { initialProps: { packets: live, recentPackets: null as RawPacket[] | null } }
+    );
+    await waitFor(() => expect(result.current.nodes.has('aaaaaaaaaaaa')).toBe(true));
+    ingest.mockClear();
+
+    rerender({ packets: live, recentPackets: [stored('dm-aa', 1), stored('dm-bb', 2)] });
+    await waitFor(() => expect(result.current.nodes.has('bbbbbbbbbbbb')).toBe(true));
+    expect(ingest).toHaveBeenCalledTimes(1);
+    expect(result.current.particles).toHaveLength(0);
+
+    // A load that comes in after "Clear & Reset" must not undo it.
+    act(() => result.current.clearAndReset());
+    rerender({ packets: live, recentPackets: [stored('dm-bb', 2), stored('dm-cc', 3)] });
+    expect(Array.from(result.current.nodes.keys())).toEqual(['self']);
+    ingest.mockRestore();
+  });
 });

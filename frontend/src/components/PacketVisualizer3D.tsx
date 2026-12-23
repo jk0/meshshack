@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { usePreferenceSync } from '../utils/livePreferences';
 import { api } from '../api';
+import { useRecentPackets } from '../hooks/usePacketHistory';
 import type { Contact, ContactAdvertPathSummary, RadioConfig, RawPacket } from '../types';
 import {
   getVisualizerSettings,
@@ -15,12 +16,16 @@ import { useVisualizerData3D } from './visualizer/useVisualizerData3D';
 import { useVisualizer3DScene } from './visualizer/useVisualizer3DScene';
 
 const ADVERT_PATH_REFRESH_MS = 5 * 60 * 1000;
+/** How far back the live graph starts when it keeps nodes however old they are. */
+const DEFAULT_RECENT_MINUTES = 30;
 const ADVERT_PATH_RETRY_MS = 30 * 1000;
 
 interface PacketVisualizer3DProps {
   packets: RawPacket[];
   /** Show `packets` as one static snapshot instead of a live stream. */
   historical?: boolean;
+  /** Start the live graph from stored packets; off while hidden or not ready. */
+  loadRecent?: boolean;
   contacts: Contact[];
   config: RadioConfig | null;
   fullScreen?: boolean;
@@ -30,6 +35,7 @@ interface PacketVisualizer3DProps {
 export function PacketVisualizer3D({
   packets,
   historical = false,
+  loadRecent = false,
   contacts,
   config,
   fullScreen,
@@ -61,7 +67,7 @@ export function PacketVisualizer3D({
   const [showControls, setShowControls] = useState(!onPhone && savedSettings.showControls);
   const [autoOrbit, setAutoOrbit] = useState(savedSettings.autoOrbit);
   const [pruneStaleNodes, setPruneStaleNodes] = useState(savedSettings.pruneStaleNodes);
-  const [pruneStaleMinutes, setPruneStaleMinutes] = useState(savedSettings.pruneStaleMinutes);
+  const [pruneStaleMinutes, setPruneStaleMinutes] = useState(savedSettings.recentMinutes);
   usePreferenceSync(() => {
     const saved = getVisualizerSettings();
     setShowAmbiguousPaths(saved.showAmbiguousPaths);
@@ -74,7 +80,7 @@ export function PacketVisualizer3D({
     setLetEmDrift(saved.letEmDrift);
     setParticleSpeedMultiplier(saved.particleSpeedMultiplier);
     setPruneStaleNodes(saved.pruneStaleNodes);
-    setPruneStaleMinutes(saved.pruneStaleMinutes);
+    setPruneStaleMinutes(saved.recentMinutes);
     setAutoOrbit(saved.autoOrbit);
     if (!onPhone) setShowControls(saved.showControls);
   }, VISUALIZER_SETTINGS_KEY);
@@ -97,7 +103,7 @@ export function PacketVisualizer3D({
       letEmDrift,
       particleSpeedMultiplier,
       pruneStaleNodes,
-      pruneStaleMinutes,
+      recentMinutes: pruneStaleMinutes,
       autoOrbit,
       ...(onPhone ? {} : { showControls }),
     });
@@ -150,8 +156,14 @@ export function PacketVisualizer3D({
     };
   }, [contacts.length]);
 
+  const recentPackets = useRecentPackets(
+    loadRecent && !historical,
+    pruneStaleNodes ? pruneStaleMinutes : DEFAULT_RECENT_MINUTES
+  );
+
   const data = useVisualizerData3D({
     packets,
+    recentPackets,
     historical,
     contacts,
     config,

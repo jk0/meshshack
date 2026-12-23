@@ -29,9 +29,16 @@ interface VisualizerViewProps {
   contacts: Contact[];
   channels: Channel[];
   config: RadioConfig | null;
+  /** False while contacts load: stored packets wait, so their nodes get names. */
+  contactsLoaded?: boolean;
 }
 
-export function VisualizerView({ contacts, channels, config }: VisualizerViewProps) {
+export function VisualizerView({
+  contacts,
+  channels,
+  config,
+  contactsLoaded = true,
+}: VisualizerViewProps) {
   const livePackets = useRawPackets();
   const history = usePacketHistory();
   const historical = history.state !== null;
@@ -127,6 +134,7 @@ export function VisualizerView({ contacts, channels, config }: VisualizerViewPro
             <PacketVisualizer3D
               packets={mobilePackets}
               historical={historical}
+              loadRecent={contactsLoaded && !isDesktop}
               contacts={contacts}
               config={config}
             />
@@ -162,6 +170,7 @@ export function VisualizerView({ contacts, channels, config }: VisualizerViewPro
           <PacketVisualizer3D
             packets={desktopPackets}
             historical={historical}
+            loadRecent={contactsLoaded && isDesktop}
             contacts={contacts}
             config={config}
             fullScreen={fullScreen}

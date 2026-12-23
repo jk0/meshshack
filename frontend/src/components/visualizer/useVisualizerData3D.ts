@@ -43,6 +43,8 @@ import { prefersReducedMotion, type GraphLink, type GraphNode } from './shared';
 
 export interface UseVisualizerData3DOptions {
   packets: RawPacket[];
+  /** Stored packets the live graph starts from, drawn without animation. */
+  recentPackets?: RawPacket[] | null;
   /** Treat `packets` as one static snapshot: ingest it once, animate nothing. */
   historical?: boolean;
   contacts: Contact[];
@@ -105,6 +107,7 @@ function buildInitialRenderNode(node: PacketNetworkNode): GraphNode {
 
 export function useVisualizerData3D({
   packets,
+  recentPackets = null,
   historical = false,
   contacts,
   config,
@@ -129,6 +132,10 @@ export function useVisualizerData3D({
   const snapshot = historical ? packets : null;
   const ingestedSnapshotRef = useRef<RawPacket[] | null>(null);
   const processedRef = useRef<Set<string>>(new Set());
+  const ingestedRecentRef = useRef<RawPacket[] | null>(null);
+  /** Database ids of the packets in the graph, live or stored. */
+  const drawnIdsRef = useRef<Set<number>>(new Set());
+  const clearedAtRef = useRef(0);
   const pendingRef = useRef<Map<string, PendingPacket>>(new Map());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const speedMultiplierRef = useRef(particleSpeedMultiplier);
@@ -327,6 +334,8 @@ export function useVisualizerData3D({
   // Also runs when a snapshot is loaded, replaced or left, so modes never mix.
   useEffect(() => {
     processedRef.current.clear();
+    drawnIdsRef.current.clear();
+    ingestedRecentRef.current = null;
     ingestedSnapshotRef.current = null;
     clearPacketNetworkState(networkStateRef.current, { selfName: config?.name || 'Me' });
     nodesRef.current.clear();
@@ -385,6 +394,11 @@ export function useVisualizerData3D({
 
   const hintsLoading = repeaterAdvertPaths === null;
 
+  // Another window can bring back packets that had been dropped for their age.
+  useEffect(() => {
+    drawnIdsRef.current.clear();
+  }, [pruneStaleMinutes, pruneStaleNodes]);
+
   useEffect(() => {
     if (hintsLoading) return;
     if (snapshot) {
@@ -405,6 +419,7 @@ export function useVisualizerData3D({
       const observationKey = getRawPacketObservationKey(packet);
       if (processedRef.current.has(observationKey)) continue;
       processedRef.current.add(observationKey);
+      drawnIdsRef.current.add(packet.id);
       newProcessed++;
 
       if (processedRef.current.size > 1000) {
@@ -494,6 +509,23 @@ export function useVisualizerData3D({
     showAmbiguousPaths,
   ]);
 
+  // After the live packets, so that one in both is drawn once.
+  useEffect(() => {
+    if (hintsLoading || snapshot || !recentPackets) return;
+    if (ingestedRecentRef.current === recentPackets) return;
+    ingestedRecentRef.current = recentPackets;
+
+    let drawn = false;
+    for (const packet of recentPackets) {
+      if (packet.timestamp <= clearedAtRef.current || drawnIdsRef.current.has(packet.id)) continue;
+      drawnIdsRef.current.add(packet.id);
+      if (ingestPacketIntoPacketNetwork(networkStateRef.current, packetNetworkContext, packet)) {
+        drawn = true;
+      }
+    }
+    if (drawn) rebuildRenderProjection(1);
+  }, [hintsLoading, snapshot, recentPackets, packetNetworkContext, rebuildRenderProjection]);
+
   const expandContract = useCallback(() => {
     const sim = simulationRef.current;
     if (!sim) return;
@@ -580,6 +612,7 @@ export function useVisualizerData3D({
     }
     timersRef.current.clear();
     pendingRef.current.clear();
+    clearedAtRef.current = Math.floor(Date.now() / 1000);
     // Packets still buffered count as drawn, or the next one would bring them all back.
     processedRef.current = new Set(packets.map(getRawPacketObservationKey));
     particlesRef.current.length = 0;

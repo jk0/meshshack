@@ -615,7 +615,7 @@ This is intentional. In the sidebar, unread direct messages for actual contact c
 
 ### Stored packet ranges
 
-`RawPacketFeedView` and `VisualizerView` can show a stored time range instead of Live. `hooks/usePacketHistory.ts` pages `GET /api/packets` up to `HISTORY_PACKET_CAP` into local state; never put history in `rawPacketStore`. A range change aborts the previous load. Stored packets have no RSSI/SNR and appear once, with the first-heard path. `RawPacketList` virtualizes lists longer than the live buffer and shows the date on packets not from today.
+`RawPacketFeedView` and `VisualizerView` can show a stored time range instead of Live. `hooks/usePacketHistory.ts` pages `GET /api/packets` up to `HISTORY_PACKET_CAP` into local state; never put history in `rawPacketStore`. A range change aborts the previous load. The live graph starts from `useRecentPackets` (the window of "Only show recently heard", else 30 minutes), loaded again after each `clearRawPackets`; it is drawn without animation and also stays out of the store. Stored packets have no RSSI/SNR and appear once, with the first-heard path. `RawPacketList` virtualizes lists longer than the live buffer and shows the date on packets not from today.
 
 Clicking a packet in either view opens `DockedPacketInspector` beside (or, on mobile, below) the list, so another row can be clicked. Feed autoscroll pauses while it is open.
 

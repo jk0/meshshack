@@ -397,7 +397,12 @@ export function ConversationPane({
   if (activeConversation.type === 'visualizer') {
     return (
       <Suspense fallback={<LoadingPane label="Loading visualizer..." />}>
-        <VisualizerView contacts={contacts} channels={channels} config={config} />
+        <VisualizerView
+          contacts={contacts}
+          channels={channels}
+          config={config}
+          contactsLoaded={contactsLoaded}
+        />
       </Suspense>
     );
   }

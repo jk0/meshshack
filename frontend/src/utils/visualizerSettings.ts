@@ -12,7 +12,8 @@ export interface VisualizerSettings {
   letEmDrift: boolean;
   particleSpeedMultiplier: number;
   pruneStaleNodes: boolean;
-  pruneStaleMinutes: number;
+  /** Was `pruneStaleMinutes` when the default was 5. */
+  recentMinutes: number;
   autoOrbit: boolean;
   showControls: boolean;
   hidePacketFeed: boolean;
@@ -29,7 +30,7 @@ const VISUALIZER_DEFAULTS: VisualizerSettings = {
   letEmDrift: true,
   particleSpeedMultiplier: 2,
   pruneStaleNodes: true,
-  pruneStaleMinutes: 5,
+  recentMinutes: 30,
   autoOrbit: false,
   showControls: true,
   hidePacketFeed: false,
@@ -39,7 +40,11 @@ export function getVisualizerSettings(): VisualizerSettings {
   try {
     const raw = localStorage.getItem(VISUALIZER_SETTINGS_KEY);
     if (!raw) return { ...VISUALIZER_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<VisualizerSettings>;
+    const parsed = JSON.parse(raw) as Partial<VisualizerSettings> & { pruneStaleMinutes?: number };
+    // Every visit saved the old default, so an old 5 says nothing; another value was chosen.
+    const recentMinutes =
+      parsed.recentMinutes ??
+      (parsed.pruneStaleMinutes === 5 ? undefined : parsed.pruneStaleMinutes);
     return {
       showAmbiguousPaths:
         typeof parsed.showAmbiguousPaths === 'boolean'
@@ -79,10 +84,10 @@ export function getVisualizerSettings(): VisualizerSettings {
         typeof parsed.pruneStaleNodes === 'boolean'
           ? parsed.pruneStaleNodes
           : VISUALIZER_DEFAULTS.pruneStaleNodes,
-      pruneStaleMinutes:
-        typeof parsed.pruneStaleMinutes === 'number' && parsed.pruneStaleMinutes >= 1
-          ? parsed.pruneStaleMinutes
-          : VISUALIZER_DEFAULTS.pruneStaleMinutes,
+      recentMinutes:
+        typeof recentMinutes === 'number' && recentMinutes >= 1
+          ? recentMinutes
+          : VISUALIZER_DEFAULTS.recentMinutes,
       autoOrbit:
         typeof parsed.autoOrbit === 'boolean' ? parsed.autoOrbit : VISUALIZER_DEFAULTS.autoOrbit,
       showControls:

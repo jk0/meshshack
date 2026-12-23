@@ -30,6 +30,7 @@ function createStatsSession(): RawPacketStatsSessionState {
 }
 
 let packets: RawPacket[] = [];
+let gapCount = 0;
 let statsSession: RawPacketStatsSessionState = createStatsSession();
 const listeners = new Set<() => void>();
 
@@ -95,9 +96,7 @@ export function recordRawPacket(packet: RawPacket, maxPackets: number = MAX_RAW_
  * Session stats deliberately survive: they describe the whole observation session.
  */
 export function clearRawPackets(): void {
-  if (packets.length === 0) {
-    return;
-  }
+  gapCount += 1;
   packets = [];
   emit();
 }
@@ -141,6 +140,11 @@ export function getRawPackets(): RawPacket[] {
 
 export function getRawPacketStatsSession(): RawPacketStatsSessionState {
   return statsSession;
+}
+
+/** Goes up each time the stream had a gap, so a view can fetch what it missed. */
+export function useRawPacketGaps(): number {
+  return useSyncExternalStore(subscribe, () => gapCount);
 }
 
 export function useRawPackets(): RawPacket[] {
