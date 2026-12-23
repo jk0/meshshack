@@ -3,9 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
-import './themes.css';
 import './styles.css';
-import { getSavedTheme, applyTheme, initFollowOSListener } from './utils/theme';
 import { applyFontScale, getSavedFontScale } from './utils/fontScale';
 import { PushSubscriptionProvider } from './contexts/PushSubscriptionContext';
 import { DistanceUnitProvider } from './contexts/DistanceUnitContext';
@@ -14,10 +12,7 @@ import { RichPayloadProvider } from './contexts/RichPayloadContext';
 import { isOffline } from './stores/offlineStore';
 import { loadSyncedPreferences } from './utils/syncedStorage';
 
-// Apply saved theme before first render
-applyTheme(getSavedTheme());
-// Re-apply when the OS color-scheme preference changes, if on "Follow OS".
-initFollowOSListener();
+// Apply the saved font size before first render
 applyFontScale(getSavedFontScale());
 
 // A tab opened before a redeploy asks for lazy chunks whose hashed names no
@@ -50,10 +45,9 @@ function render() {
 }
 
 // Settings live on the server: take them before the first draw (this browser's
-// copy is used if the server does not answer quickly), then re-apply the ones
-// applied above in case they changed elsewhere.
+// copy is used if the server does not answer quickly), then re-apply the font
+// size in case it changed elsewhere.
 void loadSyncedPreferences().finally(() => {
-  applyTheme(getSavedTheme());
   applyFontScale(getSavedFontScale());
   render();
 });

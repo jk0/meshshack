@@ -53,10 +53,8 @@ def list_backups() -> list[BackupFile]:
 
 def backup_path(name: str) -> Path | None:
     """The file for a backup name, or None if the name is not one of ours."""
-    if not BACKUP_NAME_RE.match(name):
-        return None
-    path = backup_dir() / name
-    return path if path.is_file() else None
+    # Looked up among the files there, so a name can never lead anywhere else.
+    return next((backup_dir() / b.name for b in list_backups() if b.name == name), None)
 
 
 async def create_backup(now: float | None = None) -> BackupFile:

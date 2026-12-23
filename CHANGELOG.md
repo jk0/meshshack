@@ -1,3 +1,9 @@
+## [4.1.0] - 2026-12-22
+
+* Misc: MeshShack has its own look, in the colors and type of jk0.org and postureradar.com, with its own logo and icons. It replaces all color themes: the theme list in Settings and the light/dark button at the top are gone. To see the new icon on a phone's home screen, add the app again
+* Bugfix: the dark map works again. Its provider, CARTO, now wants an API key and sent empty tiles; it is drawn from OpenStreetMap's tiles instead
+* Misc: maps are dark by default. The node map keeps the layer you picked, if you picked one
+
 ## [4.0.0] - 2026-12-22
 
 * Bugfix: a repeater section no longer stays on "Loading..." when the radio was busy twice and the third try needed a new login

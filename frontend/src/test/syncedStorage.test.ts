@@ -9,7 +9,7 @@ import {
   storeSet,
 } from '../utils/syncedStorage';
 
-const THEME = 'meshshack-theme';
+const ORDER = 'meshshack-sortOrder';
 const RICH = 'meshshack-render-rich-payloads';
 const DRAFTS = 'meshshack-drafts';
 
@@ -48,12 +48,12 @@ describe('syncedStorage', () => {
   });
 
   it('writes locally at once and sends a batch of changes to the server', async () => {
-    storeSet(THEME, 'dark');
+    storeSet(ORDER, 'alpha');
     storeSet(RICH, 'true');
     storeRemove(RICH);
     storeSet(DRAFTS, '{"a":"hi"}');
 
-    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(ORDER)).toBe('alpha');
     expect(localStorage.getItem(RICH)).toBeNull();
     expect(localStorage.getItem(DRAFTS)).toBe('{"a":"hi"}');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -62,28 +62,28 @@ describe('syncedStorage', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('./api/preferences');
-    expect(putBodies()).toEqual([{ [THEME]: 'dark', [RICH]: null }]);
+    expect(putBodies()).toEqual([{ [ORDER]: 'alpha', [RICH]: null }]);
   });
 
   it('retries a failed save, keeping a newer change made meanwhile', async () => {
     fetchMock.mockImplementationOnce(() => Promise.reject(new Error('offline')));
-    storeSet(THEME, 'dark');
+    storeSet(ORDER, 'alpha');
     await vi.advanceTimersByTimeAsync(300);
 
-    storeSet(THEME, 'light');
+    storeSet(ORDER, 'recent');
     await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(putBodies()).toEqual([{ [THEME]: 'dark' }, { [THEME]: 'light' }]);
+    expect(putBodies()).toEqual([{ [ORDER]: 'alpha' }, { [ORDER]: 'recent' }]);
   });
 
   it('on load, takes the server values, including cleared ones', async () => {
-    localStorage.setItem(THEME, 'light');
+    localStorage.setItem(ORDER, 'recent');
     localStorage.setItem(RICH, 'true');
-    fetchMock.mockImplementationOnce(() => reply({ [THEME]: 'dark', [RICH]: null, other: 'x' }));
+    fetchMock.mockImplementationOnce(() => reply({ [ORDER]: 'alpha', [RICH]: null, other: 'x' }));
 
     await loadSyncedPreferences();
 
-    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(ORDER)).toBe('alpha');
     expect(localStorage.getItem(RICH)).toBeNull();
     expect(localStorage.getItem('other')).toBeNull();
     expect(putBodies()).toEqual([]);
@@ -92,16 +92,16 @@ describe('syncedStorage', () => {
   it('on load, uploads what this browser has and the server has never seen', async () => {
     localStorage.setItem(RICH, 'true');
     localStorage.setItem(DRAFTS, '{}');
-    fetchMock.mockImplementationOnce(() => reply({ [THEME]: 'dark' }));
+    fetchMock.mockImplementationOnce(() => reply({ [ORDER]: 'alpha' }));
 
     await loadSyncedPreferences();
 
     expect(putBodies()).toEqual([{ [RICH]: 'true' }]);
-    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(ORDER)).toBe('alpha');
   });
 
   it('on load, goes on with this browser’s copy when the server does not answer', async () => {
-    localStorage.setItem(THEME, 'light');
+    localStorage.setItem(ORDER, 'recent');
     fetchMock.mockImplementationOnce(
       (_url: string, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
@@ -113,27 +113,27 @@ describe('syncedStorage', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await loading;
 
-    expect(localStorage.getItem(THEME)).toBe('light');
+    expect(localStorage.getItem(ORDER)).toBe('recent');
     expect(putBodies()).toEqual([]);
   });
 
   it('on load, an error from the server changes nothing', async () => {
-    localStorage.setItem(THEME, 'light');
+    localStorage.setItem(ORDER, 'recent');
     fetchMock.mockImplementationOnce(() => reply({}, false));
 
     await loadSyncedPreferences();
 
-    expect(localStorage.getItem(THEME)).toBe('light');
+    expect(localStorage.getItem(ORDER)).toBe('recent');
     expect(putBodies()).toEqual([]);
   });
 
   it('takes changes pushed from another browser, only for synced keys', () => {
     localStorage.setItem(RICH, 'true');
 
-    applyRemotePreferences({ [THEME]: 'dark', [RICH]: null, [DRAFTS]: 'x', bad: 5 });
+    applyRemotePreferences({ [ORDER]: 'alpha', [RICH]: null, [DRAFTS]: 'x', bad: 5 });
     applyRemotePreferences(null);
 
-    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(ORDER)).toBe('alpha');
     expect(localStorage.getItem(RICH)).toBeNull();
     expect(localStorage.getItem(DRAFTS)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();

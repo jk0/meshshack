@@ -3,52 +3,56 @@
 @tailwind utilities;
 
 @layer base {
+  /* The one look of the app. Its colors and fonts are those of jk0.org and postureradar.com. */
   :root {
-    --background: 224 14% 8%;
-    --foreground: 213 15% 90%;
-    --card: 224 13% 11%;
-    --card-foreground: 213 15% 90%;
-    --popover: 224 13% 12%;
-    --popover-foreground: 213 15% 90%;
-    --primary: 152 60% 38%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 224 12% 17%;
-    --secondary-foreground: 213 12% 85%;
-    --muted: 224 12% 15%;
-    --muted-foreground: 218 10% 65%;
-    --accent: 224 11% 19%;
-    --accent-foreground: 213 15% 90%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 224 11% 23%;
-    --input: 224 11% 23%;
-    --ring: 152 60% 38%;
+    color-scheme: dark;
+    accent-color: hsl(var(--primary)); /* native checkboxes and sliders */
+
+    --background: 222 26% 21%; /* #272f42 */
+    --foreground: 220 55% 96%; /* #eef2fa */
+    --card: 223 29% 16.5%; /* #1e2536: sidebar, headers, panels */
+    --card-foreground: 220 55% 96%;
+    --popover: 222 26% 25%; /* #2f3950 */
+    --popover-foreground: 220 55% 96%;
+    --primary: 175 59% 56.5%; /* #4fd1c5 */
+    --primary-foreground: 176 51% 12%; /* #0f2e2c */
+    --secondary: 222 26% 25%;
+    --secondary-foreground: 219 32% 82%; /* #c3cde0 */
+    --muted: 222 26% 25%;
+    --muted-foreground: 221 25% 73%; /* #a8b3cb */
+    --accent: 224 27.5% 31.5%; /* #3a4666 */
+    --accent-foreground: 220 55% 96%;
+    --destructive: 4 84% 69%; /* #f2766d */
+    --destructive-foreground: 358 44% 12.5%;
+    --border: 224 27% 35%; /* #424f72 */
+    --input: 224 27% 35%;
+    --ring: 175 59% 56.5%;
     --radius: 0.5rem;
 
     /* Semantic colors for specific contexts */
-    --msg-outgoing: 152 30% 14%;
-    --msg-incoming: 224 12% 15%;
+    --msg-outgoing: 176 32% 19%; /* #21403e */
+    --msg-incoming: 222 26% 25%;
 
     /* Status indicator pips */
-    --status-connected: 142 71% 45%;
-    --status-disconnected: 220 9% 46%;
+    --status-connected: 175 59% 56.5%;
+    --status-disconnected: 222 20% 64%;
 
     /* Semantic feedback colors */
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --success: 142 71% 45%;
-    --success-foreground: 0 0% 100%;
-    --info: 217 91% 60%;
-    --info-foreground: 0 0% 100%;
-    --region-override: 270 80% 74%;
+    --warning: 30 85% 65%; /* #f2a65a */
+    --warning-foreground: 28 60% 12%;
+    --success: 175 59% 56.5%;
+    --success-foreground: 176 51% 12%;
+    --info: 205 69% 74%; /* #8ec4ea */
+    --info-foreground: 210 50% 13%;
+    --region-override: 264 71% 80%;
 
     /* Favorites */
-    --favorite: 43 96% 56%;
+    --favorite: 46 73% 67%; /* #e8cc6e */
 
     /* Console / terminal */
-    --console: 142 69% 58%;
-    --console-command: 142 76% 73%;
-    --console-bg: 0 0% 0%;
+    --console: 219 32% 82%;
+    --console-command: 175 59% 56.5%;
+    --console-bg: 224 29% 12.5%;
 
     /* Unread badges */
     --badge-unread: var(--primary);
@@ -57,32 +61,32 @@
     --badge-mention-foreground: var(--destructive-foreground);
 
     /* Sidebar navigation accents */
-    --sidebar-icon-color: hsl(var(--foreground));
+    --sidebar-icon-color: hsl(var(--muted-foreground));
     --sidebar-icon-hover-color: hsl(var(--foreground));
-    --sidebar-icon-active-color: hsl(var(--foreground));
-    --sidebar-label-color: hsl(var(--muted-foreground));
+    --sidebar-icon-active-color: hsl(var(--primary));
+    --sidebar-label-color: hsl(var(--secondary-foreground));
     --sidebar-label-hover-color: hsl(var(--foreground));
     --sidebar-label-active-color: hsl(var(--foreground));
 
     /* Error toast */
-    --toast-error: 0 30% 14%;
-    --toast-error-foreground: 0 56% 77%;
-    --toast-error-border: 0 27% 23%;
+    --toast-error: 350 28% 20%;
+    --toast-error-foreground: 4 84% 82%;
+    --toast-error-border: 350 30% 36%;
 
     /* Code editor */
     --code-editor-bg: 220 13% 18%;
 
     /* Overlay / backdrop */
-    --overlay: 0 0% 0%;
+    --overlay: 224 35% 7%;
 
     /* Typography */
-    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
     --font-mono:
-      ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+      ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, monospace;
 
     /* Scrollbar */
-    --scrollbar: 224 11% 22%;
-    --scrollbar-hover: 224 11% 28%;
+    --scrollbar: 224 27% 35%;
+    --scrollbar-hover: 224 25% 45%;
   }
 }
 

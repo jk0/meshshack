@@ -23,27 +23,30 @@ async def test_starts_empty(test_db):
 
 async def test_stores_values_and_cleared_ones_and_tells_other_tabs(test_db, sent):
     changed = await put_preferences(
-        PreferenceValues({"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"})
+        PreferenceValues({"meshshack-sortOrder": "alpha", "meshshack-render-rich-payloads": "true"})
     )
-    assert changed.root == {"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"}
+    assert changed.root == {
+        "meshshack-sortOrder": "alpha",
+        "meshshack-render-rich-payloads": "true",
+    }
 
     await put_preferences(PreferenceValues({"meshshack-render-rich-payloads": None}))
 
     assert (await get_preferences()).root == {
-        "meshshack-theme": "dark",
+        "meshshack-sortOrder": "alpha",
         "meshshack-render-rich-payloads": None,
     }
     assert sent == [
-        ("preferences", {"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"}),
+        ("preferences", {"meshshack-sortOrder": "alpha", "meshshack-render-rich-payloads": "true"}),
         ("preferences", {"meshshack-render-rich-payloads": None}),
     ]
 
 
 async def test_an_unchanged_value_is_not_stored_or_sent_again(test_db, sent):
-    await put_preferences(PreferenceValues({"meshshack-theme": "dark"}))
+    await put_preferences(PreferenceValues({"meshshack-sortOrder": "alpha"}))
 
     changed = await put_preferences(
-        PreferenceValues({"meshshack-theme": "dark", "meshshack-font-scale": "110"})
+        PreferenceValues({"meshshack-sortOrder": "alpha", "meshshack-font-scale": "110"})
     )
 
     assert changed.root == {"meshshack-font-scale": "110"}

@@ -37,7 +37,6 @@ frontend/src/
 ├── prefetch.ts             # Consumes prefetched API promises started in index.html
 ├── index.css               # Global styles/utilities
 ├── styles.css              # Additional global app styles
-├── themes.css              # Color theme definitions
 ├── contexts/
 │   ├── DistanceUnitContext.tsx # Distance-unit context/provider (server-synced preference)
 │   ├── PathHopWidthContext.tsx # Path hop-width display preference (server-synced)
@@ -103,7 +102,6 @@ frontend/src/
 │   ├── livePreferences.ts         # Shows settings changed in another browser at once (usePreferenceSync)
 │   ├── syncedStorage.ts           # Server-synced preferences: storeSet/storeRemove, load before first render
 │   ├── fontScale.ts               # Relative font scale persistence/application (server-synced)
-│   ├── theme.ts                   # Theme switching helpers
 │   ├── autoFocusInput.ts          # Auto-focus input helper
 │   ├── batteryDisplay.ts          # Battery level display helpers
 │   ├── messageIdentity.ts         # Message identity/dedup helpers
@@ -154,13 +152,12 @@ frontend/src/
 │   ├── settings/
 │   │   ├── settingsConstants.ts          # Settings section type, ordering, labels
 │   │   ├── SettingsRadioSection.tsx      # Name, keys, advert interval, max contacts, radio preset, freq/bw/sf/cr, txPower, lat/lon, reboot, mesh discovery
-│   │   ├── SettingsLocalSection.tsx      # Display settings (server-synced): theme, relative font scale, local label, reopen last conversation
+│   │   ├── SettingsLocalSection.tsx      # Display settings (server-synced): relative font scale, local label, reopen last conversation
 │   │   ├── SettingsFanoutSection.tsx     # Fanout integrations: MQTT, bots, config CRUD
 │   │   ├── SettingsRadioAppSection.tsx    # Radio-App Management: tracked telemetry, contact management, blocked lists
 │   │   ├── SettingsDatabaseSection.tsx   # Database: DB size, storage cleanup, auto-decrypt
 │   │   ├── SettingsStatisticsSection.tsx # Read-only mesh network stats (incl. region-scope adoption)
 │   │   ├── SettingsAboutSection.tsx     # Version, author, license, links
-│   │   ├── ThemeSelector.tsx           # Color theme picker
 │   │   └── BulkDeleteContactsModal.tsx # Bulk contact deletion dialog
 │   ├── repeater/
 │   │   ├── repeaterPaneShared.tsx        # Shared: RepeaterPane, KvRow, format helpers
@@ -536,9 +533,28 @@ Do not rely on old class-only layout assumptions.
 
 ### Canonical style reference
 
-`SettingsLocalSection.tsx` contains a **ThemePreview** component with a collapsible "Canonical style reference" section. This is the authoritative catalog of text sizes, button variants, badge patterns, and interactive elements used throughout the app. **When adding or modifying UI, match the patterns shown there rather than inventing new ones.**
+The app has one look, with no light mode and no theme choice. Its colors and fonts are those of jk0.org and postureradar.com, and all of them are variables in `index.css`. Use the Tailwind names mapped to them (`bg-card`, `text-success`, …), not fixed colors such as `text-green-600`. `components/BrandMark.tsx` and `public/favicon.svg` draw the same mark; after a change, redraw the PNG and ICO files in `public/` from the SVG (the two `web-app-manifest-*` ones with the mark at 80%, since Android crops them).
 
-Key conventions documented in the reference:
+**When adding or modifying UI, match these patterns rather than inventing new ones:**
+
+| Use | Classes |
+|-----|---------|
+| Large data | `text-xl font-semibold` |
+| Sheet or dialog title | `text-lg font-semibold` |
+| Section title | `text-base font-semibold tracking-tight` |
+| Body text, form labels | `text-sm` |
+| Helper text | `text-[0.8125rem] text-muted-foreground` |
+| Metadata | `text-[0.6875rem] text-muted-foreground` |
+| Small label | `text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium` |
+| Keys and identifiers | `text-xs font-mono text-muted-foreground` |
+| Tag | small label classes with `px-1.5 py-0.5 rounded bg-muted`, or `bg-primary/10 text-primary` |
+| Unread / mention count | `rounded-full bg-badge-unread/90 text-badge-unread-foreground` / `bg-badge-mention text-badge-mention-foreground` |
+| Danger, warning, success button | `variant="outline"` with `border-destructive/50 text-destructive hover:bg-destructive/10` (or `warning`, `success`) |
+| Choice pills | `text-[0.6875rem] px-2 py-0.5 rounded`, chosen: `bg-primary text-primary-foreground` |
+| Inline alert | `rounded-md border border-info/30 bg-info/10 px-3 py-2 text-xs text-info` (or `warning`, `destructive`) |
+| Clickable text | `cursor-pointer hover:text-primary transition-colors`, with `role="button"` and `tabIndex` |
+
+Further conventions:
 
 - **Text sizes** use `rem`-based Tailwind values so they scale with the user's font-size slider. Do not use hard-locked `px` values (e.g., `text-[10px]`). The canonical sizes are `text-[0.625rem]` (10px), `text-[0.6875rem]` (11px), `text-[0.8125rem]` (13px), plus standard Tailwind `text-xs`/`text-sm`/`text-base`/`text-lg`/`text-xl`.
 - **Group titles** (sub-section headings within settings tabs) use `<h3 className="text-base font-semibold tracking-tight">`. These separate major groups like "Connection", "Identity", "MQTT Broker". When a group contains named sub-items (e.g. "Contact Management" → "Blocked Contacts", "Bulk Delete"), use `<h4 className="text-sm font-semibold">` for the children and nest them inside the parent group's `div` instead of separating with `<Separator />`.

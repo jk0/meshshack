@@ -301,7 +301,7 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
         page.raise_for_status()
         # The share page names the raw file only for pictures.
         found = re.search(
-            rf'property="og:image" content="{re.escape(QUAX)}/x/{file_id}\.([A-Za-z0-9]+)"',
+            rf'property="og:image" content="{re.escape(QUAX)}/x/{re.escape(file_id)}\.([A-Za-z0-9]+)"',
             page.text,
         )
         ext = found.group(1) if found else ""

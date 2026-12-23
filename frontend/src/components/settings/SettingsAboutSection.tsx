@@ -1,3 +1,4 @@
+import { BrandMark } from '../BrandMark';
 import { api } from '../../api';
 import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
@@ -45,7 +46,8 @@ export function SettingsAboutSection({
       <div className="space-y-6">
         {/* Version */}
         <div className="text-center space-y-1">
-          <h3 className="text-lg font-semibold">MeshShack</h3>
+          <BrandMark className="mx-auto h-16 w-16" />
+          <h3 className="font-mono text-lg font-bold tracking-tight">MeshShack</h3>
           <div className="text-sm text-muted-foreground">
             v{version}
             {commit ? (

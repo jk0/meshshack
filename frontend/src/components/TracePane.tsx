@@ -700,7 +700,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
                   <div className="mt-2">
                     <button
                       type="button"
-                      className="flex items-center gap-1 text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium hover:text-foreground transition-colors"
+                      className="flex items-center gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium hover:text-foreground transition-colors"
                       onClick={() => setRecentTracesOpen((o) => !o)}
                     >
                       {recentTracesOpen ? (

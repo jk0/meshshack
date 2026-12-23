@@ -1,5 +1,6 @@
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import { DARK_TILES } from '../utils/mapTiles';
 
 /** A small map with one marker. */
 export default function LocationMiniMap({
@@ -24,11 +25,12 @@ export default function LocationMiniMap({
         scrollWheelZoom={false}
         dragging={draggable}
         className="h-full w-full"
-        style={{ background: '#1a1a2e' }}
+        style={{ background: DARK_TILES.background }}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution={DARK_TILES.attribution}
+          url={DARK_TILES.url}
+          className={DARK_TILES.className}
           referrerPolicy="strict-origin-when-cross-origin"
         />
         <CircleMarker

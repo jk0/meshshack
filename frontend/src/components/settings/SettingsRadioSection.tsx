@@ -79,7 +79,7 @@ function RadioDetailsCollapsible({ stats }: { stats: RadioStatsSnapshot }) {
       </summary>
       <div className="mt-2 space-y-2 rounded-md border border-input bg-muted/20 p-3">
         {age !== null && (
-          <p className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">
+          <p className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium">
             Updated {age < 5 ? 'just now' : `${age}s ago`}
           </p>
         )}
@@ -1272,7 +1272,7 @@ export function SettingsRadioSection({
 
         <div className="space-y-2 rounded-md border border-input bg-muted/20 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">
+            <span className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium">
               Discover regions from repeaters
             </span>
             <Button
@@ -1309,7 +1309,7 @@ export function SettingsRadioSection({
                     {regionDiscovery.regions.map((region) => (
                       <span
                         key={region}
-                        className="text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 font-mono"
+                        className="text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 font-mono"
                       >
                         {region}
                       </span>

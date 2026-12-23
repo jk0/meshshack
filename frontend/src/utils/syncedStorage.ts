@@ -54,7 +54,6 @@ const SYNCED_KEYS = [
   'meshshack-status-dot-pulse',
   'meshshack-text-replace-enabled',
   'meshshack-text-replace-map',
-  'meshshack-theme',
   'meshshack-trace-sort',
   'meshshack-visualizer-settings',
 ] as const;

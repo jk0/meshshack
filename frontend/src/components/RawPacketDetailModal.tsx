@@ -334,7 +334,9 @@ function CompactMetaCard({
 }) {
   return (
     <div className="rounded-lg border border-border/70 bg-card/70 p-2.5">
-      <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
       <div className="mt-1 text-sm font-medium leading-tight text-foreground">{primary}</div>
       {secondary ? (
         <div className="mt-1 text-xs leading-tight text-muted-foreground">{secondary}</div>
@@ -488,7 +490,7 @@ function FieldBox({
 
       {field.decryptedMessage ? (
         <div className="mt-2 rounded border border-border/50 bg-background/40 p-2">
-          <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
+          <div className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground">
             {field.name === 'Ciphertext' ? 'Plaintext' : 'Decoded value'}
           </div>
           <PlaintextContent text={field.decryptedMessage} />
@@ -631,7 +633,7 @@ function RawPacketInspectionPanel({
         <section className="rounded-lg border border-border/70 bg-card/70 p-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground">
                 Summary
               </div>
               <div className="mt-1 text-base font-semibold leading-tight text-foreground">
@@ -644,7 +646,7 @@ function RawPacketInspectionPanel({
           </div>
           {packetContext ? (
             <div className="mt-2 rounded-md border border-border/60 bg-background/35 px-2.5 py-2">
-              <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground">
                 {packetContext.title}
               </div>
               <div className="mt-1 text-sm font-medium leading-tight text-foreground">
@@ -694,7 +696,7 @@ function RawPacketInspectionPanel({
             const sig = formatSignal(packet, signalOverride);
             return (
               <div className="rounded-lg border border-border/70 bg-card/70 p-2.5">
-                <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground">
                   {sig.label}
                 </div>
                 {sig.lines.map((line, i) => (

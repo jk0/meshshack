@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import { DARK_TILES } from '../utils/mapTiles';
 
 /** Watches the map container for size changes and tells Leaflet to re-tile. */
 function InvalidateOnResize() {
@@ -53,12 +54,13 @@ export function NeighborsMiniMap({ neighbors, radioLat, radioLon, radioName }: P
         center={center}
         zoom={10}
         className="h-full w-full"
-        style={{ background: '#1a1a2e' }}
+        style={{ background: DARK_TILES.background }}
       >
         <InvalidateOnResize />
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution={DARK_TILES.attribution}
+          url={DARK_TILES.url}
+          className={DARK_TILES.className}
           referrerPolicy="strict-origin-when-cross-origin"
         />
         {/* Dotted lines from radio to each neighbor */}

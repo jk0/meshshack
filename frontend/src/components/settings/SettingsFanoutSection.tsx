@@ -635,7 +635,7 @@ function CreateIntegrationDialog({
               <div className="space-y-4">
                 {sectionedOptions.map((group) => (
                   <div key={group.section} className="space-y-1.5">
-                    <div className="px-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <div className="px-2 text-[0.6875rem] font-semibold font-mono uppercase tracking-wider text-muted-foreground">
                       {group.section}
                     </div>
                     {group.options.map((option) => {
@@ -675,7 +675,7 @@ function CreateIntegrationDialog({
             {selectedOption ? (
               <>
                 <div className="space-y-1.5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="text-xs font-semibold font-mono uppercase tracking-wider text-muted-foreground">
                     {selectedOption.section}
                   </div>
                   <h3 className="text-lg font-semibold">{selectedOption.label}</h3>
@@ -2709,14 +2709,14 @@ function AppriseFormatPreview({
     <div className="rounded-md border border-border bg-muted/30 p-2 space-y-1.5">
       {markdown && (
         <div>
-          <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">
+          <span className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium">
             Rendered (Discord, Slack, Telegram)
           </span>
           <p className="text-xs break-all">{appriseRenderMarkdown(raw)}</p>
         </div>
       )}
       <div>
-        <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">
+        <span className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium">
           {markdown ? 'Raw (email, SMS)' : 'Preview'}
         </span>
         <p className="text-xs font-mono break-all text-muted-foreground">{raw}</p>

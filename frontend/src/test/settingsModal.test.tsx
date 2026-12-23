@@ -597,14 +597,6 @@ describe('SettingsModal', () => {
     expect(screen.queryByLabelText('Local label text')).not.toBeInTheDocument();
   });
 
-  it('lists the new Windows 95 and iPhone themes', () => {
-    renderModal();
-    openLocalSection();
-
-    expect(screen.getByText('Windows 95')).toBeInTheDocument();
-    expect(screen.getByText('iPhone')).toBeInTheDocument();
-  });
-
   it('reverts checkbox state when auto-persist fails on the database section', async () => {
     // Auto-persist replaced the old "Save Settings" button on this section.
     // The risk is now: a toggle gets applied optimistically, the PATCH fails,

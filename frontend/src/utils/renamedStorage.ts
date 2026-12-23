@@ -17,6 +17,7 @@ export function moveOldStorageKeys(): void {
         localStorage.setItem(newKey, value);
       }
     }
+    localStorage.removeItem('meshshack-theme'); // There is one look now.
   } catch {
     // localStorage may be unavailable (private mode, quota)
   }

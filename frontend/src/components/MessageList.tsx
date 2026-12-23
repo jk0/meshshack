@@ -570,7 +570,7 @@ function HopCountBadge({ paths, onClick, variant }: HopCountBadgeProps) {
 function RegionBadge({ region }: { region: string }) {
   return (
     <span
-      className="ml-1.5 align-middle text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
+      className="ml-1.5 align-middle text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
       title={`Regional scope: ${region}`}
     >
       {region}
@@ -1095,7 +1095,7 @@ const MessageRow = memo(function MessageRow({
               (onOpenContactInfo ? (
                 <button
                   type="button"
-                  className="avatar-action-button rounded-full border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-full border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={avatarActionLabel}
                   onClick={() =>
                     onOpenContactInfo(
@@ -1150,7 +1150,7 @@ const MessageRow = memo(function MessageRow({
               ) : (
                 displaySender
               )}
-              <span className="font-normal text-muted-foreground ml-2 text-[0.6875rem]">
+              <span className="font-mono font-normal text-muted-foreground ml-2 text-[0.6875rem]">
                 {formatTime(displayTime)}
               </span>
               {!msg.outgoing && msg.paths && msg.paths.length > 0 && (
@@ -1176,7 +1176,7 @@ const MessageRow = memo(function MessageRow({
             {previewLink && <LinkPreviewCard url={previewLink} />}
             {!showAvatar && (
               <>
-                <span className="text-[0.625rem] text-muted-foreground ml-2">
+                <span className="font-mono text-[0.625rem] text-muted-foreground ml-2">
                   {formatTime(displayTime)}
                 </span>
                 {!msg.outgoing && msg.paths && msg.paths.length > 0 && (

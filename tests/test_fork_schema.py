@@ -35,7 +35,8 @@ async def test_renames_preferences_saved_under_the_old_app_name():
         await conn.executemany(
             "INSERT INTO ui_preferences VALUES (?, ?, 1)",
             [
-                ("remoteterm-theme", "light"),
+                ("remoteterm-theme", "light"),  # no longer a setting: dropped
+                ("remoteterm-sortOrder", "alpha"),
                 ("remoteterm-font-scale", "110"),
                 ("meshshack-font-scale", "120"),  # newer: wins
                 ("meshcore_security_warning_acknowledged", "true"),
@@ -46,7 +47,7 @@ async def test_renames_preferences_saved_under_the_old_app_name():
 
         cursor = await conn.execute("SELECT key, value FROM ui_preferences")
         assert dict(await cursor.fetchall()) == {
-            "meshshack-theme": "light",
+            "meshshack-sortOrder": "alpha",
             "meshshack-font-scale": "120",
             "meshcore_security_warning_acknowledged": "true",
         }

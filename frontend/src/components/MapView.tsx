@@ -12,6 +12,7 @@ import {
 import type { LatLngBoundsExpression, CircleMarker as LeafletCircleMarker } from 'leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { DARK_TILES } from '../utils/mapTiles';
 import { usePreferenceSync } from '../utils/livePreferences';
 import type { Contact, RadioConfig } from '../types';
 import { formatTime } from '../utils/messageParser';
@@ -36,7 +37,7 @@ import {
   snrQuality,
 } from '../utils/coverage';
 import { useSavedFlag } from '../hooks/useSavedSetting';
-import { storeSet, storeRemove } from '../utils/syncedStorage';
+import { storeSet } from '../utils/syncedStorage';
 
 interface MapViewProps {
   contacts: Contact[];
@@ -61,6 +62,7 @@ interface TileLayerPreset {
   url: string;
   attribution: string;
   background: string;
+  className?: string;
   /** Highest zoom the provider publishes tiles at. When the layer is active,
    *  the map's zoom ceiling is tightened to this value via
    *  `MaxZoomByActiveLayer` so the user cannot zoom into a grey void. */
@@ -77,20 +79,16 @@ const MAP_MAX_ZOOM = 19;
 
 const TILE_LAYERS: readonly TileLayerPreset[] = [
   {
+    id: 'dark',
+    label: 'Dark (OpenStreetMap)',
+    ...DARK_TILES,
+  },
+  {
     id: 'light',
     label: 'Light (OpenStreetMap)',
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     background: '#1a1a2e',
-    maxZoom: 19,
-  },
-  {
-    id: 'dark',
-    label: 'Dark (CARTO)',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-    background: '#0d0d0d',
     maxZoom: 19,
   },
   {
@@ -119,18 +117,15 @@ const TILE_LAYERS: readonly TileLayerPreset[] = [
 ] as const;
 
 const MAP_LAYER_STORAGE_KEY = 'meshshack-map-layer';
-const LEGACY_DARK_MAP_STORAGE_KEY = 'meshshack-dark-map';
 
 function getSavedLayerId(): string {
   try {
     const stored = localStorage.getItem(MAP_LAYER_STORAGE_KEY);
     if (stored && TILE_LAYERS.some((l) => l.id === stored)) return stored;
-    // Legacy migration: boolean dark-map flag predates multi-layer support.
-    const legacyDark = localStorage.getItem(LEGACY_DARK_MAP_STORAGE_KEY) === 'true';
-    return legacyDark ? 'dark' : 'light';
   } catch {
-    return 'light';
+    // localStorage may be unavailable
   }
+  return 'dark';
 }
 
 /**
@@ -611,8 +606,6 @@ export function MapView({
     setSelectedLayerId(match.id);
     try {
       storeSet(MAP_LAYER_STORAGE_KEY, match.id);
-      // Clear the legacy key so a future downgrade-rollback doesn't revert us.
-      storeRemove(LEGACY_DARK_MAP_STORAGE_KEY);
     } catch {
       // localStorage may be disabled; selection stays in memory only.
     }
@@ -997,7 +990,7 @@ export function MapView({
                   onClick={() => setColorBy(id)}
                   aria-pressed={colorBy === id}
                   className={cn(
-                    'rounded px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'rounded px-1.5 py-0.5 text-[0.625rem] font-mono uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     colorBy === id
                       ? 'bg-primary/10 text-primary font-medium'
                       : 'bg-muted hover:bg-accent'
@@ -1139,7 +1132,7 @@ export function MapView({
                   onClick={() => setSinceId(preset.id)}
                   aria-pressed={sinceId === preset.id}
                   className={cn(
-                    'rounded px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'rounded px-1.5 py-0.5 text-[0.625rem] font-mono uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     sinceId === preset.id
                       ? 'bg-primary/10 text-primary font-medium'
                       : 'bg-muted hover:bg-accent'
@@ -1153,7 +1146,7 @@ export function MapView({
                 onClick={() => setSinceId('custom')}
                 aria-pressed={sinceId === 'custom'}
                 className={cn(
-                  'rounded px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'rounded px-1.5 py-0.5 text-[0.625rem] font-mono uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   sinceId === 'custom'
                     ? 'bg-primary/10 text-primary font-medium'
                     : 'bg-muted hover:bg-accent'
@@ -1174,7 +1167,7 @@ export function MapView({
                     <button
                       type="button"
                       onClick={() => setCustomSince('')}
-                      className="rounded px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider bg-muted hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="rounded px-1.5 py-0.5 text-[0.625rem] font-mono uppercase tracking-wider bg-muted hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Clear
                     </button>
@@ -1230,6 +1223,7 @@ export function MapView({
               >
                 <TileLayer
                   url={layer.url}
+                  className={layer.className}
                   referrerPolicy="strict-origin-when-cross-origin"
                   attribution={layer.attribution}
                   maxZoom={layer.maxZoom}
@@ -1303,15 +1297,17 @@ export function MapView({
                           displayName
                         )}
                       </div>
-                      <div className="text-xs text-gray-500 mt-1">Last heard: {lastHeardLabel}</div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Last heard: {lastHeardLabel}
+                      </div>
                       {colorBy === 'coverage' && coverage && (
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-xs text-muted-foreground mt-1">
                           Last {COVERAGE_DAYS} days: {hopsLabel(nodeCoverage?.min_hops)}
                           {nodeCoverage?.direct_snr != null &&
                             `, SNR ${nodeCoverage.direct_snr.toFixed(1)} dB (${snrQuality(nodeCoverage.direct_snr)})`}
                         </div>
                       )}
-                      <div className="text-xs text-gray-400 mt-1 font-mono">
+                      <div className="text-xs text-muted-foreground mt-1 font-mono">
                         {contact.lat!.toFixed(5)}, {contact.lon!.toFixed(5)}
                       </div>
                     </div>

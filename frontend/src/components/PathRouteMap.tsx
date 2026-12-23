@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { DARK_TILES } from '../utils/mapTiles';
 import { isValidLocation } from '../utils/pathUtils';
 import type { ResolvedPath, SenderInfo } from '../utils/pathUtils';
 
@@ -124,11 +125,12 @@ export function PathRouteMap({ resolved, senderInfo, height = 220 }: PathRouteMa
           center={center}
           zoom={10}
           className="h-full w-full"
-          style={{ background: '#1a1a2e' }}
+          style={{ background: DARK_TILES.background }}
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution={DARK_TILES.attribution}
+            url={DARK_TILES.url}
+            className={DARK_TILES.className}
             referrerPolicy="strict-origin-when-cross-origin"
           />
           <RouteMapBounds points={points} />

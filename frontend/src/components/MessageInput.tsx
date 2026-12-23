@@ -387,7 +387,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(fu
 
   return (
     <form
-      className="message-input-shell px-4 py-2.5 border-t border-border flex flex-col gap-1"
+      className="px-4 py-2.5 border-t border-border flex flex-col gap-1"
       onSubmit={handleSubmit}
       autoComplete="off"
     >

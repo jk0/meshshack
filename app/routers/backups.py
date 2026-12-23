@@ -48,6 +48,6 @@ async def download_backup(name: str) -> FileResponse:
     return FileResponse(
         path,
         media_type="application/vnd.sqlite3",
-        filename=name,
+        filename=path.name,
         headers={"Cache-Control": "no-store"},
     )

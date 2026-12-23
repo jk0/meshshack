@@ -36,7 +36,7 @@ export function ChannelActivity({ channelKey }: { channelKey: string }) {
   return (
     <>
       <div className="px-5 py-3 border-b border-border">
-        <h3 className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">
+        <h3 className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium mb-1.5">
           Busiest Hours ({DAYS}d)
         </h3>
         <svg
@@ -74,7 +74,7 @@ export function ChannelActivity({ channelKey }: { channelKey: string }) {
       </div>
       {data.top_senders.length > 0 && (
         <div className="px-5 py-3 border-b border-border">
-          <h3 className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">
+          <h3 className="text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium mb-1.5">
             Most Active ({DAYS}d)
           </h3>
           <div className="space-y-1">

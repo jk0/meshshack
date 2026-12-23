@@ -20,7 +20,6 @@ beforeEach(() => {
 afterEach(async () => {
   await flushPreferences();
   vi.unstubAllGlobals();
-  delete document.documentElement.dataset.theme;
   document.documentElement.style.fontSize = '';
 });
 
@@ -42,17 +41,15 @@ describe('settings changed in another browser', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('apply the theme and font size, and fire a setting’s own event', () => {
+  it('apply the font size, and fire a setting’s own event', () => {
     const onPulse = vi.fn();
     window.addEventListener(STATUS_DOT_PULSE_CHANGE_EVENT, onPulse);
     applyLivePreferences({
-      'meshshack-theme': 'light',
       'meshshack-font-scale': '120',
       [PULSE]: 'true',
     });
     window.removeEventListener(STATUS_DOT_PULSE_CHANGE_EVENT, onPulse);
 
-    expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.style.fontSize).toBe('120%');
     expect(onPulse).toHaveBeenCalledTimes(1);
   });

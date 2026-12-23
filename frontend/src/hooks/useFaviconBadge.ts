@@ -97,7 +97,7 @@ export function buildBadgedFaviconSvg(baseSvg: string, badgeFill: string): strin
 
 async function loadBaseFaviconSvg(): Promise<string> {
   if (!baseFaviconSvgPromise) {
-    baseFaviconSvgPromise = fetch(BASE_FAVICON_PATH, { cache: 'force-cache' })
+    baseFaviconSvgPromise = fetch(BASE_FAVICON_PATH, { cache: 'no-cache' })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`Failed to load favicon SVG: ${response.status}`);

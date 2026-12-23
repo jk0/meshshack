@@ -46,13 +46,13 @@ export function RegionsPane({
                 {region.name === '*' ? '∗ (all regions)' : region.name}
               </span>
               {region.is_home && (
-                <span className="text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                <span className="text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                   Home
                 </span>
               )}
               <span
                 className={cn(
-                  'ml-auto shrink-0 text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded',
+                  'ml-auto shrink-0 text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded',
                   region.flood_allowed
                     ? 'bg-success/15 text-success'
                     : 'bg-muted text-muted-foreground'

@@ -133,8 +133,8 @@ def register_frontend_static_routes(app: FastAPI, frontend_dir: Path) -> bool:
             "scope": base,
             "display": "standalone",
             "display_override": ["window-controls-overlay", "standalone", "fullscreen"],
-            "theme_color": "#111419",
-            "background_color": "#111419",
+            "theme_color": "#1e2536",
+            "background_color": "#1e2536",
             # Icons are PNG-only on purpose. iOS Safari's manifest parser has
             # historically been unreliable with SVG icons, and Android/Chrome
             # PWA install flows prefer PNG for the install prompt.

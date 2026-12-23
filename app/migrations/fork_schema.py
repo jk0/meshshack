@@ -121,4 +121,6 @@ async def ensure_fork_schema(conn: aiosqlite.Connection) -> None:
         "WHERE key LIKE 'remoteterm-%'"
     )
     await conn.execute("DELETE FROM ui_preferences WHERE key LIKE 'remoteterm-%'")
+    # The app has one look now, so there is no theme to remember.
+    await conn.execute("DELETE FROM ui_preferences WHERE key = 'meshshack-theme'")
     await conn.commit()

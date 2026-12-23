@@ -5,7 +5,6 @@ import { applyFontScale, FONT_SCALE_KEY, getSavedFontScale } from './fontScale';
 import { REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT } from './repeaterSidebarTelemetry';
 import { STATUS_DOT_PULSE_CHANGE_EVENT } from './statusDotPulse';
 import { applyRemotePreferences } from './syncedStorage';
-import { applyTheme, getSavedTheme } from './theme';
 
 /**
  * Settings changed in another browser show here at once. Views that keep a
@@ -27,7 +26,6 @@ const EVENTS: Record<string, string> = {
 export function applyLivePreferences(data: unknown): void {
   const changed = applyRemotePreferences(data);
   if (changed.length === 0) return;
-  if (changed.includes('meshshack-theme')) applyTheme(getSavedTheme());
   if (changed.includes(FONT_SCALE_KEY)) applyFontScale(getSavedFontScale());
   for (const name of new Set(changed.map((key) => EVENTS[key]).filter(Boolean))) {
     window.dispatchEvent(new Event(name));

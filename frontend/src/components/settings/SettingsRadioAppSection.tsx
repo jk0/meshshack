@@ -374,7 +374,7 @@ export function SettingsRadioAppSection({
                           {key.slice(0, 12)}
                         </span>
                         <span
-                          className={`text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
+                          className={`text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
                         >
                           {routeLabel}
                         </span>
@@ -478,7 +478,7 @@ export function SettingsRadioAppSection({
                           {key.slice(0, 12)}
                         </span>
                         <span
-                          className={`text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
+                          className={`text-[0.625rem] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
                         >
                           {routeLabel}
                         </span>

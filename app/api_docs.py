@@ -179,21 +179,22 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="dark">
     <title>{title}</title>
     <link rel="stylesheet" href="{SWAGGER_UI_CSS_URL}">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111419'/%3E%3Cpath d='M16 42h32M18 42l8-20 6 14 6-14 8 20' fill='none' stroke='%2374d99f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%23f5c15c'/%3E%3Ccircle cx='38' cy='22' r='4' fill='%2386b7ff'/%3E%3C/svg%3E">
+    <link rel="icon" href="favicon.svg">
     <style>
       :root {{
-        --docs-ink: #111419;
-        --docs-muted: #5b6674;
-        --docs-panel: #ffffff;
-        --docs-border: #d8dee7;
-        --docs-page: #f4f7f6;
-        --docs-green: #2f9d69;
-        --docs-amber: #b7791f;
-        --docs-blue: #286fc2;
-        --docs-red: #c2413b;
+        color-scheme: dark;
+        --docs-ink: #eef2fa;
+        --docs-muted: #a8b3cb;
+        --docs-panel: #1e2536;
+        --docs-raised: #2f3950;
+        --docs-border: #424f72;
+        --docs-page: #272f42;
+        --docs-accent: #4fd1c5;
+        --docs-mono:
+          ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
       }}
 
       * {{
@@ -205,14 +206,13 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         background: var(--docs-page);
         color: var(--docs-ink);
         font-family:
-          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-          sans-serif;
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
       }}
 
       .docs-hero {{
         color: #ffffff;
-        background: #141a1d;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        background: #272f42;
+        border-bottom: 1px solid #424f72;
       }}
 
       .docs-hero-inner {{
@@ -223,7 +223,8 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
 
       .docs-kicker {{
         margin: 0 0 10px;
-        color: #74d99f;
+        color: #4fd1c5;
+        font-family: var(--docs-mono);
         font-size: 0.78rem;
         font-weight: 800;
         letter-spacing: 0;
@@ -232,7 +233,8 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
 
       .docs-hero h1 {{
         margin: 0;
-        font-size: 3.2rem;
+        font-family: var(--docs-mono);
+        font-size: 2.6rem;
         line-height: 1.04;
         letter-spacing: 0;
       }}
@@ -271,7 +273,7 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
       }}
 
       .docs-action strong {{
-        color: #f5c15c;
+        color: #4fd1c5;
         font-weight: 800;
       }}
 
@@ -324,7 +326,7 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         border: 1px solid var(--docs-border);
         border-radius: 8px;
         background: var(--docs-panel);
-        box-shadow: 0 10px 32px rgba(17, 20, 25, 0.08);
+        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18);
       }}
 
       .swagger-ui .info .title {{
@@ -345,7 +347,7 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         border: 1px solid var(--docs-border);
         border-radius: 8px;
         background: var(--docs-panel);
-        box-shadow: 0 10px 32px rgba(17, 20, 25, 0.06);
+        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.16);
       }}
 
       .swagger-ui .opblock-tag {{
@@ -353,36 +355,36 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         padding: 14px 18px;
         border: 1px solid var(--docs-border);
         border-radius: 8px;
-        background: rgba(255, 255, 255, 0.92);
+        background: var(--docs-panel);
         color: var(--docs-ink);
-        box-shadow: 0 8px 22px rgba(17, 20, 25, 0.05);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.15);
       }}
 
       .swagger-ui .opblock {{
         overflow: hidden;
         border-radius: 8px;
-        box-shadow: 0 8px 22px rgba(17, 20, 25, 0.05);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.15);
       }}
 
       .swagger-ui .opblock.opblock-get {{
-        border-color: rgba(40, 111, 194, 0.42);
-        background: rgba(40, 111, 194, 0.06);
+        border-color: rgba(142, 196, 234, 0.42);
+        background: rgba(142, 196, 234, 0.06);
       }}
 
       .swagger-ui .opblock.opblock-post {{
-        border-color: rgba(47, 157, 105, 0.42);
-        background: rgba(47, 157, 105, 0.06);
+        border-color: rgba(79, 209, 197, 0.42);
+        background: rgba(79, 209, 197, 0.06);
       }}
 
       .swagger-ui .opblock.opblock-put,
       .swagger-ui .opblock.opblock-patch {{
-        border-color: rgba(183, 121, 31, 0.44);
-        background: rgba(183, 121, 31, 0.07);
+        border-color: rgba(242, 166, 90, 0.44);
+        background: rgba(242, 166, 90, 0.07);
       }}
 
       .swagger-ui .opblock.opblock-delete {{
-        border-color: rgba(194, 65, 59, 0.4);
-        background: rgba(194, 65, 59, 0.06);
+        border-color: rgba(242, 118, 109, 0.4);
+        background: rgba(242, 118, 109, 0.06);
       }}
 
       .swagger-ui .opblock .opblock-summary-method {{
@@ -407,6 +409,77 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         border-radius: 7px;
       }}
 
+      /* Swagger UI sets a dark ink on almost every element of its own; the id outranks it. */
+      #swagger-ui :is(
+        h1, h2, h3, h4, h5, label, p, li, td, th, table, select, button, input, textarea,
+        section.models h4, .model, .model-title, .parameter__name, .parameter__type, .tab li,
+        .response-col_status, .response-col_links, .opblock-description-wrapper,
+        .opblock-section-header h4, .opblock-title span, .tab-item span,
+        .json-schema-2020-12__title, .json-schema-2020-12-keyword__name
+      ) {{
+        color: var(--docs-ink);
+      }}
+
+      #swagger-ui :is(
+        .opblock-summary-description, .opblock-tag small, .parameter__type, .parameter__in,
+        .prop-format, .response-control-media-type__accept-message
+      ) {{
+        color: var(--docs-muted);
+      }}
+
+      #swagger-ui :is(a, .info a, .prop-type, .markdown code, .renderedMarkdown code) {{
+        color: var(--docs-accent);
+      }}
+
+      #swagger-ui :is(.markdown code, .renderedMarkdown code) {{
+        background: #21403e;
+      }}
+
+      #swagger-ui :is(input, textarea, select, .opblock-section-header, .dialog-ux .modal-ux) {{
+        border-color: var(--docs-border);
+        background-color: var(--docs-raised);
+        box-shadow: none;
+      }}
+
+      #swagger-ui :is(.btn, section.models, section.models.is-open h4) {{
+        border-color: var(--docs-border);
+      }}
+
+      #swagger-ui :is(section.models .model-container, .model-box, .json-schema-2020-12) {{
+        background: var(--docs-raised);
+      }}
+
+      #swagger-ui .opblock .opblock-summary-method,
+      #swagger-ui .btn.execute {{
+        color: #0f2e2c;
+      }}
+
+      #swagger-ui .btn.execute,
+      #swagger-ui .opblock.opblock-post .opblock-summary-method {{
+        border-color: var(--docs-accent);
+        background: var(--docs-accent);
+      }}
+
+      #swagger-ui .opblock.opblock-get .opblock-summary-method {{
+        background: #8ec4ea;
+      }}
+
+      #swagger-ui .opblock:is(.opblock-put, .opblock-patch) .opblock-summary-method {{
+        background: #f2a65a;
+      }}
+
+      #swagger-ui .opblock.opblock-delete .opblock-summary-method {{
+        background: #f2766d;
+      }}
+
+      #swagger-ui :is(svg.arrow, .expand-operation svg, .opblock-control-arrow svg, .copy-to-clipboard svg, .model-toggle::after, .unlocked svg) {{
+        fill: var(--docs-ink);
+      }}
+
+      #swagger-ui .model-toggle::after {{
+        filter: invert(1);
+      }}
+
       .swagger-ui .models {{
         border: 1px solid var(--docs-border);
         border-radius: 8px;
@@ -424,7 +497,7 @@ def _build_swagger_docs_html(app: FastAPI) -> str:
         }}
 
         .docs-hero h1 {{
-          font-size: 2.05rem;
+          font-size: 1.7rem;
         }}
 
         .docs-actions {{

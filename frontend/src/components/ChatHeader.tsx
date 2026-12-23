@@ -178,7 +178,7 @@ export function ChatHeader({
   return (
     <header
       className={cn(
-        'conversation-header grid items-start gap-x-2 min-[1100px]:items-center gap-y-0.5 border-b border-border px-4 py-2.5',
+        'grid items-start gap-x-2 min-[1100px]:items-center gap-y-0.5 border-b border-border px-4 py-2.5',
         conversation.type === 'contact' && activeContact
           ? 'grid-cols-[minmax(0,1fr)_auto] min-[1100px]:grid-cols-[minmax(0,1fr)_auto_auto]'
           : 'grid-cols-[minmax(0,1fr)_auto]'
@@ -188,7 +188,7 @@ export function ChatHeader({
         {conversation.type === 'contact' && onOpenContactInfo && (
           <button
             type="button"
-            className="avatar-action-button flex-shrink-0 cursor-pointer rounded-full border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex-shrink-0 cursor-pointer rounded-full border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => onOpenContactInfo(conversation.id)}
             title="View contact info"
             aria-label={`View info for ${conversation.name}`}

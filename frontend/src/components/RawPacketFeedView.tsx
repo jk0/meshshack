@@ -374,7 +374,7 @@ function getCoverageMessage(
 function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="break-inside-avoid rounded-lg border border-border/70 bg-card/80 p-3">
-      <div className="text-[0.625rem] uppercase tracking-wider font-medium text-muted-foreground">
+      <div className="text-[0.625rem] font-mono uppercase tracking-wider font-medium text-muted-foreground">
         {label}
       </div>
       <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">{value}</div>
@@ -839,7 +839,7 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
               <div className="break-inside-avoid rounded-lg border border-border/70 bg-card/70 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[0.625rem] uppercase tracking-wider font-medium text-muted-foreground">
+                    <div className="text-[0.625rem] font-mono uppercase tracking-wider font-medium text-muted-foreground">
                       Coverage
                     </div>
                     <div

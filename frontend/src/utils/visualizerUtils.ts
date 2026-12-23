@@ -68,7 +68,7 @@ interface RepeaterSplitAnalysis {
 // =============================================================================
 
 export const COLORS = {
-  background: '#0a0a0a',
+  background: '#171c2a',
   link: '#4b5563',
   ambiguous: '#9ca3af',
   particleAD: '#f59e0b', // amber - advertisements
