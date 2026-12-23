@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 NWS = "https://api.weather.gov"
 USGS_FEED = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
 SPACE_WEATHER_FEED = "https://services.swpc.noaa.gov/products/noaa-scales.json"
-_HEADERS = {"User-Agent": "RemoteTerm", "Accept": "application/geo+json, application/json"}
+_HEADERS = {"User-Agent": "MeshShack", "Accept": "application/geo+json, application/json"}
 _TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 STARTUP_DELAY_SECONDS = 45

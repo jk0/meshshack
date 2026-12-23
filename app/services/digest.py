@@ -37,7 +37,7 @@ MAX_CHANGES = 10
 
 CHECK_INTERVAL_SECONDS = 30
 STARTUP_DELAY_SECONDS = 60
-# A digest due while RemoteTerm was down still goes out this late.
+# A digest due while MeshShack was down still goes out this late.
 MISSED_AFTER_SECONDS = 3600
 
 

@@ -12,22 +12,22 @@ import { applyTheme, getSavedTheme } from './theme';
  * setting in their own state re-read it with `usePreferenceSync`.
  */
 
-const PREFERENCES_CHANGED_EVENT = 'remoteterm-preferences-changed';
+const PREFERENCES_CHANGED_EVENT = 'meshshack-preferences-changed';
 
 /** Settings whose views already listen for an event of their own. */
 const EVENTS: Record<string, string> = {
-  'remoteterm-show-battery-percent': BATTERY_DISPLAY_CHANGE_EVENT,
-  'remoteterm-show-battery-voltage': BATTERY_DISPLAY_CHANGE_EVENT,
-  'remoteterm-sidebar-repeater-power': REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT,
-  'remoteterm-sidebar-repeater-temperature': REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT,
-  'remoteterm-status-dot-pulse': STATUS_DOT_PULSE_CHANGE_EVENT,
+  'meshshack-show-battery-percent': BATTERY_DISPLAY_CHANGE_EVENT,
+  'meshshack-show-battery-voltage': BATTERY_DISPLAY_CHANGE_EVENT,
+  'meshshack-sidebar-repeater-power': REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT,
+  'meshshack-sidebar-repeater-temperature': REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT,
+  'meshshack-status-dot-pulse': STATUS_DOT_PULSE_CHANGE_EVENT,
 };
 
 /** Take and show settings changed in another browser (WebSocket `preferences`). */
 export function applyLivePreferences(data: unknown): void {
   const changed = applyRemotePreferences(data);
   if (changed.length === 0) return;
-  if (changed.includes('remoteterm-theme')) applyTheme(getSavedTheme());
+  if (changed.includes('meshshack-theme')) applyTheme(getSavedTheme());
   if (changed.includes(FONT_SCALE_KEY)) applyFontScale(getSavedFontScale());
   for (const name of new Set(changed.map((key) => EVENTS[key]).filter(Boolean))) {
     window.dispatchEvent(new Event(name));

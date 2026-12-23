@@ -1,5 +1,5 @@
 """Whether a message is from someone the user blocked, for the notifications that
-leave RemoteTerm. Blocked messages are stored and only hidden when read, so each
+leave MeshShack. Blocked messages are stored and only hidden when read, so each
 way of announcing one has to check."""
 
 import logging

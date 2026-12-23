@@ -1,7 +1,7 @@
 [project]
-name = "remoteterm-meshcore"
-version = "3.31.0+jk0.26"
-description = "RemoteTerm - Web interface for MeshCore radio mesh networks"
+name = "meshshack"
+version = "4.0.0"
+description = "MeshShack - Web interface for MeshCore radio mesh networks"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -8,7 +8,7 @@ export interface Theme {
   metaThemeColor: string;
 }
 
-export const THEME_CHANGE_EVENT = 'remoteterm-theme-change';
+export const THEME_CHANGE_EVENT = 'meshshack-theme-change';
 
 export const FOLLOW_OS_THEME_ID = 'follow-os';
 
@@ -94,7 +94,7 @@ export const THEMES: Theme[] = [
   },
 ];
 
-const THEME_KEY = 'remoteterm-theme';
+const THEME_KEY = 'meshshack-theme';
 
 export function getSavedTheme(): string {
   try {

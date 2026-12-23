@@ -3,7 +3,7 @@ import type { HealthStatus } from '../../types';
 import { Separator } from '../ui/separator';
 import { useWhatsNew, WhatsNewDialog } from '../WhatsNewDialog';
 
-const GITHUB_URL = 'https://github.com/jk0/remoteterm-meshcore';
+const GITHUB_URL = 'https://github.com/jk0/meshshack';
 
 export function SettingsAboutSection({
   health,
@@ -45,7 +45,7 @@ export function SettingsAboutSection({
       <div className="space-y-6">
         {/* Version */}
         <div className="text-center space-y-1">
-          <h3 className="text-lg font-semibold">RemoteTerm for MeshCore</h3>
+          <h3 className="text-lg font-semibold">MeshShack</h3>
           <div className="text-sm text-muted-foreground">
             v{version}
             {commit ? (
@@ -64,7 +64,7 @@ export function SettingsAboutSection({
         {/* Author & License */}
         <div className="text-sm text-center space-y-2">
           <p>
-            Made with love and open source by{' '}
+            Based on RemoteTerm, created with love and as open source by{' '}
             <a
               href="https://jacksbrain.com"
               target="_blank"
@@ -73,6 +73,28 @@ export function SettingsAboutSection({
             >
               Jack Kingsman
             </a>
+            .
+          </p>
+          <p>
+            MeshShack is an independent project by{' '}
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              jk0
+            </a>
+            , based on{' '}
+            <a
+              href="https://github.com/statico/remoteterm-meshcore"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              statico&apos;s continuation
+            </a>{' '}
+            of RemoteTerm.
           </p>
           <p>
             Licensed under the{' '}
@@ -86,14 +108,14 @@ export function SettingsAboutSection({
             </a>
           </p>
           <p>
-            This code is free, and ad-free, forever. If you love my work,{' '}
+            This code is free, and ad-free, forever. If you love it,{' '}
             <a
               href="https://ko-fi.com/jackkingsman"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary hover:underline"
             >
-              buy me a coffee!
+              buy its creator, Jack, a coffee!
             </a>
           </p>
         </div>

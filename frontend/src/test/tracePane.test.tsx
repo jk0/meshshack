@@ -329,7 +329,7 @@ describe('TracePane', () => {
     const relayA = makeContact('11'.repeat(32), 'Relay Alpha');
     const relayB = makeContact('22'.repeat(32), 'Relay Beta');
     localStorage.setItem(
-      'remoteterm-recent-traces',
+      'meshshack-recent-traces',
       JSON.stringify([
         {
           ranAt: 1,
@@ -354,7 +354,7 @@ describe('TracePane', () => {
   it('lists recent traces as readable rows with hop count and age', () => {
     const relayB = makeContact('22'.repeat(32), 'Relay Beta');
     localStorage.setItem(
-      'remoteterm-recent-traces',
+      'meshshack-recent-traces',
       JSON.stringify([
         {
           ranAt: Date.now() - 5 * 60 * 1000,

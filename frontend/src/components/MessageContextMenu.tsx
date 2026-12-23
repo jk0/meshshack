@@ -231,8 +231,8 @@ export function MessageContextMenu({ state, onClose, onCopied }: MessageContextM
             <DialogTitle>Delete this message?</DialogTitle>
             <DialogDescription>
               {confirmDelete?.confirmed
-                ? 'It is removed from RemoteTerm only. It was already sent over the mesh, and others keep their copy.'
-                : 'It is removed from RemoteTerm and any automatic retries stop. It may already have reached others: no confirmation only means none was heard.'}
+                ? 'It is removed from MeshShack only. It was already sent over the mesh, and others keep their copy.'
+                : 'It is removed from MeshShack and any automatic retries stop. It may already have reached others: no confirmation only means none was heard.'}
             </DialogDescription>
           </DialogHeader>
           {confirmDelete && (

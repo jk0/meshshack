@@ -6,8 +6,8 @@ import { applyLivePreferences, usePreferenceSync } from '../utils/livePreference
 import { STATUS_DOT_PULSE_CHANGE_EVENT } from '../utils/statusDotPulse';
 import { applyRemotePreferences, flushPreferences, storeSet } from '../utils/syncedStorage';
 
-const HOP_WIDTH = 'remoteterm-show-path-hop-width';
-const PULSE = 'remoteterm-status-dot-pulse';
+const HOP_WIDTH = 'meshshack-show-path-hop-width';
+const PULSE = 'meshshack-status-dot-pulse';
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -46,8 +46,8 @@ describe('settings changed in another browser', () => {
     const onPulse = vi.fn();
     window.addEventListener(STATUS_DOT_PULSE_CHANGE_EVENT, onPulse);
     applyLivePreferences({
-      'remoteterm-theme': 'light',
-      'remoteterm-font-scale': '120',
+      'meshshack-theme': 'light',
+      'meshshack-font-scale': '120',
       [PULSE]: 'true',
     });
     window.removeEventListener(STATUS_DOT_PULSE_CHANGE_EVENT, onPulse);

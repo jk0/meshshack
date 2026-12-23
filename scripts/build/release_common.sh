@@ -17,9 +17,9 @@ release_trim() {
 
 release_validate_version() {
     local version="$1"
-    # X.Y.Z, or X.Y.Z+jk0.N for a release of the jk0 fork.
+    # X.Y.Z; releases before 4.0.0 were X.Y.Z+jk0.N.
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+jk0\.[0-9]+)?$ ]] ||
-        release_die "Version must be in format X.Y.Z or X.Y.Z+jk0.N"
+        release_die "Version must be in format X.Y.Z"
 }
 
 release_resolve_full_hash() {
@@ -86,10 +86,10 @@ release_ensure_buildx_builder() {
         return
     fi
 
-    if docker buildx inspect remoteterm-multiarch >/dev/null 2>&1; then
-        docker buildx use remoteterm-multiarch >/dev/null
+    if docker buildx inspect meshshack-multiarch >/dev/null 2>&1; then
+        docker buildx use meshshack-multiarch >/dev/null
     else
-        docker buildx create --name remoteterm-multiarch --use >/dev/null
+        docker buildx create --name meshshack-multiarch --use >/dev/null
     fi
     docker buildx inspect --bootstrap >/dev/null
 }

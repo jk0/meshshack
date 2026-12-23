@@ -535,10 +535,10 @@ export function SettingsRadioAppSection({
         <h3 className="text-base font-semibold tracking-tight">Unread Channel Summaries</h3>
         <p className="text-[0.8125rem] text-muted-foreground">
           Opening a channel with unread messages can show a short catch-up summary, written by a
-          model on an Ollama server you run, OpenAI or a compatible API, or Anthropic. The
-          RemoteTerm server makes the call, so the address below must be reachable from the server
-          rather than from this browser. Off by default; your channel messages are sent to that
-          provider when it is on.
+          model on an Ollama server you run, OpenAI or a compatible API, or Anthropic. The MeshShack
+          server makes the call, so the address below must be reachable from the server rather than
+          from this browser. Off by default; your channel messages are sent to that provider when it
+          is on.
         </p>
 
         <div className="flex items-start gap-3">

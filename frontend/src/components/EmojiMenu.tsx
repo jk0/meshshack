@@ -52,7 +52,7 @@ export const EMOJI: ReadonlyArray<readonly [string, string]> = [
   ['🍺', 'beer'],
 ];
 
-const RECENT_KEY = 'remoteterm-recent-emoji';
+const RECENT_KEY = 'meshshack-recent-emoji';
 const RECENT_MAX = 8;
 
 function loadRecent(): string[] {

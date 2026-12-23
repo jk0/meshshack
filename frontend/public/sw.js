@@ -10,11 +10,11 @@
  * Safari drops large pictures from its own cache whatever their headers say.
  */
 
-const SHELL_CACHE = "remoteterm-shell-v1";
-const DATA_CACHE = "remoteterm-data-v1";
-const PICTURE_CACHE = "remoteterm-pictures-v1";
+const SHELL_CACHE = "meshshack-shell-v1";
+const DATA_CACHE = "meshshack-data-v1";
+const PICTURE_CACHE = "meshshack-pictures-v1";
 const CACHES = new Set([SHELL_CACHE, DATA_CACHE, PICTURE_CACHE]);
-const OFFLINE_HEADER = "X-RemoteTerm-Offline";
+const OFFLINE_HEADER = "X-MeshShack-Offline";
 const MAX_SHELL = 200;
 const MAX_DATA = 80;
 const MAX_PICTURES = 60;
@@ -44,7 +44,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith("remoteterm-") && !CACHES.has(name)) {
+        // "remoteterm-": the name before 4.0.0.
+        if (/^(meshshack|remoteterm)-/.test(name) && !CACHES.has(name)) {
           await caches.delete(name);
         }
       }

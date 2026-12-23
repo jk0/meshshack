@@ -49,9 +49,9 @@ async def test_channel_markdown(test_db):
     text = await _body(response)
 
     assert response.headers["content-disposition"].startswith(
-        'attachment; filename="remoteterm-local-net-'
+        'attachment; filename="meshshack-local-net-'
     )
-    assert text.startswith("# #local net\n\nExported from RemoteTerm. Times are America/Chicago.")
+    assert text.startswith("# #local net\n\nExported from MeshShack. Times are America/Chicago.")
     assert "## 2023-11-14\n\n- **16:13** Al: good *morning*" in text
     assert "- **16:14** Me: hi Al" in text
     assert "## 2023-11-15" in text

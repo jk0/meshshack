@@ -1042,7 +1042,7 @@ class TestAppriseModule:
             await on.on_alert(alert)
             mock_send.assert_called_once()
             body = mock_send.call_args.args[1]
-            assert "RemoteTerm: ITDaemon_RPR is relaying much less than usual" in body
+            assert "MeshShack: ITDaemon_RPR is relaying much less than usual" in body
             assert mock_send.call_args.kwargs["markdown"] is False
 
     @pytest.mark.asyncio

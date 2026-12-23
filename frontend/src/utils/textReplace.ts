@@ -1,8 +1,8 @@
 import { getBoolPreference, setBoolPreference } from './boolPreference';
 import { storeSet } from './syncedStorage';
 
-const ENABLED_KEY = 'remoteterm-text-replace-enabled';
-const MAP_KEY = 'remoteterm-text-replace-map';
+const ENABLED_KEY = 'meshshack-text-replace-enabled';
+const MAP_KEY = 'meshshack-text-replace-map';
 
 const DEFAULT_MAP: Record<string, string> = {
   А: 'A',

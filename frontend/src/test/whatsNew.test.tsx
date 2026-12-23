@@ -46,11 +46,11 @@ describe("What's new after an update", () => {
     render(<Harness />);
     await act(async () => {});
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('remoteterm-last-seen-version')).toBe('3.30.0+jk0.3');
+    expect(localStorage.getItem('meshshack-last-seen-version')).toBe('3.30.0+jk0.3');
   });
 
   it('shows what changed since the last version seen, once', async () => {
-    localStorage.setItem('remoteterm-last-seen-version', '3.30.0+jk0.1');
+    localStorage.setItem('meshshack-last-seen-version', '3.30.0+jk0.1');
     running('3.30.0+jk0.3');
     const { unmount } = render(<Harness />);
 
@@ -60,7 +60,7 @@ describe("What's new after an update", () => {
     expect(screen.queryByText('First')).not.toBeInTheDocument();
 
     await act(async () => screen.getByRole('button', { name: /close/i }).click());
-    expect(localStorage.getItem('remoteterm-last-seen-version')).toBe('3.30.0+jk0.3');
+    expect(localStorage.getItem('meshshack-last-seen-version')).toBe('3.30.0+jk0.3');
     unmount();
 
     render(<Harness />);
@@ -69,7 +69,7 @@ describe("What's new after an update", () => {
   });
 
   it('keeps both ways to close outside the scrolling list', async () => {
-    localStorage.setItem('remoteterm-last-seen-version', '3.30.0+jk0.1');
+    localStorage.setItem('meshshack-last-seen-version', '3.30.0+jk0.1');
     running('3.30.0+jk0.3');
     render(<Harness />);
 
@@ -81,6 +81,6 @@ describe("What's new after an update", () => {
 
     await act(async () => done.click());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('remoteterm-last-seen-version')).toBe('3.30.0+jk0.3');
+    expect(localStorage.getItem('meshshack-last-seen-version')).toBe('3.30.0+jk0.3');
   });
 });

@@ -65,12 +65,12 @@ describe('service worker', () => {
     const { request } = startWorker(fetchMock);
     fetchMock.mockResolvedValueOnce(json(['new']));
     const live = await request(MESSAGES);
-    expect(live!.headers.get('X-RemoteTerm-Offline')).toBeNull();
+    expect(live!.headers.get('X-MeshShack-Offline')).toBeNull();
     expect(await live!.json()).toEqual(['new']);
 
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
     const copy = await request(MESSAGES);
-    expect(copy!.headers.get('X-RemoteTerm-Offline')).toBe('1');
+    expect(copy!.headers.get('X-MeshShack-Offline')).toBe('1');
     expect(await copy!.json()).toEqual(['new']);
 
     // A tunnel's error page means the same; the API's own errors are passed on.
@@ -176,13 +176,13 @@ describe('offline copies', () => {
     render(<OfflineBanner />);
     const from = (offline: boolean) =>
       act(() =>
-        noteResponse({ headers: new Headers(offline ? { 'X-RemoteTerm-Offline': '1' } : {}) })
+        noteResponse({ headers: new Headers(offline ? { 'X-MeshShack-Offline': '1' } : {}) })
       );
     from(true);
-    expect(screen.getByRole('status')).toHaveTextContent("Can't reach RemoteTerm");
+    expect(screen.getByRole('status')).toHaveTextContent("Can't reach MeshShack");
     from(false);
     expect(screen.queryByRole('status')).toBeNull();
-    act(() => void window.dispatchEvent(new Event('remoteterm-offline')));
+    act(() => void window.dispatchEvent(new Event('meshshack-offline')));
     expect(screen.getByRole('status')).toBeInTheDocument();
     from(false);
   });

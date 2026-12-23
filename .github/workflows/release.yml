@@ -1,21 +1,21 @@
 name: Release
 
-# Builds the prebuilt-frontend artifact and publishes the GitHub release for a
-# version tag. scripts/setup/fetch_prebuilt_frontend.py reads the latest
-# release's assets, so every release must carry this zip; doing it in CI keeps
-# that from depending on whoever happens to be cutting the release.
+# Publishes a GitHub release for a version tag (vX.Y.Z) with the
+# prebuilt-frontend zip that scripts/setup/fetch_prebuilt_frontend.py
+# downloads. The release notes are the version's CHANGELOG section
+# (## [X.Y.Z]). Docker images are built by docker.yml.
 #
-# Cut a release with scripts/build/publish.sh, which bumps the version and
-# pushes the commit, then push the matching tag:
-#   git tag X.Y.Z && git push origin X.Y.Z
+# Cut a release with scripts/build/publish.sh, or by hand: bump the version,
+# add the CHANGELOG entry, commit to main, then:
+#   git tag -a vX.Y.Z -m X.Y.Z && git push origin vX.Y.Z
 
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release (no v prefix, e.g. 3.18.0)"
+      tag:
+        description: "Existing tag to release (e.g. v4.0.0)"
         required: true
 
 permissions:
@@ -24,20 +24,40 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-        with:
-          # create_github_release.sh reads the version's CHANGELOG section.
-          fetch-depth: 0
-
-      - name: Resolve version
+      - name: Resolve tag and version
         id: version
         run: |
-          VERSION="${{ inputs.version || github.ref_name }}"
-          echo "version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          # Releases before 4.0.0 were tagged vX.Y.Z-jk0.N, version X.Y.Z+jk0.N.
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-jk0\.[0-9]+)?$ ]]; then
+            echo "Not a release tag: $TAG" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          VERSION="${VERSION/-jk0./+jk0.}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tag
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Use this workflow's release scripts
+        # A hand-run release of an older tag still packages that tag's source
+        # (git archive of the tag), but with the current packaging scripts.
+        run: git checkout ${{ github.sha }} -- scripts/build
+
+      - name: Check the version matches the tag
+        run: |
+          grep -q '^version = "${{ steps.version.outputs.version }}"$' pyproject.toml || {
+            echo "pyproject.toml is not at ${{ steps.version.outputs.version }}" >&2
+            exit 1
+          }
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -50,27 +70,31 @@ jobs:
         run: npm ci
         working-directory: frontend
 
-      - name: Build release artifact
+      - name: Build the prebuilt-frontend zip
         id: artifact
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           GIT_HASH="$(git rev-parse --short HEAD)"
-          ASSET="remoteterm-prebuilt-frontend-v${VERSION}-${GIT_HASH}.zip"
+          # The tag form, not the version: older versions hold a "+", asset names cannot.
+          ASSET="meshshack-prebuilt-frontend-${{ steps.version.outputs.tag }}-${GIT_HASH}.zip"
           scripts/build/package_release_artifact.sh \
-            --version "$VERSION" \
+            --version "${{ steps.version.outputs.version }}" \
             --git-hash "$GIT_HASH" \
             --full-git-hash "$(git rev-parse HEAD)" \
             --output "$ASSET"
           echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub release
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Only used by a workflow_dispatch run, where the tag does not exist yet.
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          scripts/build/create_github_release.sh \
-            --version "${{ steps.version.outputs.version }}" \
-            --full-git-hash "$(git rev-parse HEAD)" \
-            --asset "${{ steps.artifact.outputs.asset }}"
+          source scripts/build/release_common.sh
+          release_extract_changelog_section "$PWD" "${{ steps.version.outputs.version }}" notes.md
+          TAG="${{ steps.version.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.artifact.outputs.asset }}" --clobber
+            gh release edit "$TAG" --title "${{ steps.version.outputs.version }}" --notes-file notes.md
+          else
+            gh release create "$TAG" "${{ steps.artifact.outputs.asset }}" \
+              --title "${{ steps.version.outputs.version }}" \
+              --notes-file notes.md --verify-tag --latest
+          fi

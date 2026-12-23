@@ -258,7 +258,7 @@ High-level state is delegated to hooks:
 - `utils/prepareAttachment.ts`: redraws pictures through a canvas before upload, dropping EXIF (location) and shrinking to 2560 px. A picture the browser cannot open is refused, never sent as is. MP4/QuickTime files go through `utils/cleanVideo.ts`, which blanks tags, times and GPS tracks in place without re-encoding, and refuses what it cannot parse.
 - `utils/poll.ts`, `PollCard`, `PollDialog`: a poll is plain text (`📊 question`, then `emoji label` lines); a vote is a MeshCore Open reaction, counted by `messageReactionHash`, or a MeshCore One one (`utils/meshcoreOneHash.ts`, matched by the server). On channels that hash leaves out the stored `Name: ` prefix. `stores/reactionStore.ts` tells an open poll to refetch. `MessageList` leaves vote messages out of the list (`LinkedReactions.votes`) while rich payloads are on, except an undelivered own vote and one a link led to.
 - `utils/location.ts`, `LocationMiniMap`: a location is an `osm.org/?mlat=&mlon=` link, drawn as a map in the chat.
-- `LinkPreviewCard`: title and description under a message's first link, only with `remoteterm-link-previews` on.
+- `LinkPreviewCard`: title and description under a message's first link, only with `meshshack-link-previews` on.
 - `useContactsAndChannels`: contact/channel lists, creation, deletion
 - `useConversationRouter`: URL hash → active conversation routing
 - `useConversationNavigation`: search target, conversation selection reset, and info-pane state
@@ -428,7 +428,7 @@ Read state stays current and in sync:
 
 - Messages arriving in the open conversation while the page is in view (`utils/pageInView.ts`: visible and focused) are marked read on the server (one request per burst, flushed on leaving); out of view they count as unread until the page has focus again, and leaving a conversation drops its unread boundary so the next unread starts a fresh divider.
 - Message menu extras: Quote reply (`formatQuote`: `@[sender] «first words…» ` in channels), Copy link (`#message/<id>`, opened by `useMessageLinks`, which jumps like a search result), and Mark unread from here (`useUnreadCounts.markUnreadFrom`; the open conversation stays unread when you leave it, new messages there count while it stays open, and other tabs are told via `read_state` so they keep it unread too). Earlier messages in the same second stay read.
-- `MessageInput` keeps unsent text per conversation (`draftKey`, `utils/drafts.ts`, localStorage `remoteterm-drafts`, newest 50). A send that fails after you switched away is saved as the draft of the conversation it came from.
+- `MessageInput` keeps unsent text per conversation (`draftKey`, `utils/drafts.ts`, localStorage `meshshack-drafts`, newest 50). A send that fails after you switched away is saved as the draft of the conversation it came from.
 - Outgoing DM rows show `dm_delivery` progress ("trying 2 of 3…", then "Not delivered" with Retry) from `stores/dmDeliveryStore.ts`, so only that row re-renders. After a reload, `GET /api/messages/dm-retries` restores a DM the server is still retrying; an older unacknowledged DM shows as not delivered only once that list says it is not in flight. Retry sends the text again and deletes the failed copy.
 - Every mark-read broadcasts `read_state`; other tabs apply it locally with `applyRemoteRead` (no refetch, which would re-mark their own open conversation and echo forever) and never touch their own open conversation's divider.
 - A tab that becomes visible refreshes unreads, at most once a minute.
@@ -514,7 +514,7 @@ The `SearchView` component (`components/SearchView.tsx`) provides full-text sear
 
 ## Offline Reading
 
-`public/sw.js` answers the page, build files and an allowlist of read-only API calls. The network comes first; a stored copy is used only when the server cannot be reached (network error, a proxy's 5xx page, or 12 s without an answer) and carries `X-RemoteTerm-Offline`, which `fetchJson` turns into `OfflineBanner` through `stores/offlineStore.ts`. Redirected and failed answers are never kept, so a login page cannot replace the app. `hooks/useOfflineCopies.ts` fetches favorites and recent conversations every 15 minutes at most while the app is visible. A new read-only endpoint is not available offline unless added to `DATA_PATHS`.
+`public/sw.js` answers the page, build files and an allowlist of read-only API calls. The network comes first; a stored copy is used only when the server cannot be reached (network error, a proxy's 5xx page, or 12 s without an answer) and carries `X-MeshShack-Offline`, which `fetchJson` turns into `OfflineBanner` through `stores/offlineStore.ts`. Redirected and failed answers are never kept, so a login page cannot replace the app. `hooks/useOfflineCopies.ts` fetches favorites and recent conversations every 15 minutes at most while the app is visible. A new read-only endpoint is not available offline unless added to `DATA_PATHS`.
 
 Chat pictures (`/api/attachments/qu.ax/<id>` and `/hosted`) never change, so the worker answers them from its copy first (the newest 60, up to 5 MB each). `utils/keepPicture.ts` also holds the last 40 shown in memory, so switching conversations does not load them again.
 

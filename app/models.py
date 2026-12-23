@@ -1146,7 +1146,7 @@ class AreaAlertStatus(BaseModel):
 class HeardChannel(BaseModel):
     key: str
     name: str
-    added: bool = Field(description="On this RemoteTerm's channel list")
+    added: bool = Field(description="On this MeshShack's channel list")
     messages: int
     last_heard: int
 
@@ -1351,7 +1351,7 @@ class AppSettings(BaseModel):
     )
     ollama_base_url: str = Field(
         default="http://localhost:11434",
-        description="Base URL of the Ollama server, reached from the RemoteTerm server",
+        description="Base URL of the Ollama server, reached from the MeshShack server",
     )
     ollama_model: str = Field(
         default="",

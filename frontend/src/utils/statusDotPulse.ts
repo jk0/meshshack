@@ -1,9 +1,9 @@
 import { getBoolPreference, setBoolPreference } from './boolPreference';
 
-export const STATUS_DOT_PULSE_CHANGE_EVENT = 'remoteterm-status-dot-pulse-change';
-export const STATUS_DOT_PULSE_PACKET_EVENT = 'remoteterm-status-dot-pulse-packet';
+export const STATUS_DOT_PULSE_CHANGE_EVENT = 'meshshack-status-dot-pulse-change';
+export const STATUS_DOT_PULSE_PACKET_EVENT = 'meshshack-status-dot-pulse-packet';
 
-const STORAGE_KEY = 'remoteterm-status-dot-pulse';
+const STORAGE_KEY = 'meshshack-status-dot-pulse';
 
 export type StatusDotPulseKind = 'channel' | 'dm' | 'advert' | 'other';
 

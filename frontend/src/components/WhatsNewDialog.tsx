@@ -7,7 +7,7 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { storeSet } from '../utils/syncedStorage';
 
-const LAST_SEEN_VERSION_KEY = 'remoteterm-last-seen-version';
+const LAST_SEEN_VERSION_KEY = 'meshshack-last-seen-version';
 /** Entries shown when opened by hand. */
 const MAX_BROWSE_ENTRIES = 10;
 /** Entries shown after an update from a version that is no longer listed. */
@@ -149,7 +149,7 @@ export function WhatsNewDialog({
       <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
         <DialogHeader className="shrink-0 px-6 sm:px-0 sm:pr-8">
           <DialogTitle>{state?.title}</DialogTitle>
-          <DialogDescription>Changes in recent versions of RemoteTerm.</DialogDescription>
+          <DialogDescription>Changes in recent versions of MeshShack.</DialogDescription>
         </DialogHeader>
         {/* Only the list scrolls, so both ways to close stay in reach. */}
         <div

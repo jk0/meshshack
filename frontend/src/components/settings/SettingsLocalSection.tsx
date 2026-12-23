@@ -112,7 +112,7 @@ function PushDeviceManagement({
         <p className="text-[0.8125rem] text-muted-foreground">
           {window.isSecureContext
             ? 'Push notifications are not supported by this browser.'
-            : 'Web Push requires HTTPS. Access RemoteTerm over HTTPS (self-signed certificates work) to enable push notifications.'}
+            : 'Web Push requires HTTPS. Access MeshShack over HTTPS (self-signed certificates work) to enable push notifications.'}
         </p>
       </div>
     );
@@ -318,8 +318,8 @@ export function SettingsLocalSection({
   return (
     <div className={className}>
       <p className="text-[0.8125rem] text-muted-foreground">
-        These settings are saved on the RemoteTerm server, so every browser and device you open it
-        on shares them.
+        These settings are saved on the MeshShack server, so every browser and device you open it on
+        shares them.
       </p>
 
       <div className="space-y-1">
@@ -571,7 +571,7 @@ export function SettingsLocalSection({
               <Label htmlFor="link-previews">Link Previews</Label>
               <p className="text-[0.8125rem] text-muted-foreground">
                 Show the title and description of a web page under a message that links to it. Your
-                RemoteTerm server fetches the page, so whoever runs that site sees the server&apos;s
+                MeshShack server fetches the page, so whoever runs that site sees the server&apos;s
                 address. Anyone on a channel can post a link, so this is off by default.
               </p>
             </div>
@@ -768,7 +768,7 @@ function ThemePreview({ className }: { className?: string }) {
           sender="You"
           alignRight
           bubbleClassName="bg-msg-outgoing text-foreground"
-          text="Hi there! I'm using RemoteTerm."
+          text="Hi there! I'm using MeshShack."
         />
       </div>
 

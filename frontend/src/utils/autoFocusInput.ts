@@ -1,5 +1,5 @@
 import { storeSet, storeRemove } from './syncedStorage';
-const KEY = 'remoteterm-auto-focus-input';
+const KEY = 'meshshack-auto-focus-input';
 
 export function getAutoFocusInputEnabled(): boolean {
   try {

@@ -26,3 +26,27 @@ async def test_adds_missing_columns_idempotently():
 async def test_skips_missing_tables():
     async with aiosqlite.connect(":memory:") as conn:
         await ensure_fork_schema(conn)  # no app_settings yet: nothing to do
+
+
+@pytest.mark.asyncio
+async def test_renames_preferences_saved_under_the_old_app_name():
+    async with aiosqlite.connect(":memory:") as conn:
+        await ensure_fork_schema(conn)
+        await conn.executemany(
+            "INSERT INTO ui_preferences VALUES (?, ?, 1)",
+            [
+                ("remoteterm-theme", "light"),
+                ("remoteterm-font-scale", "110"),
+                ("meshshack-font-scale", "120"),  # newer: wins
+                ("meshcore_security_warning_acknowledged", "true"),
+            ],
+        )
+
+        await ensure_fork_schema(conn)
+
+        cursor = await conn.execute("SELECT key, value FROM ui_preferences")
+        assert dict(await cursor.fetchall()) == {
+            "meshshack-theme": "light",
+            "meshshack-font-scale": "120",
+            "meshcore_security_warning_acknowledged": "true",
+        }

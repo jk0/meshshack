@@ -34,9 +34,9 @@ const TRACE_SORT_MODES = ['alpha', 'recent', 'distance', 'traced'] as const;
 type TraceSortMode = (typeof TRACE_SORT_MODES)[number];
 type CustomHopBytes = 1 | 2 | 4;
 
-const RECENT_TRACES_KEY = 'remoteterm-recent-traces';
+const RECENT_TRACES_KEY = 'meshshack-recent-traces';
 const MAX_RECENT_TRACES = 5;
-const RECENT_NODES_KEY = 'remoteterm-recent-trace-nodes';
+const RECENT_NODES_KEY = 'meshshack-recent-trace-nodes';
 const MAX_RECENT_NODES = 30;
 const MAX_RENDERED_REPEATERS = 60;
 
@@ -243,7 +243,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const { distanceUnit } = useDistanceUnit();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useSavedSetting<TraceSortMode>(
-    'remoteterm-trace-sort',
+    'meshshack-trace-sort',
     'alpha',
     (value) => TRACE_SORT_MODES.includes(value as TraceSortMode)
   );

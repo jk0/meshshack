@@ -16,11 +16,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-# This fork publishes its own releases; upstream's frontend does not match
-# this fork's backend.
-REPO = "jk0/remoteterm-meshcore"
+REPO = "jk0/meshshack"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
-PREBUILT_PREFIX = "Remote-Terminal-for-MeshCore/frontend/prebuilt/"
+PREBUILT_PREFIX = "meshshack/frontend/prebuilt/"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
@@ -38,7 +36,7 @@ def find_prebuilt_asset(release: dict) -> tuple[str, str, str]:
     tag = release.get("tag_name", "")
     for asset in release.get("assets", []):
         name = asset.get("name", "")
-        if name.startswith("remoteterm-prebuilt-frontend-") and name.endswith(".zip"):
+        if name.startswith("meshshack-prebuilt-frontend-") and name.endswith(".zip"):
             return tag, name, asset["browser_download_url"]
     raise SystemExit(
         f"No prebuilt frontend artifact found in the latest release.\n"

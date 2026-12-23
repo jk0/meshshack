@@ -66,7 +66,7 @@ describe('useFaviconBadge', () => {
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="shortcut icon" href="/favicon.ico" />
     `;
-    document.title = 'RemoteTerm for MeshCore';
+    document.title = 'MeshShack';
     objectUrlCounter = 0;
     fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -158,7 +158,7 @@ describe('useFaviconBadge', () => {
         [makeChannel('fav-chan', true)]
       )
     ).toBe(10);
-    expect(getUnreadTitle({}, [], [])).toBe('RemoteTerm for MeshCore');
+    expect(getUnreadTitle({}, [], [])).toBe('MeshShack');
     expect(
       getUnreadTitle(
         {
@@ -168,7 +168,7 @@ describe('useFaviconBadge', () => {
         [],
         [makeChannel('fav-chan', true)]
       )
-    ).toBe('(7) RemoteTerm');
+    ).toBe('(7) MeshShack');
     expect(
       getUnreadTitle(
         {
@@ -177,7 +177,7 @@ describe('useFaviconBadge', () => {
         [],
         [makeChannel('fav-chan', true)]
       )
-    ).toBe('(99+) RemoteTerm');
+    ).toBe('(99+) MeshShack');
   });
 
   it('switches between the base favicon and generated blob badges', async () => {
@@ -270,7 +270,7 @@ describe('useFaviconBadge', () => {
       }
     );
 
-    expect(document.title).toBe('RemoteTerm for MeshCore');
+    expect(document.title).toBe('MeshShack');
 
     rerender({
       unreadCounts: {
@@ -281,10 +281,10 @@ describe('useFaviconBadge', () => {
       currentChannels: channels,
     });
 
-    expect(document.title).toBe('(4) RemoteTerm');
+    expect(document.title).toBe('(4) MeshShack');
 
     unmount();
 
-    expect(document.title).toBe('RemoteTerm for MeshCore');
+    expect(document.title).toBe('MeshShack');
   });
 });

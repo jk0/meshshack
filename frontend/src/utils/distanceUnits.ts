@@ -1,5 +1,5 @@
 import { storeSet } from './syncedStorage';
-export const DISTANCE_UNIT_KEY = 'remoteterm-distance-unit';
+export const DISTANCE_UNIT_KEY = 'meshshack-distance-unit';
 
 export const DISTANCE_UNITS = ['imperial', 'metric', 'smoots'] as const;
 

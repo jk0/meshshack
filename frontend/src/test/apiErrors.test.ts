@@ -15,11 +15,11 @@ describe('describeErrorResponse', () => {
     );
   });
 
-  it('summarizes a proxy HTML page while RemoteTerm restarts', () => {
+  it('summarizes a proxy HTML page while MeshShack restarts', () => {
     const page = '<!DOCTYPE html><html><title>502: Bad gateway</title></html>';
     const message = describeErrorResponse(res(502, 'Bad Gateway', 'text/html'), page);
     expect(message).toBe(
-      'RemoteTerm could not be reached (HTTP 502 Bad Gateway). It may be restarting; try again in a moment.'
+      'MeshShack could not be reached (HTTP 502 Bad Gateway). It may be restarting; try again in a moment.'
     );
     expect(describeErrorResponse(res(500), page)).toBe('HTTP 500');
   });

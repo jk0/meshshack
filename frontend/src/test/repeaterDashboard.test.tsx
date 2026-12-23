@@ -250,7 +250,7 @@ describe('RepeaterDashboard', () => {
   });
 
   it('returns to an empty login form when re-entering the password', () => {
-    const storageKey = `remoteterm-server-password:repeater:${REPEATER_KEY}`;
+    const storageKey = `meshshack-server-password:repeater:${REPEATER_KEY}`;
     localStorage.setItem(storageKey, JSON.stringify({ password: 'wrong-password' }));
     mockHook.loggedIn = true;
     mockHook.lastLoginAttempt = {

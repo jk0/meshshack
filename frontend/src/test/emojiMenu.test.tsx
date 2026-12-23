@@ -54,7 +54,7 @@ describe('EmojiMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'fire' }));
     fireEvent.click(screen.getByRole('button', { name: 'coffee' }));
 
-    expect(JSON.parse(localStorage.getItem('remoteterm-recent-emoji') ?? '[]')).toEqual([
+    expect(JSON.parse(localStorage.getItem('meshshack-recent-emoji') ?? '[]')).toEqual([
       '☕',
       '🔥',
     ]);
@@ -66,7 +66,7 @@ describe('EmojiMenu', () => {
   });
 
   it('copes with a broken recent list', () => {
-    localStorage.setItem('remoteterm-recent-emoji', '{not json');
+    localStorage.setItem('meshshack-recent-emoji', '{not json');
     renderInput();
 
     fireEvent.click(screen.getByRole('button', { name: 'Emoji' }));

@@ -125,7 +125,7 @@ async def export_messages(
     )
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-")[:48] or "conversation"
     extension, media_type = ("csv", "text/csv") if format == "csv" else ("md", "text/markdown")
-    filename = f"remoteterm-{slug}-{datetime.now(zone):%Y-%m-%d}.{extension}"
+    filename = f"meshshack-{slug}-{datetime.now(zone):%Y-%m-%d}.{extension}"
     return StreamingResponse(
         body,
         media_type=f"{media_type}; charset=utf-8",
@@ -341,7 +341,7 @@ async def send_channel_message(request: SendChannelMessageRequest) -> Message:
 
 @router.delete("/{message_id}")
 async def delete_message(message_id: int) -> dict:
-    """Delete one of your own sent messages from RemoteTerm.
+    """Delete one of your own sent messages from MeshShack.
 
     This only removes it here: a message already transmitted cannot be recalled
     from the mesh. Any background DM retries for it stop. Messages received from

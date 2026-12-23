@@ -5,9 +5,9 @@ import { useSavedFlag, useSavedSetting, useSavedSort } from '../hooks/useSavedSe
 import { applyLivePreferences } from '../utils/livePreferences';
 import { flushPreferences } from '../utils/syncedStorage';
 
-const OLDER = 'remoteterm-channels-heard-older';
-const DAYS = 'remoteterm-mesh-report-days';
-const SORT = 'remoteterm-bulk-delete-sort';
+const OLDER = 'meshshack-channels-heard-older';
+const DAYS = 'meshshack-mesh-report-days';
+const SORT = 'meshshack-bulk-delete-sort';
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {

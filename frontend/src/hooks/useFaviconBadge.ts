@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Channel, Contact } from '../types';
 import { getStateKey } from '../utils/conversationState';
 
-const APP_TITLE = 'RemoteTerm for MeshCore';
-const UNREAD_APP_TITLE = 'RemoteTerm';
+const APP_TITLE = 'MeshShack';
 const BASE_FAVICON_PATH = './favicon.svg';
 const GREEN_BADGE_FILL = '#16a34a';
 const RED_BADGE_FILL = '#dc2626';
@@ -64,7 +63,7 @@ export function getUnreadTitle(
   }
 
   const label = unreadCount > 99 ? '99+' : String(unreadCount);
-  return `(${label}) ${UNREAD_APP_TITLE}`;
+  return `(${label}) ${APP_TITLE}`;
 }
 
 export function deriveFaviconBadgeState(

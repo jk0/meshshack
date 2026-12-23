@@ -117,7 +117,7 @@ export function NeighborsPane({
           : 'No repeater position available';
 
   const [{ field: sortField, dir: sortDir }, handleSort] = useSavedSort<SortField>(
-    'remoteterm-repeater-neighbors-sort',
+    'meshshack-repeater-neighbors-sort',
     { field: 'snr', dir: 'desc' },
     DEFAULT_DIR
   );

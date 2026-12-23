@@ -71,7 +71,7 @@ export function BackupsPanel({
       <p className="text-[0.8125rem] text-muted-foreground">
         A snapshot of the database is saved once a day in the <code>backups</code> folder next to it
         (the data volume in Docker). Download one to keep a copy off this machine. To restore, stop
-        RemoteTerm and replace <code>meshcore.db</code> with the downloaded file.
+        MeshShack and replace <code>meshcore.db</code> with the downloaded file.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">

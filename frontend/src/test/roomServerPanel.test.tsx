@@ -18,7 +18,7 @@ vi.mock('../api', () => ({
 
 const { api: _rawApi } = await import('../api');
 const mockApi = _rawApi as unknown as Record<string, Mock>;
-const lastSyncKey = `remoteterm-room-last-sync:${'aa'.repeat(32)}`;
+const lastSyncKey = `meshshack-room-last-sync:${'aa'.repeat(32)}`;
 
 const roomContact: Contact = {
   public_key: 'aa'.repeat(32),
@@ -52,7 +52,7 @@ describe('RoomServerPanel', () => {
   const okResult = { status: 'ok', authenticated: true, message: null };
   const rememberPassword = (password: string) =>
     localStorage.setItem(
-      `remoteterm-server-password:room:${roomContact.public_key}`,
+      `meshshack-server-password:room:${roomContact.public_key}`,
       JSON.stringify({ password })
     );
 
@@ -185,7 +185,7 @@ describe('RoomServerPanel', () => {
 
     expect(await screen.findByText('Login with Password')).toBeInTheDocument();
     expect(screen.getByLabelText('Repeater password')).toHaveValue('');
-    expect(localStorage.getItem(`remoteterm-server-password:room:${roomContact.public_key}`)).toBe(
+    expect(localStorage.getItem(`meshshack-server-password:room:${roomContact.public_key}`)).toBe(
       null
     );
     expect(localStorage.getItem(lastSyncKey)).toBe(null);
@@ -411,7 +411,7 @@ describe('RoomServerPanel', () => {
     it('recovers when the clock is set back', async () => {
       const future = String(Date.now() + 24 * 60 * MINUTE);
       localStorage.setItem(lastSyncKey, String(Date.now()));
-      localStorage.setItem(`remoteterm-room-last-keepalive:${roomContact.public_key}`, future);
+      localStorage.setItem(`meshshack-room-last-keepalive:${roomContact.public_key}`, future);
       render(<RoomServerPanel contact={roomContact} keepaliveMinutes={30} />);
       await advance(MINUTE);
       expect(mockApi.roomStatus).toHaveBeenCalledTimes(1);
@@ -445,7 +445,7 @@ describe('RoomServerPanel', () => {
     );
     await screen.findByText('Login with Password');
     expect(
-      localStorage.getItem(`remoteterm-server-password:room:${roomContact.public_key}`)
+      localStorage.getItem(`meshshack-server-password:room:${roomContact.public_key}`)
     ).toBeNull();
   });
 });

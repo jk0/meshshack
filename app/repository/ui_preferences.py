@@ -1,4 +1,4 @@
-"""Web app display preferences, shared by every browser that opens RemoteTerm."""
+"""Web app display preferences, shared by every browser that opens MeshShack."""
 
 import time
 

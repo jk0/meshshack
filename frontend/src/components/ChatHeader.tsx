@@ -371,7 +371,7 @@ export function ChatHeader({
               <div className="absolute right-[-4.5rem] sm:right-0 top-full z-50 mt-1 w-[calc(100vw-2rem)] sm:w-72 max-w-72 rounded-md border border-border bg-popover p-3 shadow-lg space-y-3">
                 {activeContactIsRoomServer && (
                   <p className="text-xs text-muted-foreground leading-snug">
-                    Every post in this room. Posts arrive only while RemoteTerm is logged in to the
+                    Every post in this room. Posts arrive only while MeshShack is logged in to the
                     room.
                   </p>
                 )}

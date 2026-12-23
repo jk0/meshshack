@@ -1,6 +1,6 @@
 import { getBoolPreference, setBoolPreference } from './boolPreference';
 
-export const BATTERY_DISPLAY_CHANGE_EVENT = 'remoteterm-battery-display-change';
+export const BATTERY_DISPLAY_CHANGE_EVENT = 'meshshack-battery-display-change';
 
 // Meshtastic default OCV table (meshtastic/firmware src/power.h)
 const OCV_TABLE: [number, number][] = [
@@ -41,8 +41,8 @@ export function formatBatteryLabel(
   return `${mv}mV`;
 }
 
-const PERCENT_KEY = 'remoteterm-show-battery-percent';
-const VOLTAGE_KEY = 'remoteterm-show-battery-voltage';
+const PERCENT_KEY = 'meshshack-show-battery-percent';
+const VOLTAGE_KEY = 'meshshack-show-battery-voltage';
 
 export const getShowBatteryPercent = () => getBoolPreference(PERCENT_KEY);
 export const setShowBatteryPercent = (enabled: boolean) => setBoolPreference(PERCENT_KEY, enabled);

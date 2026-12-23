@@ -133,8 +133,8 @@ function setCachedRoom(publicKey: string, entry: RoomCacheEntry) {
 // Persisted sync time: a room we have logged into once opens straight to chat
 // ---------------------------------------------------------------------------
 
-const LAST_SYNC_KEY_PREFIX = 'remoteterm-room-last-sync';
-const LAST_KEEPALIVE_KEY_PREFIX = 'remoteterm-room-last-keepalive';
+const LAST_SYNC_KEY_PREFIX = 'meshshack-room-last-sync';
+const LAST_KEEPALIVE_KEY_PREFIX = 'meshshack-room-last-keepalive';
 // Backs up the stored time: without it, unavailable storage would make every
 // check look overdue and put a request on the mesh each minute.
 const lastKeepaliveInTab = new Map<string, number>();

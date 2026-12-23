@@ -19,7 +19,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger(__name__)
 
-_AUTH_REALM = "RemoteTerm"
+_AUTH_REALM = "MeshShack"
 _UNAUTHORIZED_BODY = json.dumps({"detail": "Unauthorized"}).encode("utf-8")
 _FORBIDDEN_BODY = json.dumps({"detail": "Cross-origin request blocked"}).encode("utf-8")
 _SAFE_HTTP_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})

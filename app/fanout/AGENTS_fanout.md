@@ -135,7 +135,7 @@ HTTP webhook delivery. Config blob:
 Push notifications via Apprise library. Config blob:
 - `urls` — newline-separated Apprise notification service URLs
 - `preserve_identity` — suppress Discord webhook name/avatar override
-- `include_outgoing` — when true, RemoteTerm-originated manual and bot-sent messages are forwarded to Apprise; missing/false preserves the legacy incoming-only behavior
+- `include_outgoing` — when true, MeshShack-originated manual and bot-sent messages are forwarded to Apprise; missing/false preserves the legacy incoming-only behavior
 - `mentions_only` — when true, incoming channel messages are sent only if they contain `@[radio name]`, a global watch word, or one of `keywords` (all case-insensitive substring matches). DMs and outgoing messages are unaffected. Missing/false sends everything in scope
 - `keywords` — optional list (at most 30, 100 characters each) of extra words for this integration only; `{name}` is replaced by the radio's name, and a keyword using it is skipped while the name is unknown
 - `channel_mentions_only` — optional `{channel_key: bool}` overriding `mentions_only` per channel. A channel set to "None" in the UI is excluded through `scope.messages` instead

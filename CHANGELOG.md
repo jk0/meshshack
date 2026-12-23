@@ -1,3 +1,13 @@
+## [4.0.0] - 2026-12-22
+
+* Bugfix: a repeater section no longer stays on "Loading..." when the radio was busy twice and the third try needed a new login
+* Misc: RemoteTerm is now called MeshShack. Your database, settings and passwords carry over. With Docker, change the image to ghcr.io/jk0/meshshack; the old one gets no more updates. To see the new name on a phone's home screen, you may have to add the app again. If you use the built-in password (Basic auth), the browser asks for it once more
+* Misc: MeshShack names itself "MeshShack" to the community MQTT brokers, instead of "RemoteTerm-jk0"
+* Misc: new installs no longer start with a #remoteterm channel. If you have it, it stays until you delete it
+* Misc: MeshShack is an independent project with its own version numbers, starting at 4.0.0. It no longer follows the releases of statico/remoteterm-meshcore, but still takes over fixes from there. Report problems at github.com/jk0/meshshack/issues
+* Misc: the Arch Linux package is gone from this repository. It installed statico's version, not this one
+* Misc: pull requests are welcome now, and Settings > About says who makes this version
+
 ## [3.31.0+jk0.26] - 2026-12-22
 
 * Misc: the Channel Finder is gone. It only tried packets that came in while you kept it open. "Channels heard" in Settings > Statistics goes through the last 7 days by itself

@@ -1,17 +1,17 @@
 # Contributing
 
-> [!NOTE]
-> This is jk0's fork of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). Report problems that also happen on upstream in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues); this fork picks up upstream releases. Report problems with this fork's own changes in [this fork's issues](https://github.com/jk0/remoteterm-meshcore/issues). The rest of this file is upstream's policy.
+Report problems and ideas in [this project's issues](https://github.com/jk0/meshshack/issues), including those that also happen in the versions it is based on.
 
-## Pull Requests Are Disabled — Please File An Issue
+## Issues And Pull Requests
 
-This project does not accept pull requests. It is faster to tell a coding agent what
-to do than it is to review someone else's code, so contributions come in as
-descriptions of the problem rather than as diffs.
+Both are welcome. Small fixes can come straight as a pull request. For anything larger, open an issue first, so the approach is agreed before you spend time on it.
 
-File an issue instead, for both bug reports and feature requests. Issues can be as
-long and as descriptive as you want — there is no such thing as too much detail here.
-A thorough issue is worth more than a patch.
+A pull request should:
+
+- Do one thing, and say what it changes and why.
+- Come with tests for what it fixes or adds.
+- Pass `./scripts/quality/all_quality.sh`. GitHub runs the same checks on it.
+- Say how you tested it, and with which radio if it touches the radio.
 
 ## Guiding Principles
 
@@ -19,7 +19,7 @@ A thorough issue is worth more than a patch.
 - Prefer small, comprehensible changes over large sweeping ones. Individual commits should be meaningful atomic chunks of work.
 - Every change must be fully understood and explicitly endorsed by a human before it lands. AI assistance is great, and this repo is optimized for it, but we keep quality by keeping our agents on track to write clear code, useful (not useless) tests, good architecture, and big-picture thinking.
 - No change should introduce new failing lint, typecheck, test, or build results.
-- Every change starts from an issue or discussion thread.
+- Larger changes start from an issue.
 - No truly automated radio traffic. Bot replies are already the practical edge of what this project wants to automate; any kind of traffic that would be intervalized or automated is not what this project is about.
 - No ingestion from the internet onto the mesh. This project is a radio client, not a bridge for outside traffic to enter the network. The mesh is strong because it is a radio mesh, not the internet with some weird wireless links.
 
@@ -94,8 +94,6 @@ npm run build
 | `extended_quality.sh` | `all_quality.sh` plus e2e tests and Docker build matrix. Used for release validation. |
 | `e2e.sh` | Thin wrapper that runs Playwright e2e tests from `tests/e2e/`. |
 | `docker_ci.sh` | Builds the Docker image and runs a smoke test against it. |
-| `test_aur_package.sh` | Builds the AUR package in an Arch container, then installs and boots it in a second container with port 8000 exposed (hang finish). |
-| `run_aur_with_radio.sh` | Like `test_aur_package.sh` but passes through the host serial device for testing with a real radio (hang finish). |
 
 </details>
 
@@ -104,11 +102,10 @@ npm run build
 
 | Script | Purpose |
 |--------|---------|
-| `publish.sh` | Full release ceremony: quality gate, version bump, changelog, frontend build, Docker multi-arch push, GitHub release. |
+| `publish.sh` | Cuts a release: quality gate, version bump, changelog, commit and tag. GitHub then builds the images and publishes the release. |
 | `release_common.sh` | Shared shell helpers (version validation, formatting) sourced by other build scripts. |
 | `package_release_artifact.sh` | Builds the prebuilt-frontend release zip attached to GitHub releases. |
 | `push_docker_multiarch.sh` | Builds and pushes multi-arch Docker images (amd64 + arm64). |
-| `create_github_release.sh` | Creates a GitHub release with changelog notes and the release artifact. |
 | `extract_release_notes.sh` | Extracts the latest version's notes from `CHANGELOG.md` for the release body. |
 | `collect_licenses.sh` | Gathers third-party license attributions into `LICENSES.md`. |
 | `print_frontend_licenses.cjs` | Helper that extracts frontend npm dependency licenses. |
@@ -156,7 +153,7 @@ The test suite sends `!echo please give incoming message` to the echo channel (d
 
 Setup:
 1. Set up a second MeshCore radio within RF range of your test radio
-2. Run a RemoteTerm instance on the second radio
+2. Run a MeshShack instance on the second radio
 3. Configure a bot on the second radio that monitors the echo channel and replies when it sees the trigger. Example bot code:
    ```python
    def bot(sender_name, sender_key, message_text, is_dm,
@@ -196,7 +193,7 @@ npx playwright test
 - Explain why the change is needed, not just what to change.
 - For a bug: what you did, what happened, what you expected, and your version, platform, and radio.
 - Be as descriptive as you like. Logs, screenshots, exact steps, links to the relevant code, even a sketch of how you would implement it — all of it helps, none of it is too much.
-- An issue is where the app's direction gets discussed. That conversation happens before any code is written.
+- An issue is where the app's direction gets discussed. For larger changes, that conversation happens before any code is written.
 
 ## Notes For Agent-Assisted Work
 

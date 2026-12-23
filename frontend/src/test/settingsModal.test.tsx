@@ -579,7 +579,7 @@ describe('SettingsModal', () => {
       desktopSection: 'local',
     });
 
-    const localSettingsText = screen.getByText(/These settings are saved on the RemoteTerm server/);
+    const localSettingsText = screen.getByText(/These settings are saved on the MeshShack server/);
     expect(localSettingsText.closest('div')).toHaveClass('mx-auto', 'w-full', 'max-w-[800px]');
   });
 

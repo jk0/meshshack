@@ -21,7 +21,7 @@ export function ChannelsHeardPanel() {
   const [data, setData] = useState<HeardChannels | null>(null);
   const [failed, setFailed] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [older, setOlder] = useSavedFlag('remoteterm-channels-heard-older');
+  const [older, setOlder] = useSavedFlag('meshshack-channels-heard-older');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
 

@@ -226,14 +226,14 @@ class AppriseModule(FanoutModule):
     async def _deliver_quiet_summary(self, text: str) -> None:
         await self._deliver(
             self.config.get("urls", ""),
-            f"RemoteTerm: {text}",
+            f"MeshShack: {text}",
             preserve_identity=self.config.get("preserve_identity", True),
             markdown=False,
         )
 
     async def on_message(self, data: dict) -> None:
         # Skip outgoing messages by default. Operators can opt in when they
-        # want RemoteTerm-originated manual/bot sends mirrored to Apprise.
+        # want MeshShack-originated manual/bot sends mirrored to Apprise.
         if data.get("outgoing") and not self.config.get("include_outgoing", False):
             return
 
@@ -323,7 +323,7 @@ class AppriseModule(FanoutModule):
         prefix = "\u26a0\ufe0f " if data.get("level") == "warning" else "\u2705 "
         await self._deliver(
             urls,
-            message if info else f"{prefix}RemoteTerm: {message}",
+            message if info else f"{prefix}MeshShack: {message}",
             preserve_identity=self.config.get("preserve_identity", True),
             markdown=False,
         )

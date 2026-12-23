@@ -1,3 +1,4 @@
+import './utils/renamedStorage'; // First: moves stored settings before anything reads them.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

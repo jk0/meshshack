@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The service worker sets this on a saved copy it gives when the server is out of reach. */
-export const OFFLINE_HEADER = 'X-RemoteTerm-Offline';
+export const OFFLINE_HEADER = 'X-MeshShack-Offline';
 
 // The first requests are made in index.html, before this loads.
 let offline = (window as unknown as { __offline?: boolean }).__offline === true;
@@ -13,7 +13,7 @@ function setOffline(next: boolean): void {
   for (const listener of listeners) listener();
 }
 
-window.addEventListener('remoteterm-offline', () => setOffline(true));
+window.addEventListener('meshshack-offline', () => setOffline(true));
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

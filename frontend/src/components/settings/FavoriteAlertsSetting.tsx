@@ -39,7 +39,7 @@ export function FavoriteAlertsSetting({
     <div className="space-y-3">
       <h3 className="text-base font-semibold tracking-tight">Favorite Alerts</h3>
       <p className="text-[0.8125rem] text-muted-foreground">
-        Get an alert when a favorite contact goes quiet, and when RemoteTerm learns a new route to
+        Get an alert when a favorite contact goes quiet, and when MeshShack learns a new route to
         one.
       </p>
       <div className="flex items-center gap-2">

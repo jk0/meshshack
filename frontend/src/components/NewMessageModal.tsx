@@ -113,8 +113,8 @@ export function NewMessageModal({
   const [contactKey, setContactKey] = useState('');
   const [channelKey, setChannelKey] = useState('');
   const [bulkChannelText, setBulkChannelText] = useState('');
-  const [tryHistorical, setTryHistorical] = useSavedFlag('remoteterm-add-channel-try-stored');
-  const [permitExtended, setPermitExtended] = useSavedFlag('remoteterm-add-channel-exact-name');
+  const [tryHistorical, setTryHistorical] = useSavedFlag('meshshack-add-channel-try-stored');
+  const [permitExtended, setPermitExtended] = useSavedFlag('meshshack-add-channel-exact-name');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const hashtagInputRef = useRef<HTMLInputElement>(null);

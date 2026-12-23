@@ -56,6 +56,6 @@ describe('message drafts', () => {
   it('drops blank drafts', () => {
     saveDraft('channel-A', 'x');
     saveDraft('channel-A', '   ');
-    expect(localStorage.getItem('remoteterm-drafts')).toBeNull();
+    expect(localStorage.getItem('meshshack-drafts')).toBeNull();
   });
 });

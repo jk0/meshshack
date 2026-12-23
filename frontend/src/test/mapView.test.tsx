@@ -94,7 +94,7 @@ describe('MapView', () => {
     await waitFor(() => expect(fill('Near')).toBe(COVERAGE_BUCKETS[0].color));
     expect(fill('Unheard')).toBe(COVERAGE_UNKNOWN_COLOR);
     expect(screen.getByText('Last 7 days: heard direct, SNR 7.5 dB (strong)')).toBeInTheDocument();
-    expect(localStorage.getItem('remoteterm-map-color-by')).toBe('coverage');
+    expect(localStorage.getItem('meshshack-map-color-by')).toBe('coverage');
   });
 
   it('renders a never-heard fallback for a focused contact without last_seen', () => {

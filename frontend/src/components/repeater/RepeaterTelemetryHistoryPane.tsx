@@ -247,7 +247,7 @@ export function TelemetryHistoryPane({
 }: TelemetryHistoryPaneProps) {
   const { distanceUnit } = useDistanceUnit();
   const [metric, setMetric] = useSavedSetting<string>(
-    'remoteterm-repeater-telemetry-metric',
+    'meshshack-repeater-telemetry-metric',
     'battery_volts',
     (value) => typeof value === 'string'
   );

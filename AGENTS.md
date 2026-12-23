@@ -1,19 +1,19 @@
-# RemoteTerm for MeshCore
+# MeshShack
 
-## This Fork
+## This Project
 
-This is jk0's fork (`origin` = jk0/remoteterm-meshcore) of statico/remoteterm-meshcore (`upstream`). Fork `main` is upstream plus the fork's own commits; upstream releases are merged in.
+An independent project (`origin` = jk0/meshshack), based on statico/remoteterm-meshcore (`upstream`). It has its own versions, releases and issues.
 
-- Version: upstream version plus `+jk0.N` in `pyproject.toml`, `uv.lock`, `frontend/package.json`, `frontend/package-lock.json` and `CHANGELOG.md` (e.g. `3.30.0+jk0.1`). N counts fork releases on top of one upstream version and resets when a new upstream release is merged. `pkg/aur/PKGBUILD` keeps upstream's version: the Arch package builds upstream releases.
-- Tags: `vX.Y.Z-jk0.N`. Docker images go to GitHub Container Registry as `ghcr.io/jk0/remoteterm-meshcore` via `.github/workflows/docker.yml`: `main` publishes `latest`, a fork tag publishes `X.Y.Z-jk0.N`.
-- Pushing a fork tag also runs `.github/workflows/fork-release.yml`, which publishes the GitHub release with the prebuilt-frontend zip that `scripts/setup/fetch_prebuilt_frontend.py` downloads from this fork.
-- `scripts/build/publish.sh`, `push_docker_multiarch.sh`, `release.yml`, `publish-aur.yml` and `pkg/aur/` are upstream's release tooling. They are kept, not deleted, so upstream merges stay conflict-free. Their workflows trigger only on plain `X.Y.Z` tags, which this fork never pushes.
-- Schema changes: never add a numbered `app/migrations/_NNN_*.py`. Upstream owns those numbers, and a database that ran a fork migration under a number would skip upstream's later migration with the same number. Add fork columns to `app/migrations/fork_schema.py` instead: idempotent checks run on every startup, and `user_version` is left alone.
-- Commits, issues and docs are attributed to the fork owner only. Do not add AI attribution or co-author trailers.
+- Version: plain `X.Y.Z` since 4.0.0, in `pyproject.toml`, `uv.lock`, `frontend/package.json`, `frontend/package-lock.json` and `CHANGELOG.md`. Older releases were `X.Y.Z+jk0.N` on top of an upstream version.
+- Tags: `vX.Y.Z`. Upstream's tags have no `v`; never push those here. A tag makes `.github/workflows/docker.yml` publish the image `ghcr.io/jk0/meshshack:X.Y.Z`, and `release.yml` publish the GitHub release with the prebuilt-frontend zip that `scripts/setup/fetch_prebuilt_frontend.py` downloads. `main` publishes `latest`.
+- Upstream is checked about once a month and after its releases: `git fetch upstream`, then `git log <last checked>..upstream/main`. Take over the security fixes, bug fixes and features wanted here, adapted by hand, with a commit message of our own. Upstream was last checked at `d9cc8080` (2026-12-20).
+- The name was RemoteTerm before 4.0.0. What was stored under it moves over by itself: `fork_schema.py` renames the saved preferences, `frontend/src/utils/renamedStorage.ts` the browser storage, `sw.js` drops the old caches, and `install_service.sh` keeps an existing `remoteterm` service.
+- Schema changes: never add a numbered `app/migrations/_NNN_*.py`. Those numbers are upstream's, and a database that ran one of ours under a number would skip an upstream migration taken over later with the same number. Add columns and tables to `app/migrations/fork_schema.py` instead: idempotent checks run on every startup, and `user_version` is left alone.
+- Commits, issues and docs are attributed to the owner only. Do not add AI attribution or co-author trailers.
 
 ## Important Rules
 
-**Commit only when the fork owner asks.** Upstream's rule is that a human makes every commit; in this fork, commits are made on the owner's explicit request and carry only the owner's name.
+**Commit only when the owner asks.** Commits are made on the owner's explicit request and carry only the owner's name.
 
 If instructed to "run all tests" or "get ready for a commit" or other summative, work ending directives, run:
 
@@ -218,16 +218,14 @@ This message-layer echo/path handling is independent of raw-packet storage dedup
 │   │       ├── MapView.tsx       # Leaflet map showing node locations
 │   │       └── ...
 │   └── vite.config.ts
-├── pkg/aur/                # AUR package files (PKGBUILD, systemd service, env, install hooks)
 ├── scripts/                # Quality / release helpers (listing below is representative, not exhaustive)
 │   ├── build/
 │   │   ├── collect_licenses.sh # Gather third-party license attributions
-│   │   └── publish.sh          # Version bump, changelog, docker build & push
+│   │   └── publish.sh          # Version bump, changelog, commit and tag
 │   ├── quality/
 │   │   ├── all_quality.sh      # Repo-standard autofix + validate gate
 │   │   ├── e2e.sh              # End-to-end test runner
-│   │   ├── extended_quality.sh # Quality gate plus e2e and Docker matrix
-│   │   └── test_aur_package.sh # Build + install AUR package in Arch Docker containers
+│   │   └── extended_quality.sh # Quality gate plus e2e and Docker matrix
 │   └── setup/
 │       ├── fetch_prebuilt_frontend.py # Download release frontend fallback
 │       └── install_service.sh         # Install/configure Linux systemd service
@@ -582,4 +580,4 @@ This does not indicate database corruption or a message-store bug. It is a parse
 
 Channel message storage deduplicates on `(type, conversation_key, text, sender_timestamp)`. Reviewers often flag this as "missing sender identity," but for channel messages the stored `text` already includes the displayed sender label (for example `Alice: hello`). That means two different users only collide when they produce the same rendered sender name, the same body text, and the same sender timestamp.
 
-In that case, RemoteTerm usually does not have enough information to distinguish "two independent same-name sends" from "one message observed again as an echo/repeat." Without a reliable sender identity at ingest, treating those packets as the same message is an accepted limitation of the observable data model, not an obvious correctness bug.
+In that case, MeshShack usually does not have enough information to distinguish "two independent same-name sends" from "one message observed again as an echo/repeat." Without a reliable sender identity at ingest, treating those packets as the same message is an accepted limitation of the observable data model, not an obvious correctness bug.

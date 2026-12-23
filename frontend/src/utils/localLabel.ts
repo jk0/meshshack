@@ -1,5 +1,5 @@
 import { storeSet } from './syncedStorage';
-export const LOCAL_LABEL_KEY = 'remoteterm-local-label';
+export const LOCAL_LABEL_KEY = 'meshshack-local-label';
 
 export interface LocalLabel {
   text: string;

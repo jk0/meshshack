@@ -152,8 +152,8 @@ describe('render memoization', () => {
     expect(prefs!.distance.distanceUnit).toBe('imperial');
     expect(prefs!.hop.showPathHopWidth).toBe(true);
     expect(prefs!.rich.renderRichPayloads).toBe(true);
-    expect(localStorage.getItem('remoteterm-distance-unit')).toBe('imperial');
-    expect(localStorage.getItem('remoteterm-show-path-hop-width')).toBe('true');
-    expect(localStorage.getItem('remoteterm-render-rich-payloads')).toBe('true');
+    expect(localStorage.getItem('meshshack-distance-unit')).toBe('imperial');
+    expect(localStorage.getItem('meshshack-show-path-hop-width')).toBe('true');
+    expect(localStorage.getItem('meshshack-render-rich-payloads')).toBe('true');
   });
 });

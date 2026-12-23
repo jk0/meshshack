@@ -1135,17 +1135,11 @@ function MqttHaConfigEditor({
             tabIndex={0}
             className="underline cursor-pointer hover:text-primary transition-colors"
             onClick={() =>
-              window.open(
-                'https://github.com/jk0/remoteterm-meshcore/blob/main/README_HA.md',
-                '_blank'
-              )
+              window.open('https://github.com/jk0/meshshack/blob/main/README_HA.md', '_blank')
             }
             onKeyDown={(e) => {
               if (e.key === 'Enter')
-                window.open(
-                  'https://github.com/jk0/remoteterm-meshcore/blob/main/README_HA.md',
-                  '_blank'
-                );
+                window.open('https://github.com/jk0/meshshack/blob/main/README_HA.md', '_blank');
             }}
           >
             README_HA.md
@@ -2755,7 +2749,7 @@ function MonitorAlertsCheckbox({
       <div>
         <span className="text-sm">Send monitor alerts</span>
         <p className="text-[0.8125rem] text-muted-foreground">
-          Also send RemoteTerm&apos;s own alerts here: a repeater relaying much less than usual, a
+          Also send MeshShack&apos;s own alerts here: a repeater relaying much less than usual, a
           favorite gone quiet or back, a favorite&apos;s new route, and a tracked repeater about to
           run out of battery.
         </p>
@@ -2811,7 +2805,7 @@ function MentionsOnlyCheckbox({
           <span className="text-sm">Only channel messages that mention me</span>
           <p className="text-[0.8125rem] text-muted-foreground">
             Send channel messages only when they contain <code>@[your radio name]</code>, one of
-            your watch words, or one of the keywords below. DMs and RemoteTerm-sent messages are not
+            your watch words, or one of the keywords below. DMs and MeshShack-sent messages are not
             affected. This is the default; you can choose per channel below.
           </p>
         </div>
@@ -2905,7 +2899,7 @@ function PushConfigEditor({
           onChange={(e) => onChange({ ...config, include_outgoing: e.target.checked })}
           className="h-4 w-4 rounded border-border"
         />
-        <span className="text-sm">Include messages sent from RemoteTerm</span>
+        <span className="text-sm">Include messages sent from MeshShack</span>
       </label>
 
       <MonitorAlertsCheckbox config={config} onChange={onChange} />
@@ -3007,11 +3001,11 @@ function AppriseConfigEditor({
           className="h-4 w-4 rounded border-border"
         />
         <div>
-          <span className="text-sm">Forward RemoteTerm-sent messages</span>
+          <span className="text-sm">Forward MeshShack-sent messages</span>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Include DMs and channel messages sent by this RemoteTerm instance, including manual
-            sends and bot replies. Outgoing messages carry no routing path or signal data, so
-            path-related format fields render as direct and RSSI/SNR are empty.
+            Include DMs and channel messages sent by this MeshShack instance, including manual sends
+            and bot replies. Outgoing messages carry no routing path or signal data, so path-related
+            format fields render as direct and RSSI/SNR are empty.
           </p>
         </div>
       </label>

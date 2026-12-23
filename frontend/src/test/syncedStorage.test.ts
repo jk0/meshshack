@@ -9,9 +9,9 @@ import {
   storeSet,
 } from '../utils/syncedStorage';
 
-const THEME = 'remoteterm-theme';
-const RICH = 'remoteterm-render-rich-payloads';
-const DRAFTS = 'remoteterm-drafts';
+const THEME = 'meshshack-theme';
+const RICH = 'meshshack-render-rich-payloads';
+const DRAFTS = 'meshshack-drafts';
 
 function reply(body: unknown, ok = true) {
   return Promise.resolve({ ok, status: ok ? 200 : 500, json: () => Promise.resolve(body) });
@@ -43,7 +43,7 @@ describe('syncedStorage', () => {
   it('keeps drafts, the open conversation and passwords out of the synced set', () => {
     expect(SYNCED_PREFERENCE_KEYS.has(RICH)).toBe(true);
     expect(SYNCED_PREFERENCE_KEYS.has(DRAFTS)).toBe(false);
-    expect(SYNCED_PREFERENCE_KEYS.has('remoteterm-last-viewed-conversation')).toBe(false);
+    expect(SYNCED_PREFERENCE_KEYS.has('meshshack-last-viewed-conversation')).toBe(false);
     expect([...SYNCED_PREFERENCE_KEYS].some((k) => k.includes('password'))).toBe(false);
   });
 

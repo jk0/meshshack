@@ -87,7 +87,7 @@ function createInitialPaneData(): PaneData {
 
 // Remembers a confirmed login so a page reload reopens the dashboard instead of
 // the login form. Nothing is sent: the repeater keeps the session on its side.
-const loggedInKey = (publicKey: string) => `remoteterm-repeater-logged-in:${publicKey}`;
+const loggedInKey = (publicKey: string) => `meshshack-repeater-logged-in:${publicKey}`;
 
 // A repeater ignores requests from a client it no longer knows, which looks the
 // same as a lost packet. One login tells them apart; more would only fill the mesh.
@@ -478,7 +478,10 @@ export function useRepeaterDashboard(
             mayRelogin = false;
             const confirmed = await relogin(publicKey, startedAt);
             if (!mountedRef.current || activeIdRef.current !== conversationId) return;
-            if (confirmed) continue;
+            if (confirmed) {
+              attempt--; // The login earns the request another try, even after the last one.
+              continue;
+            }
           }
 
           const msg = err instanceof Error ? err.message : 'Request failed';

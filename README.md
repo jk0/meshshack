@@ -1,24 +1,20 @@
-# RemoteTerm for MeshCore
+# MeshShack
 
-[![All Quality](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/all-quality.yml)
-[![Docker](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/docker.yml)
-[![CodeQL](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml/badge.svg)](https://github.com/jk0/remoteterm-meshcore/actions/workflows/codeql.yml)
-[![Container image](https://img.shields.io/badge/ghcr.io-jk0%2Fremoteterm--meshcore-blue?logo=docker)](https://github.com/jk0/remoteterm-meshcore/pkgs/container/remoteterm-meshcore)
-[![License](https://img.shields.io/github/license/jk0/remoteterm-meshcore)](LICENSE.md)
+[![All Quality](https://github.com/jk0/meshshack/actions/workflows/all-quality.yml/badge.svg)](https://github.com/jk0/meshshack/actions/workflows/all-quality.yml)
+[![Docker](https://github.com/jk0/meshshack/actions/workflows/docker.yml/badge.svg)](https://github.com/jk0/meshshack/actions/workflows/docker.yml)
+[![CodeQL](https://github.com/jk0/meshshack/actions/workflows/codeql.yml/badge.svg)](https://github.com/jk0/meshshack/actions/workflows/codeql.yml)
+[![Container image](https://img.shields.io/badge/ghcr.io-jk0%2Fmeshshack-blue?logo=docker)](https://github.com/jk0/meshshack/pkgs/container/meshshack)
+[![License](https://img.shields.io/github/license/jk0/meshshack)](LICENSE.md)
 
 > [!NOTE]
-> **This is jk0's fork** of [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore). It follows upstream releases and adds fixes that are not in upstream yet: a same-origin guard against cross-site requests, the fixes for upstream issues #18–#30, and a few more. The [changelog](CHANGELOG.md) lists them.
+> **MeshShack was called RemoteTerm before 4.0.0.** It is an independent project with its own features, fixes and releases. It is based on [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore), which continues [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore), the original RemoteTerm. Thanks to both and to everyone who contributed there.
 >
-> - **Versions** are the upstream version plus a fork counter: `3.30.0+jk0.1` is upstream 3.30.0 with this fork's first set of changes. Git tags are `v3.30.0-jk0.1`.
-> - **Docker images** are on GitHub Container Registry as [`ghcr.io/jk0/remoteterm-meshcore`](https://github.com/jk0/remoteterm-meshcore/pkgs/container/remoteterm-meshcore). `latest` follows this fork's `main`.
-> - **Problems** that also happen on upstream belong in the [upstream issues](https://github.com/statico/remoteterm-meshcore/issues). Problems with this fork's changes belong [here](https://github.com/jk0/remoteterm-meshcore/issues).
-> - **Releases** are on [this fork's releases page](https://github.com/jk0/remoteterm-meshcore/releases), with the prebuilt frontend that `fetch_prebuilt_frontend.py` downloads.
-> - The Arch Linux package still builds upstream releases, so it does not include this fork's changes.
+> - **Problems and ideas** belong in [this project's issues](https://github.com/jk0/meshshack/issues), not in theirs. They do not support this version.
+> - **Versions** have been this project's own since 4.0.0. Older ones, such as `3.31.0+jk0.26`, were the version it was based on plus a counter.
+> - **Docker images** are on GitHub Container Registry as [`ghcr.io/jk0/meshshack`](https://github.com/jk0/meshshack/pkgs/container/meshshack). `latest` follows `main`; each release also has its own tag, such as `4.0.0`.
+> - **Releases** are on the [releases page](https://github.com/jk0/meshshack/releases), and the [changelog](CHANGELOG.md) lists what changed.
 
-> [!NOTE]
-> statico/remoteterm-meshcore is itself a fork of [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore). The original author is on a [development pause](https://github.com/jkingsman/Remote-Terminal-for-MeshCore/issues/343), so this fork continues the work. The goal is to merge it back into upstream later.
-
-RemoteTerm is a server and web interface for MeshCore mesh radio networks. It connects to a companion radio and gives you a full messaging and management tool in your browser.
+MeshShack is a server and web interface for MeshCore mesh radio networks. It connects to a companion radio and gives you a full messaging and management tool in your browser.
 
 ![Screenshot of the application's web interface](app_screenshot.png)
 
@@ -41,27 +37,26 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Find every message that mentions you in one Mentions list, even after many newer messages arrive.
 - Save a message (right-click it, or press and hold) and find it again under Tools > Saved Messages, in every browser.
 - Mark a conversation unread, favorite it, mute it or see its info from the sidebar: right-click its name, or press and hold.
-- Add your location to a message (the + beside the message box). It is an OpenStreetMap link, which RemoteTerm shows as a small map. Nothing is sent until you press Send.
-- Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in RemoteTerm, MeshCore Open or MeshCore One. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
+- Add your location to a message (the + beside the message box). It is an OpenStreetMap link, which MeshShack shows as a small map. Nothing is sent until you press Send.
+- Ask a question with a poll (also under +). People vote by reacting with an option's emoji, in MeshShack, MeshCore Open or MeshCore One. Voting needs **Render MeshCore Open GIFs & Reactions** in Settings > Local Configuration, and each vote is a message on the mesh.
 - Show the title and description of linked web pages (**Link Previews** in Settings > Local Configuration). Off by default: your server fetches the page, so whoever runs that site sees its address.
-- Read messages offline. Over HTTPS, the browser keeps the newest messages of your favorite and recent conversations on the device and shows them when RemoteTerm can't be reached. To remove them, clear the site's data in the browser.
+- Read messages offline. Over HTTPS, the browser keeps the newest messages of your favorite and recent conversations on the device and shows them when MeshShack can't be reached. To remove them, clear the site's data in the browser.
 - See which open and hashtag channels are in the air (**Channels heard** in Settings > Statistics), and add one with a click. Hashtag names are found by trying common words, names mentioned in messages, and any you enter. Nothing is sent over the radio.
 - See what changed on the mesh over a day, week or month (new nodes, nodes gone quiet, new routes, repeaters carrying more or less) in Settings > Statistics, and get it as a daily or weekly **Summary Notification** (Settings > Radio-App Management). Off by default.
-- Keep every packet that the radio receives. RemoteTerm decrypts old packets when you add new keys.
+- Keep every packet that the radio receives. MeshShack decrypts old packets when you add new keys.
 - Look back at stored packets for a time range, as a list or as a mesh graph.
 - Monitor any number of contacts and channels. The server decrypts packets, so the limits of the radio do not apply.
 - Run Python bots that read messages and reply in DMs and channels.
 - Use your radio from another computer on your network or VPN.
-- Search for hashtag channel names when you do not have their keys yet.
 - Send packets, messages, and repeater telemetry to MQTT, Home Assistant, LetsMesh, MeshRank, SQS, and Apprise.
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
-- Get RemoteTerm's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**.
+- Get MeshShack's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**.
 - Schedule a message for later, once or every day or week (the server sends it, so the browser can be closed), and keep quick replies one click away.
 - Turn on **Quiet Hours** (Settings > Radio-App Management) to hold notifications overnight, with exceptions for DMs, favorites and mentions, and one summary in the morning. Off by default.
 - See how long a repeater's battery has left on its dashboard, under Telemetry History, once it has readings on 3 days of the last week. Track the repeater to collect them and to get an alert at about 3 days left.
 - Schedule a message for later, or hold a direct message until that person is next heard (the clock beside the message box). It waits up to 7 days.
 - Reply from a notification: the Reply button opens the chat with the message quoted. Safari has no such button, so there the open chat offers the reply instead. A conversation you are reading right now sends no push.
-- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). RemoteTerm uploads it to [qu.ax](https://qu.ax) with no account and no expiry (or to a file host of your own, set in Settings > Radio-App Management > Attachments), and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in RemoteTerm (fetched by the server, so qu.ax never sees who reads); other files show as a card with their name and size, and other apps show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. MP4 and QuickTime videos keep their quality but have the place and time they were filmed blanked. Any other file is sent as it is, hidden details included.
+- Attach a picture or any other file (paperclip, paste, or drag it onto the conversation). MeshShack uploads it to [qu.ax](https://qu.ax) with no account and no expiry (or to a file host of your own, set in Settings > Radio-App Management > Attachments), and puts the short link in your message; anyone with the link can open it. Pictures show in the chat in MeshShack (fetched by the server, so qu.ax never sees who reads); other files show as a card with their name and size, and other apps show the link. Pictures are redrawn in your browser first, which removes hidden details such as where a photo was taken and shrinks large ones. MP4 and QuickTime videos keep their quality but have the place and time they were filmed blanked. Any other file is sent as it is, hidden details included.
 - Keep display settings (theme, font size, layout, sort orders, filters, GIFs and reactions, and the rest) on the server, so every browser and device shares them. Drafts and remembered passwords stay on each device.
 - Get official alerts for your US counties (**Weather & Emergency Alerts** in Settings > Radio-App Management): weather, AMBER alerts, evacuations and other emergencies, and if you want them, earthquakes and strong space weather. They go to your notifications and, if you choose one, to a channel, each once. Off by default. Do not rely on this alone: keep phone alerts or a weather radio.
 - Keep a daily database backup next to the database, and download one from Settings > Database.
@@ -71,7 +66,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 ## Before you start
 
 > [!CAUTION]
-> Use RemoteTerm only on a network that you trust. Do not open it to the public internet.
+> Use MeshShack only on a network that you trust. Do not open it to the public internet.
 
 Anyone who can open the app can run Python code on the server through the bots. You have these options to limit access:
 
@@ -84,7 +79,7 @@ The pages shipped with the app call the API on the same origin. The server rejec
 A reverse proxy has to forward the browser's Host header. The [advanced setup guide](README_ADVANCED.md#sub-path-reverse-proxy) shows the Nginx settings. To allow a specific other website, set `MESHCORE_ALLOWED_ORIGINS` to its origin, for example `https://ha.example`.
 
 > [!WARNING]
-> RemoteTerm takes full control of the radio. When you connect a radio, RemoteTerm imports all of its contacts and channels. After that, RemoteTerm decides which contacts are stored on the radio. If you often move one radio between different apps, or want the radio to keep its own favorites and channels, RemoteTerm is a poor fit.
+> MeshShack takes full control of the radio. When you connect a radio, MeshShack imports all of its contacts and channels. After that, MeshShack decides which contacts are stored on the radio. If you often move one radio between different apps, or want the radio to keep its own favorites and channels, MeshShack is a poor fit.
 
 ## Requirements
 
@@ -131,13 +126,12 @@ usbipd attach --wsl --busid 3-8
 
 ## Install
 
-There are three ways to install RemoteTerm:
+There are two ways to install MeshShack:
 
 | Method | Best for |
 |--------|----------|
 | [Clone and build](#option-1-clone-and-build) | Most users. This is the most reliable method for serial radios. |
 | [Docker](#option-2-docker) | Users who already run their services in Docker. |
-| [Arch Linux (PKGBUILD)](#option-3-arch-linux-pkgbuild) | Arch Linux users who want a system package. |
 
 ### Option 1: Clone and build
 
@@ -146,8 +140,8 @@ This method is better than Docker for serial radios. Docker has had intermittent
 1. Get the code:
 
    ```bash
-   git clone https://github.com/jk0/remoteterm-meshcore.git
-   cd remoteterm-meshcore
+   git clone https://github.com/jk0/meshshack.git
+   cd meshshack
    ```
 
 2. Install the Python dependencies:
@@ -171,11 +165,11 @@ This method is better than Docker for serial radios. Docker has had intermittent
 5. Open http://localhost:8000. The API documentation is at http://localhost:8000/docs.
 
 > [!IMPORTANT]
-> Do not skip `uv sync`. It creates a `.venv` folder in the checkout and installs all Python dependencies there. RemoteTerm does not use the Python of your distribution or its `apt` and `dnf` packages. You do not need to install `python3-*` system packages, and the PEP 668 "externally-managed-environment" restriction on Debian and Ubuntu does not apply. If `uv run` fails with `ModuleNotFoundError: No module named 'meshcore'`, read [README_ADVANCED.md](README_ADVANCED.md#modulenotfounderror-no-module-named-meshcore).
+> Do not skip `uv sync`. It creates a `.venv` folder in the checkout and installs all Python dependencies there. MeshShack does not use the Python of your distribution or its `apt` and `dnf` packages. You do not need to install `python3-*` system packages, and the PEP 668 "externally-managed-environment" restriction on Debian and Ubuntu does not apply. If `uv run` fails with `ModuleNotFoundError: No module named 'meshcore'`, read [README_ADVANCED.md](README_ADVANCED.md#modulenotfounderror-no-module-named-meshcore).
 
 **Use a prebuilt frontend.** On small hardware, you can download a prebuilt frontend instead of step 3. From the checkout, run `python3 scripts/setup/fetch_prebuilt_frontend.py`. The script unpacks the frontend into `frontend/prebuilt`. Then start the server as usual. A checkout that you build yourself uses `frontend/dist`.
 
-**Run as a service on Linux.** To start RemoteTerm at boot and restart it after a crash, install it as a `systemd` service:
+**Run as a service on Linux.** To start MeshShack at boot and restart it after a crash, install it as a `systemd` service:
 
 ```bash
 bash scripts/setup/install_service.sh
@@ -239,7 +233,7 @@ Notes:
 **Build the image yourself.** The example file and the setup script use the published image from GitHub Container Registry. To build from your checkout instead, replace this line:
 
 ```yaml
-image: ghcr.io/jk0/remoteterm-meshcore:latest
+image: ghcr.io/jk0/meshshack:latest
 ```
 
 with this line:
@@ -254,51 +248,9 @@ Then build and start the container:
 sudo docker compose up -d --build
 ```
 
-### Option 3: Arch Linux (PKGBUILD)
-
-This repo has a PKGBUILD in [`pkg/aur/`](pkg/aur/). It builds the `remoteterm-meshcore-statico` package from the latest **upstream** release, so it does not include this fork's changes. The package is not on the AUR yet, because AUR registration is closed. The package conflicts with the upstream `remoteterm-meshcore` AUR package. If you have the upstream package, remove it first.
-
-1. Build and install the package with `makepkg`, or with paru:
-
-   ```bash
-   # with makepkg
-   git clone https://github.com/statico/remoteterm-meshcore.git
-   cd remoteterm-meshcore/pkg/aur
-   makepkg -si
-   ```
-
-   To use paru, add this repo as a PKGBUILD repo in `/etc/paru.conf` or `~/.config/paru/paru.conf`:
-
-   ```ini
-   [remoteterm]
-   Url = https://github.com/statico/remoteterm-meshcore
-   Path = pkg/aur
-   ```
-
-   Then install the package:
-
-   ```bash
-   paru -Sya
-   paru -S remoteterm-meshcore-statico
-   ```
-
-2. Configure the radio connection:
-
-   ```bash
-   sudo vi /etc/remoteterm-meshcore/remoteterm.env
-   ```
-
-3. Start the service:
-
-   ```bash
-   sudo systemctl enable --now remoteterm-meshcore
-   ```
-
-4. Open http://localhost:8000.
-
 ## Configuration
 
-You configure RemoteTerm with environment variables. Use only one radio connection type: serial, TCP, or BLE. If you set more than one, the server does not start.
+You configure MeshShack with environment variables. Use only one radio connection type: serial, TCP, or BLE. If you set more than one, the server does not start.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -349,9 +301,11 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ## Update
 
-Update RemoteTerm in place. Do not reinstall it from the start.
+Update MeshShack in place. Do not reinstall it from the start.
 
-Your data is in one SQLite file at `MESHCORE_DATABASE_PATH`. By default this is `data/meshcore.db`. For the Arch package, it is `/var/lib/remoteterm-meshcore/meshcore.db`. The app upgrades the database schema automatically when it starts.
+**Coming from RemoteTerm (before 4.0.0)?** Your database and settings carry over. With Docker, change the image to `ghcr.io/jk0/meshshack:latest` in your compose file; the old image gets no more updates. With a clone, `git pull` works as before.
+
+Your data is in one SQLite file at `MESHCORE_DATABASE_PATH`. By default this is `data/meshcore.db`. The app upgrades the database schema automatically when it starts.
 
 1. Stop the app.
 2. Make a backup copy of the database file.
@@ -360,13 +314,13 @@ Your data is in one SQLite file at `MESHCORE_DATABASE_PATH`. By default this is 
 **Clone and build:**
 
 ```bash
-cd remoteterm-meshcore
+cd meshshack
 git pull
 uv sync
 cd frontend && npm install && npm run build && cd ..
 ```
 
-If you use the prebuilt frontend, run `python3 scripts/setup/fetch_prebuilt_frontend.py` instead of the `frontend` step. Then start the app again. If you installed the `systemd` service, run `sudo systemctl restart remoteterm`.
+If you use the prebuilt frontend, run `python3 scripts/setup/fetch_prebuilt_frontend.py` instead of the `frontend` step. Then start the app again. If you installed the `systemd` service, run `sudo systemctl restart meshshack` (`remoteterm` if you installed it before 4.0.0).
 
 **Docker:**
 
@@ -377,20 +331,6 @@ sudo docker compose up -d
 
 The `./data` bind mount stays, so the database is safe. If you build the image yourself (`build: .`), run `sudo docker compose up -d --build` instead. The `pull` command only gets published images.
 
-**Arch Linux (PKGBUILD):**
-
-```bash
-# with paru
-paru -Syu
-
-# or manually, from pkg/aur/ in your checkout of this repo
-git pull
-makepkg -si
-sudo systemctl restart remoteterm-meshcore
-```
-
-Package upgrades do not change the database in `/var/lib/remoteterm-meshcore/`.
-
 ## More documentation
 
 - [README_ADVANCED.md](README_ADVANCED.md): advanced setup, troubleshooting, HTTPS, `systemd`, remediation variables, and debug logs.
@@ -400,6 +340,6 @@ Package upgrades do not change the database in `/var/lib/remoteterm-meshcore/`.
 
 ## Disclaimer
 
-RemoteTerm comes with no warranty of fitness for any purpose. An engineer who cares about clean code and good tests guides the work, but most of the code comes from AI agents. You can find bugs.
+MeshShack comes with no warranty of fitness for any purpose. An engineer who cares about clean code and good tests guides the work, but most of the code comes from AI agents. You can find bugs.
 
-If you use an AI agent to extend RemoteTerm, give it the three `AGENTS.md` files first: `./AGENTS.md`, `./frontend/AGENTS.md`, and `./app/AGENTS.md`.
+If you use an AI agent to extend MeshShack, give it the three `AGENTS.md` files first: `./AGENTS.md`, `./frontend/AGENTS.md`, and `./app/AGENTS.md`.

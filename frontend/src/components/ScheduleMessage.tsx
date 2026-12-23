@@ -183,7 +183,7 @@ export function ScheduleMessageButton({
             </>
           )}
           <p className="text-xs text-muted-foreground">
-            RemoteTerm sends it, so the browser can be closed.{' '}
+            MeshShack sends it, so the browser can be closed.{' '}
             {whenHeard
               ? 'It goes out soon after your radio next hears an advert or message from them. After 7 days it is dropped.'
               : "A message that can't go out within 15 minutes of its time is skipped."}

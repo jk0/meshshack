@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 ANALYZER_URL = "https://meshcore-analyzer.eu/api/packets"
 REACH_TIMEOUT_SECONDS = 15.0
-_HEADERS = {"User-Agent": "RemoteTerm-MeshCore/Reach"}
+_HEADERS = {"User-Agent": "MeshShack/Reach"}
 
 # One observation: (observer id, IATA region code, hop count).
 Observation = tuple[str, str, int]

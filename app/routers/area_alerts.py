@@ -16,7 +16,7 @@ from app.services.area_alerts import (
 
 router = APIRouter(prefix="/area-alerts", tags=["area-alerts"])
 
-TEST_TEXT = "TEST: this is a test of RemoteTerm area alerts. No action needed."
+TEST_TEXT = "TEST: this is a test of MeshShack area alerts. No action needed."
 
 
 @router.get("", response_model=AreaAlertStatus)

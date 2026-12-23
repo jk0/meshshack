@@ -78,7 +78,7 @@ export class ApiError extends Error {
   }
 }
 
-const AUTH_RELOAD_KEY = 'remoteterm-auth-reload-at';
+const AUTH_RELOAD_KEY = 'meshshack-auth-reload-at';
 /** Reload for re-authentication at most this often, so a login that keeps
  * failing does not turn into a reload loop. */
 const AUTH_RELOAD_MIN_MS = 30_000;
@@ -119,7 +119,7 @@ const MAX_ERROR_TEXT = 300;
 
 /**
  * A short message for a failed API response. FastAPI sends {"detail": ...}.
- * Anything else, such as a reverse proxy's HTML error page while RemoteTerm
+ * Anything else, such as a reverse proxy's HTML error page while MeshShack
  * restarts, is summarized instead of shown raw.
  */
 export function describeErrorResponse(
@@ -139,7 +139,7 @@ export function describeErrorResponse(
     /^\s*<(!doctype|html)/i.test(body);
   if (isHtml || !body.trim()) {
     return [502, 503, 504].includes(res.status)
-      ? `RemoteTerm could not be reached (${status}). It may be restarting; try again in a moment.`
+      ? `MeshShack could not be reached (${status}). It may be restarting; try again in a moment.`
       : status;
   }
   const text = body.trim();

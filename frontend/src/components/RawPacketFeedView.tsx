@@ -32,7 +32,7 @@ import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
 import { getContactDisplayName } from '../utils/pubkey';
 import { cn } from '@/lib/utils';
 
-const STATS_HIDDEN_KEY = 'remoteterm-packet-feed-stats-hidden';
+const STATS_HIDDEN_KEY = 'meshshack-packet-feed-stats-hidden';
 
 const RankedBarChart = lazy(() =>
   import('./RawPacketFeedCharts').then((m) => ({ default: m.RankedBarChart }))
@@ -567,7 +567,7 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
     else if (window.matchMedia?.('(min-width: 768px)').matches) setStatsOpen(true);
   }, STATS_HIDDEN_KEY);
   const [selectedWindow, setSelectedWindow] = useSavedSetting<RawPacketStatsWindow>(
-    'remoteterm-packet-feed-stats-window',
+    'meshshack-packet-feed-stats-window',
     '10m',
     (value) => RAW_PACKET_STATS_WINDOWS.includes(value as RawPacketStatsWindow)
   );
@@ -580,7 +580,7 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   // The hidden types are kept, not the shown ones, so a type added later shows up.
   const [hiddenTypes, setHiddenTypes] = useSavedSetting<string[]>(
-    'remoteterm-packet-feed-hidden-types',
+    'meshshack-packet-feed-hidden-types',
     NO_TYPES,
     (value) => Array.isArray(value) && value.every((type) => typeof type === 'string')
   );
@@ -588,7 +588,7 @@ export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps
     () => new Set<string>(KNOWN_PAYLOAD_TYPES.filter((type) => !hiddenTypes.includes(type))),
     [hiddenTypes]
   );
-  const [autoScroll, setAutoScroll] = useSavedFlag('remoteterm-packet-feed-autoscroll', true);
+  const [autoScroll, setAutoScroll] = useSavedFlag('meshshack-packet-feed-autoscroll', true);
   // Raw-hex substring filter over the in-memory feed buffer (session-only).
   const [hexFilter, setHexFilter] = useState('');
 

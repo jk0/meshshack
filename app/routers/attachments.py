@@ -40,7 +40,7 @@ MAX_PICTURE_BYTES = 20 * 1024 * 1024
 PICTURE_CACHE_BYTES = 128 * 1024 * 1024
 _UPLOAD_TIMEOUT = httpx.Timeout(300.0, connect=15.0)
 _FETCH_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-_HEADERS = {"User-Agent": "RemoteTerm", "Referer": f"{QUAX}/"}
+_HEADERS = {"User-Agent": "MeshShack", "Referer": f"{QUAX}/"}
 
 FILE_ID = re.compile(r"^[A-Za-z0-9]{1,32}$")
 _QUAX_LINK = re.compile(r"^https://qu\.ax/([A-Za-z0-9]{1,32})$")
@@ -80,7 +80,7 @@ def _post_to_quax(spool, filename: str, content_type: str) -> httpx.Response:
 
 
 def _post_to_host(host: FileHost, spool, filename: str, content_type: str) -> httpx.Response:
-    headers = {"User-Agent": "RemoteTerm"}
+    headers = {"User-Agent": "MeshShack"}
     if host.authorization:
         headers["Authorization"] = host.authorization
     with httpx.Client(timeout=_UPLOAD_TIMEOUT, headers=headers) as client:
@@ -352,7 +352,7 @@ async def _fetch_hosted_picture(url: str) -> tuple[bytes, str] | None:
     target, headers, extensions = await _hosted_request(url)
     async with httpx.AsyncClient(
         timeout=_FETCH_TIMEOUT,
-        headers={"User-Agent": "RemoteTerm"},
+        headers={"User-Agent": "MeshShack"},
         trust_env=False,  # a proxy would connect on its own terms
         follow_redirects=False,
     ) as client:

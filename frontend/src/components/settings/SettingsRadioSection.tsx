@@ -1057,8 +1057,8 @@ export function SettingsRadioSection({
           <p className="text-[0.8125rem] text-muted-foreground">
             Companion-radio firmware does not distinguish between saved coordinates and live GPS
             here. When enabled, adverts include the node&apos;s current location state. That may be
-            the last coordinates you set from RemoteTerm or live GPS coordinates if the node itself
-            is already updating them. RemoteTerm cannot enable GPS on the node through the interface
+            the last coordinates you set from MeshShack or live GPS coordinates if the node itself
+            is already updating them. MeshShack cannot enable GPS on the node through the interface
             library.
           </p>
         </div>
@@ -1205,7 +1205,7 @@ export function SettingsRadioSection({
             <p className="text-[0.8125rem] text-muted-foreground">
               When enabled, the radio sends one extra direct ACK transmission before the normal ACK
               for received direct messages. This is a firmware-level receive behavior, not a
-              RemoteTerm retry setting.
+              MeshShack retry setting.
             </p>
           </div>
         </div>
@@ -1400,7 +1400,7 @@ export function SettingsRadioSection({
         </div>
         <p className="text-[0.8125rem] text-muted-foreground">
           A room server stops sending you new posts after three in a row go unacknowledged. When
-          this is on, RemoteTerm sends a status request after each room login, and again at this
+          this is on, MeshShack sends a status request after each room login, and again at this
           interval while the room is open on screen, so the posts resume. Each request adds mesh
           traffic.
         </p>

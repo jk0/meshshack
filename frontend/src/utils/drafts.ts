@@ -3,7 +3,7 @@
  * message survives switching conversations and reloading the page.
  */
 
-const DRAFTS_KEY = 'remoteterm-drafts';
+const DRAFTS_KEY = 'meshshack-drafts';
 /** Oldest drafts are dropped past this many conversations. */
 const MAX_DRAFTS = 50;
 

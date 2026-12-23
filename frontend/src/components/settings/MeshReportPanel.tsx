@@ -79,7 +79,7 @@ function nodeRows(nodes: ReportNode[], total: number): ReactNode[] {
 
 /** What happened on the mesh lately, and what changed, as this radio heard it. */
 export function MeshReportPanel() {
-  const [days, setDays] = useSavedSetting<number>('remoteterm-mesh-report-days', 7, (value) =>
+  const [days, setDays] = useSavedSetting<number>('meshshack-mesh-report-days', 7, (value) =>
     PERIODS.some((period) => period.days === value)
   );
   const [report, setReport] = useState<MeshReport | null>(null);

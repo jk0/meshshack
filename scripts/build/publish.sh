@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/release_common.sh"
 
 # The Docker workflow builds and pushes the multi-arch image when the version
 # tag lands; this is only used for the summary at the end.
-DOCKER_IMAGE="ghcr.io/jk0/remoteterm-meshcore"
+DOCKER_IMAGE="ghcr.io/jk0/meshshack"
 VERSION=""
 NOTES_FILE=""
 SKIP_QUALITY=0
@@ -58,7 +58,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-echo -e "${YELLOW}=== RemoteTerm for MeshCore Publish Script ===${NC}"
+echo -e "${YELLOW}=== MeshShack Publish Script ===${NC}"
 echo
 
 if [ "$SKIP_QUALITY" -eq 0 ]; then
@@ -92,13 +92,8 @@ echo -e "${YELLOW}Updating pyproject.toml...${NC}"
 release_sed_i "s/^version = \".*\"/version = \"$VERSION\"/" pyproject.toml
 
 # Update frontend package.json
-echo -e "${YELLOW}Updating frontend/package.json...${NC}"
-release_sed_i "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" frontend/package.json
-
-# Update PKGBUILD so Arch users can build the release straight from this repo
-echo -e "${YELLOW}Updating pkg/aur/PKGBUILD...${NC}"
-release_sed_i "s/^pkgver=.*/pkgver=$VERSION/" pkg/aur/PKGBUILD
-release_sed_i "s/^pkgrel=.*/pkgrel=1/" pkg/aur/PKGBUILD
+echo -e "${YELLOW}Updating frontend/package.json and package-lock.json...${NC}"
+(cd frontend && npm version "$VERSION" --no-git-tag-version --allow-same-version >/dev/null)
 
 # Update uv.lock with new version
 echo -e "${YELLOW}Updating uv.lock...${NC}"
@@ -187,17 +182,18 @@ FULL_GIT_HASH=$(git rev-parse HEAD)
 TAG_NOTES_FILE="$(mktemp)"
 release_extract_changelog_section "$REPO_ROOT" "$VERSION" "$TAG_NOTES_FILE"
 
-echo -e "${YELLOW}Tagging $VERSION...${NC}"
-git tag -a "$VERSION" "$FULL_GIT_HASH" -F "$TAG_NOTES_FILE"
+TAG="v$VERSION"
+echo -e "${YELLOW}Tagging $TAG...${NC}"
+git tag -a "$TAG" "$FULL_GIT_HASH" -F "$TAG_NOTES_FILE"
 rm -f "$TAG_NOTES_FILE"
-git push origin "$VERSION"
+git push origin "$TAG"
 echo -e "${GREEN}Tag pushed! CI will build the artifact and publish the release.${NC}"
 echo
 
 echo -e "${GREEN}=== Publish complete! ===${NC}"
 echo -e "Version: ${YELLOW}$VERSION${NC}"
 echo -e "Git hash: ${YELLOW}$(git rev-parse --short HEAD)${NC}"
-echo -e "Docker image: built and pushed by the Docker workflow on the $VERSION tag:"
+echo -e "Docker image: built and pushed by the Docker workflow on the $TAG tag:"
 echo -e "  - $DOCKER_IMAGE:latest"
 echo -e "  - $DOCKER_IMAGE:$VERSION"
-echo -e "GitHub release: published by the Release workflow on the $VERSION tag"
+echo -e "GitHub release: published by the Release workflow on the $TAG tag"

@@ -5,7 +5,7 @@ import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
 
 // Browser-local preference for showing the per-hop byte width (e.g. "2B") next
 // to the hop-count badge on received messages. Off by default.
-export const SHOW_PATH_HOP_WIDTH_KEY = 'remoteterm-show-path-hop-width';
+export const SHOW_PATH_HOP_WIDTH_KEY = 'meshshack-show-path-hop-width';
 
 interface PathHopWidthContextValue {
   showPathHopWidth: boolean;

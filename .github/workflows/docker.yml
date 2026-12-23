@@ -1,16 +1,16 @@
 name: Docker
 
 # Builds and pushes the multi-arch container image to GitHub Container Registry
-# (ghcr.io/jk0/remoteterm-meshcore). Pushes to main publish :latest; fork
-# release tags (vX.Y.Z-jk0.N) publish :X.Y.Z-jk0.N. Every published image also
-# gets a :sha-<short> tag. Pull requests build only.
+# (ghcr.io/jk0/meshshack). Pushes to main publish :latest;
+# release tags (vX.Y.Z) publish :X.Y.Z. Every published image also gets a
+# :sha-<short> tag. Pull requests build only.
 #
 # Uses the workflow's own GITHUB_TOKEN; no secrets to manage.
 
 on:
   push:
     branches: [main]
-    tags: ["v*-jk0.*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
   workflow_dispatch:
 
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/jk0/remoteterm-meshcore
+  IMAGE: ghcr.io/jk0/meshshack
 
 jobs:
   build:
@@ -57,7 +57,7 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=match,pattern=^v(.*-jk0\..*)$,group=1
+            type=match,pattern=^v(\d+\.\d+\.\d+)$,group=1
             type=ref,event=pr
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=short

@@ -106,7 +106,7 @@ async def export_conversation(
         yield buffer.getvalue()
         return
 
-    yield f"# {title}\n\nExported from RemoteTerm. Times are {tz_label}.\n"
+    yield f"# {title}\n\nExported from MeshShack. Times are {tz_label}.\n"
     day = None
     async for msg in messages:
         stamp = _when(msg.received_at, tz)

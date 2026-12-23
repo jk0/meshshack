@@ -118,8 +118,8 @@ const TILE_LAYERS: readonly TileLayerPreset[] = [
   },
 ] as const;
 
-const MAP_LAYER_STORAGE_KEY = 'remoteterm-map-layer';
-const LEGACY_DARK_MAP_STORAGE_KEY = 'remoteterm-dark-map';
+const MAP_LAYER_STORAGE_KEY = 'meshshack-map-layer';
+const LEGACY_DARK_MAP_STORAGE_KEY = 'meshshack-dark-map';
 
 function getSavedLayerId(): string {
   try {
@@ -181,7 +181,7 @@ const MAP_MARKER_STROKE = '#0f172a';
 
 // --- Marker coloring: by recency (default) or by coverage (fewest hops to us) ---
 type MapColorBy = 'recency' | 'coverage';
-const MAP_COLOR_BY_STORAGE_KEY = 'remoteterm-map-color-by';
+const MAP_COLOR_BY_STORAGE_KEY = 'meshshack-map-color-by';
 const COVERAGE_DAYS = 7;
 const COVERAGE_REFRESH_MS = 5 * 60_000;
 
@@ -208,7 +208,7 @@ const MAP_SINCE_PRESETS = [
 type MapSinceId = (typeof MAP_SINCE_PRESETS)[number]['id'] | 'custom';
 
 const DEFAULT_MAP_SINCE_ID: MapSinceId = '7d';
-const MAP_SINCE_STORAGE_KEY = 'remoteterm-map-since';
+const MAP_SINCE_STORAGE_KEY = 'meshshack-map-since';
 
 /** Relative presets drift as time passes, so recompute the cutoff on this cadence. */
 const MAP_SINCE_TICK_MS = 60_000;
@@ -649,7 +649,7 @@ export function MapView({
     };
   }, [colorBy]);
 
-  const [showPackets, setShowPackets] = useSavedFlag('remoteterm-map-packets');
+  const [showPackets, setShowPackets] = useSavedFlag('meshshack-map-packets');
   // Not kept: it empties the map until packets are heard, so each visit starts without it.
   const [discoveryMode, setDiscoveryMode] = useState(false);
   const [discoveredKeys, setDiscoveredKeys] = useState<Set<string>>(new Set());

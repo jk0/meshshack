@@ -1111,7 +1111,7 @@ function ContactTelemetrySection({
   }, [telemetryHistory]);
 
   const [selectedMetric, setSelectedMetric] = useSavedSetting<string | null>(
-    'remoteterm-contact-telemetry-metric',
+    'meshshack-contact-telemetry-metric',
     null,
     (value) => typeof value === 'string'
   );

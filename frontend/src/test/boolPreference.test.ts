@@ -9,7 +9,7 @@ import {
   setShowRepeaterTemperature,
 } from '../utils/repeaterSidebarTelemetry';
 
-const KEY = 'remoteterm-test-flag';
+const KEY = 'meshshack-test-flag';
 
 describe('boolPreference', () => {
   beforeEach(() => {
@@ -39,11 +39,11 @@ describe('boolPreference', () => {
   });
 
   it.each([
-    ['remoteterm-show-battery-percent', getShowBatteryPercent, setShowBatteryPercent],
-    ['remoteterm-status-dot-pulse', getStatusDotPulseEnabled, setStatusDotPulseEnabled],
-    ['remoteterm-text-replace-enabled', getTextReplaceEnabled, setTextReplaceEnabled],
+    ['meshshack-show-battery-percent', getShowBatteryPercent, setShowBatteryPercent],
+    ['meshshack-status-dot-pulse', getStatusDotPulseEnabled, setStatusDotPulseEnabled],
+    ['meshshack-text-replace-enabled', getTextReplaceEnabled, setTextReplaceEnabled],
     [
-      'remoteterm-sidebar-repeater-temperature',
+      'meshshack-sidebar-repeater-temperature',
       getShowRepeaterTemperature,
       setShowRepeaterTemperature,
     ],

@@ -34,7 +34,7 @@ KEPT_FOR_SECONDS = 86400
 MAX_CACHED = 1000
 _TIMEOUT = httpx.Timeout(8.0, connect=5.0)
 _HEADERS = {
-    "User-Agent": "RemoteTerm (link preview)",
+    "User-Agent": "MeshShack (link preview)",
     "Accept": "text/html",
     # A small compressed page could unpack to a huge one.
     "Accept-Encoding": "identity",

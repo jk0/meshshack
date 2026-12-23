@@ -23,31 +23,31 @@ async def test_starts_empty(test_db):
 
 async def test_stores_values_and_cleared_ones_and_tells_other_tabs(test_db, sent):
     changed = await put_preferences(
-        PreferenceValues({"remoteterm-theme": "dark", "remoteterm-render-rich-payloads": "true"})
+        PreferenceValues({"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"})
     )
-    assert changed.root == {"remoteterm-theme": "dark", "remoteterm-render-rich-payloads": "true"}
+    assert changed.root == {"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"}
 
-    await put_preferences(PreferenceValues({"remoteterm-render-rich-payloads": None}))
+    await put_preferences(PreferenceValues({"meshshack-render-rich-payloads": None}))
 
     assert (await get_preferences()).root == {
-        "remoteterm-theme": "dark",
-        "remoteterm-render-rich-payloads": None,
+        "meshshack-theme": "dark",
+        "meshshack-render-rich-payloads": None,
     }
     assert sent == [
-        ("preferences", {"remoteterm-theme": "dark", "remoteterm-render-rich-payloads": "true"}),
-        ("preferences", {"remoteterm-render-rich-payloads": None}),
+        ("preferences", {"meshshack-theme": "dark", "meshshack-render-rich-payloads": "true"}),
+        ("preferences", {"meshshack-render-rich-payloads": None}),
     ]
 
 
 async def test_an_unchanged_value_is_not_stored_or_sent_again(test_db, sent):
-    await put_preferences(PreferenceValues({"remoteterm-theme": "dark"}))
+    await put_preferences(PreferenceValues({"meshshack-theme": "dark"}))
 
     changed = await put_preferences(
-        PreferenceValues({"remoteterm-theme": "dark", "remoteterm-font-scale": "110"})
+        PreferenceValues({"meshshack-theme": "dark", "meshshack-font-scale": "110"})
     )
 
-    assert changed.root == {"remoteterm-font-scale": "110"}
-    assert sent[-1] == ("preferences", {"remoteterm-font-scale": "110"})
+    assert changed.root == {"meshshack-font-scale": "110"}
+    assert sent[-1] == ("preferences", {"meshshack-font-scale": "110"})
     assert len(sent) == 2
 
 

@@ -275,6 +275,29 @@ describe('useRepeaterDashboard', () => {
     expect(result.current.paneStates.status.error).toBe('No neighbors response');
   });
 
+  it('repeats the request after a login on the last try too', async () => {
+    vi.useFakeTimers();
+    const busy = new ApiError('Radio busy', 500);
+    mockApi.repeaterStatus
+      .mockRejectedValueOnce(busy)
+      .mockRejectedValueOnce(busy)
+      .mockRejectedValueOnce(new ApiError('No response', 422))
+      .mockResolvedValueOnce({});
+    mockApi.repeaterLogin.mockResolvedValue({ status: 'ok', authenticated: true, message: null });
+    const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+    await act(async () => {
+      const done = result.current.refreshPane('status');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await done;
+    });
+    vi.useRealTimers();
+
+    expect(mockApi.repeaterStatus).toHaveBeenCalledTimes(4);
+    expect(result.current.paneStates.status.loading).toBe(false);
+    expect(result.current.paneStates.status.error).toBeNull();
+  });
+
   it('shares one new login between requests, and skips it for the admin-only ACL', async () => {
     const silence = new ApiError('No response', 422);
     mockApi.repeaterAcl.mockRejectedValue(silence);

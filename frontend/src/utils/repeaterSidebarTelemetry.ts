@@ -4,13 +4,13 @@ import { getBoolPreference, setBoolPreference } from './boolPreference';
 import { storeSet } from './syncedStorage';
 
 export const REPEATER_SIDEBAR_TELEMETRY_CHANGE_EVENT =
-  'remoteterm-repeater-sidebar-telemetry-change';
+  'meshshack-repeater-sidebar-telemetry-change';
 
 export const REPEATER_POWER_MODES = ['off', 'volts', 'percent'] as const;
 export type RepeaterPowerMode = (typeof REPEATER_POWER_MODES)[number];
 
-const POWER_MODE_KEY = 'remoteterm-sidebar-repeater-power';
-const TEMPERATURE_KEY = 'remoteterm-sidebar-repeater-temperature';
+const POWER_MODE_KEY = 'meshshack-sidebar-repeater-power';
+const TEMPERATURE_KEY = 'meshshack-sidebar-repeater-temperature';
 
 // The percent curve is for one Li-ion cell; above this it's a pack (e.g. 12V)
 // and a percentage would be wrong, so show volts instead.

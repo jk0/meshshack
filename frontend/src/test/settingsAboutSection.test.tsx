@@ -46,6 +46,16 @@ describe('SettingsAboutSection', () => {
     expect(screen.queryByRole('link', { name: /Open debug support snapshot/i })).toBeNull();
   });
 
+  it('credits the original author and names this project', () => {
+    render(<SettingsAboutSection health={health} />);
+
+    expect(screen.getByRole('link', { name: 'Jack Kingsman' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'jk0' })).toHaveAttribute(
+      'href',
+      'https://github.com/jk0/meshshack'
+    );
+  });
+
   it('fetches the snapshot by POST and shows it in a new tab', async () => {
     mockGetDebugSnapshot.mockResolvedValue({ radio_probe: { performed: true } });
     render(<SettingsAboutSection health={health} />);

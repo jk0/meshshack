@@ -6,11 +6,11 @@ import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
 // Browser-local preference for rendering MeshCore Open rich-chat payloads
 // (Giphy GIFs and emoji reactions) instead of their raw encoded text. GIF
 // rendering fetches images from media.giphy.com, so it is off by default.
-export const RENDER_RICH_PAYLOADS_KEY = 'remoteterm-render-rich-payloads';
+export const RENDER_RICH_PAYLOADS_KEY = 'meshshack-render-rich-payloads';
 
 // Web page previews: the server fetches the page, which shows the page's host
 // the server's address. Anyone can post a link, so this is off by default too.
-export const LINK_PREVIEWS_KEY = 'remoteterm-link-previews';
+export const LINK_PREVIEWS_KEY = 'meshshack-link-previews';
 
 interface RichPayloadContextValue {
   linkPreviews: boolean;

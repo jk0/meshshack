@@ -10,8 +10,8 @@ import { storeSet } from './syncedStorage';
  * across devices - see useUnreadCounts hook.
  */
 
-const SORT_ORDER_KEY = 'remoteterm-sortOrder';
-export const SIDEBAR_SECTION_SORT_ORDERS_KEY = 'remoteterm-sidebar-section-sort-orders';
+const SORT_ORDER_KEY = 'meshshack-sortOrder';
+export const SIDEBAR_SECTION_SORT_ORDERS_KEY = 'meshshack-sidebar-section-sort-orders';
 
 export type ConversationTimes = Record<string, number>;
 // 'type-*' orders group by contact/channel type first, then apply the sub-order.

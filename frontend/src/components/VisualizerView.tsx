@@ -97,7 +97,7 @@ export function VisualizerView({ contacts, channels, config }: VisualizerViewPro
       {/* Header */}
       <div className="px-4 py-3 border-b border-border font-medium text-lg">
         <div className="flex justify-between items-center gap-2">
-          <span>{paneFullScreen ? 'RemoteTerm MeshCore Visualizer' : 'Mesh Visualizer'}</span>
+          <span>{paneFullScreen ? 'MeshShack Visualizer' : 'Mesh Visualizer'}</span>
           <div className="flex items-center gap-2">
             <PacketRangeSelect history={history} />
             <button

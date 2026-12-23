@@ -148,7 +148,7 @@ function formatClockOffset(seconds: number): string {
   return `${Math.round(seconds / 3600)} hours`;
 }
 
-const ROOM_CLOCK_DISMISS_PREFIX = 'remoteterm-room-clock-dismissed:';
+const ROOM_CLOCK_DISMISS_PREFIX = 'meshshack-room-clock-dismissed:';
 /** A hidden warning comes back when the measured offset moves by at least this much. */
 const ROOM_CLOCK_DISMISS_TOLERANCE_SECONDS = 30;
 
@@ -195,10 +195,10 @@ function RoomClockBanner({
         <span className="font-medium">
           This room&apos;s clock is about {formatClockOffset(fastBySeconds)} fast.
         </span>{' '}
-        RemoteTerm keeps posts in order, but other apps may show replies above the posts they
-        answer. A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room
-        server, then send <code className="rounded bg-muted px-1">clock sync</code> from an admin
-        login. This drops once a couple of new posts from the room arrive on the corrected clock.{' '}
+        MeshShack keeps posts in order, but other apps may show replies above the posts they answer.
+        A MeshCore clock can&apos;t be set backwards: its admin needs to reboot the room server,
+        then send <code className="rounded bg-muted px-1">clock sync</code> from an admin login.
+        This drops once a couple of new posts from the room arrive on the corrected clock.{' '}
         <button
           type="button"
           onClick={onOpenClockSync}

@@ -87,7 +87,7 @@ export function QuietHoursSetting({
           <p className="text-[0.8125rem] text-muted-foreground">
             Applies to Web Push, desktop notifications, and Apprise, Pushover and Pushbullet
             integrations. When quiet hours end, phones and integrations get one summary of what was
-            held. Messages still arrive in RemoteTerm as usual.
+            held. Messages still arrive in MeshShack as usual.
           </p>
         </div>
       </label>

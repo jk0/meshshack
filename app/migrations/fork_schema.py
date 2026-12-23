@@ -113,4 +113,10 @@ async def ensure_fork_schema(conn: aiosqlite.Connection) -> None:
         col_cursor = await conn.execute(f"PRAGMA table_info({table})")
         if column not in {row[1] for row in await col_cursor.fetchall()}:
             await conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    # Before 4.0.0 the app was called RemoteTerm, and so were these keys.
+    await conn.execute(
+        "UPDATE OR IGNORE ui_preferences SET key = 'meshshack-' || substr(key, 12) "
+        "WHERE key LIKE 'remoteterm-%'"
+    )
+    await conn.execute("DELETE FROM ui_preferences WHERE key LIKE 'remoteterm-%'")
     await conn.commit()

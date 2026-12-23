@@ -93,7 +93,7 @@ export function BulkDeleteContactsModal({
   const [typeFilter, setTypeFilter] = useState<number | 'all'>('all');
   // Only the order is kept. A filter left over from last time could hide what gets deleted.
   const [{ field: sortField, dir: sortDir }, handleSort] = useSavedSort<SortField>(
-    'remoteterm-bulk-delete-sort',
+    'meshshack-bulk-delete-sort',
     { field: 'first_seen', dir: 'desc' },
     FIRST_DIR
   );

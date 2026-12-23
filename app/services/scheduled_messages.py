@@ -4,7 +4,7 @@ A schedule is one message for one channel or contact, sent once or repeated
 daily or weekly. It goes out through the same path as a message typed in the
 app (length check, pacing, delivery tracking, live update).
 
-A message due while RemoteTerm was down, or that could not be sent (radio
+A message due while MeshShack was down, or that could not be sent (radio
 offline), is retried until it is MISSED_AFTER_SECONDS late, then skipped:
 sending a net check-in hours late would do more harm than good. A skipped
 or failed run is reported with a toast, and a repeating schedule moves on to
