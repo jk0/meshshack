@@ -72,6 +72,7 @@ Anyone who can open the app can run Python code on the server through the bots. 
 
 - **HTTP Basic auth:** set `MESHCORE_BASIC_AUTH_USERNAME` and `MESHCORE_BASIC_AUTH_PASSWORD`. This is a simple gate for the whole app. Use it only with HTTPS, because Basic auth credentials are not safe on plain HTTP. After 10 wrong passwords in 10 minutes, a client is refused for 15 minutes. Behind a reverse proxy or tunnel on the same machine or network (cloudflared, Nginx, Caddy), the client is the address the proxy reports.
 - **No bots:** set `MESHCORE_DISABLE_BOTS=true`. The server then runs no bot code and refuses bot configuration changes through the API.
+- **Tailscale or Cloudflare Access:** to use MeshShack away from home, follow the steps in [Remote Access](README_ADVANCED.md#remote-access). Do not use Tailscale Funnel or a Cloudflare Tunnel without Access: they open the app to the public internet.
 - **A reverse proxy:** for stronger access control, put the app behind a proxy such as Nginx. User accounts and permissions are not part of this app.
 
 The pages shipped with the app call the API on the same origin. The server rejects browser requests from other websites that change state, and it rejects their WebSocket connections. Another site therefore cannot reuse a browser session that is logged in to the app, including one that has stored Basic auth. curl, scripts, and other clients that do not send an Origin header are unaffected.
@@ -359,7 +360,7 @@ The `./data` bind mount stays, so the database is safe. If you build the image y
 
 ## More documentation
 
-- [README_ADVANCED.md](README_ADVANCED.md): advanced setup, troubleshooting, HTTPS, `systemd`, remediation variables, and debug logs.
+- [README_ADVANCED.md](README_ADVANCED.md): advanced setup, troubleshooting, HTTPS, remote access, `systemd`, remediation variables, and debug logs.
 - [README_HA.md](README_HA.md): Home Assistant setup and the names of entities and sensors.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute, with tests, linting, end-to-end tests, and the important `AGENTS.md` files.
 - http://localhost:8000/docs: the live API documentation, when the server runs.

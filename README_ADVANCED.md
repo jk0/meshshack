@@ -108,6 +108,65 @@ services:
 
 Accept the browser warning, or use [mkcert](https://github.com/FiloSottile/mkcert) for locally-trusted certs.
 
+## Remote Access
+
+To use MeshShack away from home, choose one of these two. Both keep strangers out, and both give you an HTTPS address with a trusted certificate, which phones need for notifications.
+
+| | Who can open it | You need |
+|---|---|---|
+| [Tailscale Serve](#tailscale-serve) | Devices on your Tailscale network | Tailscale on the server and on each device |
+| [Cloudflare Tunnel with Access](#cloudflare-tunnel-with-access) | People who pass a sign-in | A domain on Cloudflare |
+
+> [!CAUTION]
+> **Do not use Tailscale Funnel, or a Cloudflare Tunnel without Access.** Both put MeshShack on the public internet, where anyone with the address can open it. The address is not a secret: names of HTTPS sites end up in public certificate logs, which bots read. Whoever opens MeshShack can read your messages, send as you, control your radio, and run Python code on your server through the bots. Opening a port on your router is just as bad.
+>
+> HTTP Basic auth and `MESHCORE_DISABLE_BOTS=true` are good extra layers, but they do not make it a good idea to put MeshShack on the public internet.
+
+The steps below expect MeshShack on port 8000 of the same machine, with plain HTTP. If it uses its own self-signed certificate, see the note in each part.
+
+Neither option closes port 8000 on your local network. If nobody needs it there, let MeshShack listen on this machine only: start it with `--host 127.0.0.1`, or in Docker Compose use `"127.0.0.1:8000:8000"` under `ports`.
+
+### Tailscale Serve
+
+This is the simplest choice. MeshShack stays private to your own Tailscale network.
+
+1. Install [Tailscale](https://tailscale.com/download) on the server and on your phone or computer, and sign in on both.
+2. On the server, run:
+
+   ```bash
+   sudo tailscale serve --bg 8000
+   ```
+
+   The first time, it can show a link to turn on HTTPS for your network. This puts the name of the machine in a public certificate log, so rename the machine first if its name is private.
+
+3. Open the address that the command shows, such as `https://my-server.example.ts.net`, on a device with Tailscale turned on.
+
+`--bg` keeps it running, also after a restart. To see what is shared, run `tailscale serve status`. To stop sharing, run `sudo tailscale serve reset`, which removes everything this machine shares with Serve.
+
+If other people are on your Tailscale network, they can open MeshShack too, unless your [access rules](https://tailscale.com/kb/1018/acls) stop them.
+
+With a self-signed certificate, use `sudo tailscale serve --bg https+insecure://localhost:8000` instead.
+
+More: [Tailscale Serve](https://tailscale.com/kb/1312/serve).
+
+### Cloudflare Tunnel with Access
+
+The tunnel makes MeshShack reachable at an address on your domain. Access is the sign-in in front of it. **Set up Access first**, so that MeshShack is never open to everyone, not even for a few minutes.
+
+1. In the Cloudflare dashboard, go to **Zero Trust** > **Access controls** > **Applications** and create a **Self-hosted** application. Add the address you want to use as its public hostname, such as `mesh.example.com`. Leave the path empty, so that the sign-in covers the whole app.
+2. Give the application one policy: action **Allow**, for only the email addresses that may sign in. Do not use a **Bypass** policy or a rule that includes everyone.
+3. Go to **Networking** > **Tunnels** and create a tunnel. Run the install command that it shows on the server.
+4. In the tunnel, open **Routes** and add a **Published application**. Use the same address as in step 1, and `http://localhost:8000` as the service URL.
+5. Open the address in a private browser window. **You must see the Cloudflare sign-in, not MeshShack.** If you see MeshShack, delete the route at once and check steps 1 and 2.
+
+If `cloudflared` runs in the same Docker Compose project as MeshShack, the service URL is `http://meshshack:8000`, with the name of the service in your compose file.
+
+With a self-signed certificate, use `https://` in the service URL and turn on **Disable TLS certificate verification** in the settings of the route.
+
+For more safety, turn on **Protect with Access** in the settings of the route. The tunnel then refuses every request that did not come through Access.
+
+More: [create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), [publish an application with Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/).
+
 ## Systemd Service
 
 On Linux systems, this is the recommended installation method if you want MeshShack set up as a persistent systemd service that starts automatically on boot and restarts automatically if it crashes. Run the installer script from the repo root. It runs as your current user, installs from wherever you cloned the repo, and prints a quick-reference cheatsheet when done — no separate service account or path juggling required.
