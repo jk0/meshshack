@@ -1,3 +1,7 @@
+## [4.1.1] - 2026-12-22
+
+* Bugfix: adding the app to a phone's home screen right after an update no longer picks up the old icon
+
 ## [4.1.0] - 2026-12-22
 
 * Misc: MeshShack has its own look, in the colors and type of jk0.org and postureradar.com, with its own logo and icons. It replaces all color themes: the theme list in Settings and the light/dark button at the top are gone. To see the new icon on a phone's home screen, add the app again

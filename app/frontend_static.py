@@ -16,6 +16,10 @@ FRONTEND_BUILD_INSTRUCTIONS = (
 )
 
 
+# Raise it (here and in frontend/index.html) when the icons change: phones and proxies keep them.
+ICON_VERSION = 2
+
+
 class CacheControlStaticFiles(StaticFiles):
     """StaticFiles variant that adds a fixed Cache-Control header."""
 
@@ -146,31 +150,31 @@ def register_frontend_static_routes(app: FastAPI, frontend_dir: Path) -> bool:
             # render with excessive padding.
             "icons": [
                 {
-                    "src": f"{base}favicon-96x96.png",
+                    "src": f"{base}favicon-96x96.png?v={ICON_VERSION}",
                     "sizes": "96x96",
                     "type": "image/png",
                     "purpose": "any",
                 },
                 {
-                    "src": f"{base}apple-touch-icon.png",
+                    "src": f"{base}apple-touch-icon.png?v={ICON_VERSION}",
                     "sizes": "180x180",
                     "type": "image/png",
                     "purpose": "any",
                 },
                 {
-                    "src": f"{base}favicon-256x256.png",
+                    "src": f"{base}favicon-256x256.png?v={ICON_VERSION}",
                     "sizes": "256x256",
                     "type": "image/png",
                     "purpose": "any",
                 },
                 {
-                    "src": f"{base}web-app-manifest-192x192.png",
+                    "src": f"{base}web-app-manifest-192x192.png?v={ICON_VERSION}",
                     "sizes": "192x192",
                     "type": "image/png",
                     "purpose": "maskable",
                 },
                 {
-                    "src": f"{base}web-app-manifest-512x512.png",
+                    "src": f"{base}web-app-manifest-512x512.png?v={ICON_VERSION}",
                     "sizes": "512x512",
                     "type": "image/png",
                     "purpose": "maskable",
