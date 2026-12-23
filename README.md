@@ -190,13 +190,35 @@ Some facts to know before you start:
 
 1. Make a `docker-compose.yml` file. Do one of these:
 
-   - Copy the example file, then edit it:
+   - Save this example in an empty folder. You do not need to clone the repository:
+
+     ```yaml
+     services:
+       meshshack:
+         image: ghcr.io/jk0/meshshack:latest
+         ports:
+           - "8000:8000"
+         volumes:
+           - ./data:/app/data
+         # Serial radio: put the path of your radio on the left side.
+         # For a TCP radio, remove the `devices` part.
+         devices:
+           - /dev/ttyUSB0:/dev/meshcore-radio
+         environment:
+           MESHCORE_SERIAL_PORT: /dev/meshcore-radio
+           # For a TCP radio, use these lines instead of MESHCORE_SERIAL_PORT:
+           # MESHCORE_TCP_HOST: 192.168.1.100
+           # MESHCORE_TCP_PORT: 5000
+         restart: unless-stopped
+     ```
+
+   - Or, in a clone of the repository, copy the [full example](docker-compose.example.yml), which has more options:
 
      ```bash
      cp docker-compose.example.yml docker-compose.yml
      ```
 
-   - Or answer the questions of the setup script:
+   - Or, also in a clone, answer the questions of the setup script:
 
      ```bash
      bash scripts/setup/install_docker.sh
@@ -211,6 +233,8 @@ Some facts to know before you start:
    ```bash
    sudo docker compose up
    ```
+
+   Then open `http://localhost:8000`, or use the address of the server instead of `localhost`. If you turned on HTTPS in the setup script, use `https://`.
 
 4. When the app works, stop it and start it again in the background:
 
