@@ -67,6 +67,15 @@ def _make_radio_result(payload=None):
     return result
 
 
+# What a send that times out can return: meshcore_py makes up an ERROR event.
+NO_RESPONSES = [
+    pytest.param(None, id="none"),
+    pytest.param(
+        MagicMock(type=EventType.ERROR, payload={"reason": "no_event_received"}), id="timeout"
+    ),
+]
+
+
 def _make_mc(name="TestNode"):
     """Create a mock MeshCore connection."""
     mc = MagicMock()
@@ -1228,7 +1237,10 @@ class TestResendChannelMessage:
         assert sent_timestamp == now + 1
 
     @pytest.mark.asyncio
-    async def test_resend_no_radio_response_returns_422_and_keeps_the_new_row(self, test_db):
+    @pytest.mark.parametrize("no_response", NO_RESPONSES)
+    async def test_resend_no_radio_response_returns_422_and_keeps_the_new_row(
+        self, test_db, no_response
+    ):
         """An unknown outcome is reported, and the row kept so a repeat counts as its echo."""
         mc = _make_mc(name="MyNode")
         chan_key = "c1" * 16
@@ -1245,7 +1257,7 @@ class TestResendChannelMessage:
         )
         assert msg_id is not None
 
-        mc.commands.send_chan_msg = AsyncMock(return_value=None)
+        mc.commands.send_chan_msg = AsyncMock(return_value=no_response)
 
         with (
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
@@ -1354,6 +1366,42 @@ class TestResendChannelMessage:
 
         call_kwargs = mc.commands.send_chan_msg.await_args.kwargs
         assert call_kwargs["msg"] == "hello world"
+
+    @pytest.mark.asyncio
+    async def test_resend_after_a_rename_uses_the_new_name_only(self, test_db):
+        """The radio adds its current name, so the old one must not go out as text."""
+        mc = _make_mc(name="NewName")
+        chan_key = "ef" * 16
+        await ChannelRepository.upsert(key=chan_key, name="#renamed")
+
+        sent = int(time.time()) - 500
+        ids = [
+            await MessageRepository.create(
+                msg_type="CHAN",
+                text=f"Old: {body}",
+                conversation_key=chan_key.upper(),
+                sender_timestamp=sent,
+                received_at=sent,
+                outgoing=True,
+                sender_name="Old",
+            )
+            for body in ("hello", "x" * 151)
+        ]
+        assert ids[0] is not None and ids[1] is not None
+
+        with (
+            patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+        ):
+            result = await resend_channel_message(ids[0], new_timestamp=True)
+            with pytest.raises(HTTPException) as exc_info:
+                await resend_channel_message(ids[1], new_timestamp=True)
+
+        assert mc.commands.send_chan_msg.await_count == 1
+        assert mc.commands.send_chan_msg.await_args.kwargs["msg"] == "hello"
+        assert result.message is not None and result.message.text == "NewName: hello"
+        # No room left for this one under the longer name: refused, not cut short.
+        assert exc_info.value.status_code == 422
 
     @pytest.mark.asyncio
     async def test_resend_new_timestamp_skips_window(self, test_db):
@@ -1968,13 +2016,16 @@ class TestRadioExceptionMidSend:
         assert len(messages) == 0
 
     @pytest.mark.asyncio
-    async def test_dm_send_no_radio_response_returns_422_without_storing_message(self, test_db):
+    @pytest.mark.parametrize("no_response", NO_RESPONSES)
+    async def test_dm_send_no_radio_response_returns_422_without_storing_message(
+        self, test_db, no_response
+    ):
         """When mc.commands.send_msg() returns None, report unknown outcome and store nothing."""
         mc = _make_mc()
         pub_key = "ac" * 32
         await _insert_contact(pub_key, "Alice")
 
-        mc.commands.send_msg = AsyncMock(return_value=None)
+        mc.commands.send_msg = AsyncMock(return_value=no_response)
 
         with (
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),
@@ -1994,13 +2045,16 @@ class TestRadioExceptionMidSend:
         assert len(messages) == 0
 
     @pytest.mark.asyncio
-    async def test_channel_send_no_radio_response_returns_422_and_keeps_the_message(self, test_db):
+    @pytest.mark.parametrize("no_response", NO_RESPONSES)
+    async def test_channel_send_no_radio_response_returns_422_and_keeps_the_message(
+        self, test_db, no_response
+    ):
         """It may be on the air: its repeat must not come in as a message from yourself."""
         mc = _make_mc(name="TestNode")
         chan_key = "ad" * 16
         await ChannelRepository.upsert(key=chan_key, name="#unknown-outcome")
 
-        mc.commands.send_chan_msg = AsyncMock(return_value=None)
+        mc.commands.send_chan_msg = AsyncMock(return_value=no_response)
 
         with (
             patch("app.routers.messages.radio_manager.require_connected", return_value=mc),

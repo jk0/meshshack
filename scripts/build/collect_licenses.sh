@@ -7,8 +7,15 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${1:-$REPO_ROOT/LICENSES.md}"
+# Absolute, because the steps below change directory.
+OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
 FRONTEND_LICENSE_IMAGE="${FRONTEND_LICENSE_IMAGE:-node:20-slim}"
 FRONTEND_LICENSE_NPM="${FRONTEND_LICENSE_NPM:-10.9.5}"
+
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not running; it is needed for the frontend licenses. $OUT is unchanged." >&2
+    exit 1
+fi
 
 # ── Backend (Python) — uses pip-licenses ─────────────────────────────
 backend_licenses() {
@@ -82,6 +89,9 @@ frontend_licenses() {
 }
 
 # ── Assemble ─────────────────────────────────────────────────────────
+# Written next to the output and moved over it only once complete, so a step
+# that fails leaves the existing file alone.
+trap 'rm -f "$OUT.tmp"' EXIT
 {
     echo "# Third-Party Licenses"
     echo
@@ -105,6 +115,7 @@ frontend_licenses() {
     echo '```'
     echo
     echo "</details>"
-} > "$OUT"
+} > "$OUT.tmp"
+mv "$OUT.tmp" "$OUT"
 
 echo "Wrote $OUT" >&2

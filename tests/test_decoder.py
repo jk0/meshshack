@@ -525,6 +525,21 @@ class TestRealWorldPackets:
 class TestAdvertisementParsing:
     """Test parsing of advertisement packets."""
 
+    def test_name_ignores_bytes_the_signature_does_not_cover(self):
+        """Anyone relaying an advert could otherwise add to its name."""
+        from nacl.signing import SigningKey
+
+        from app.decoder import parse_advertisement, verify_advert_signature
+
+        key = SigningKey.generate()
+        head = bytes(key.verify_key) + (1).to_bytes(4, "little")
+        app_data = b"\x81" + b"A" * 31  # chat node with a name, the full 32 bytes
+        payload = head + key.sign(head + app_data).signature + app_data + b"FORGED"
+
+        assert verify_advert_signature(payload)
+        advert = parse_advertisement(payload)
+        assert advert is not None and advert.name == "A" * 31
+
     def test_parse_repeater_advertisement_with_gps(self):
         """Parse a repeater advertisement with GPS coordinates."""
         from app.decoder import parse_advertisement, parse_packet

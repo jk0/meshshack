@@ -1,3 +1,10 @@
+## [4.1.4] - 2026-12-22
+
+* Bugfix: when the radio does not answer a send in time, the message counts as "may have been sent". Before, a scheduled message or an area alert could go out twice, and a channel message disappeared from the chat and could come back as one from someone with your name
+* Bugfix: sending an old channel message again after you renamed your radio no longer puts the old name in the text
+* Bugfix: a node's name no longer includes text that its owner did not sign, which anyone passing on the advert could add
+* Misc: the script that collects the license texts no longer cuts LICENSES.md short when Docker is not running
+
 ## [4.1.3] - 2026-12-22
 
 * Bugfix: on a phone, a chat you only touched while scrolling the sidebar no longer stays highlighted like the open one

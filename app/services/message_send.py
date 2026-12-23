@@ -19,6 +19,7 @@ from app.repository import (
     ContactRepository,
     MessageRepository,
 )
+from app.repository.messages import message_body
 from app.services import dm_ack_tracker
 from app.services.flood_scope import set_radio_flood_scope, temporary_flood_scope
 from app.services.messages import (
@@ -96,6 +97,26 @@ def may_have_been_sent(exc: Exception) -> bool:
         NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
         UNCONFIRMED_CHANNEL_SEND_DETAIL,
     )
+
+
+def _radio_did_not_answer(result: Any) -> bool:
+    """True when a send command timed out, so the message may be on the air.
+
+    meshcore_py reports a timeout as an ERROR event of its own making, not None.
+    """
+    if result is None:
+        return True
+    return (
+        result.type == EventType.ERROR
+        and isinstance(result.payload, dict)
+        and result.payload.get("reason") in ("no_event_received", "timeout")
+    )
+
+
+def _channel_text_without_sender(message: Any, radio_name: str) -> str:
+    """The text to hand to the radio, which adds its own current name. The stored
+    prefix is the name at the time, which may have changed since."""
+    return message_body(message.text, message.sender_name or radio_name)
 
 
 TrackAckFn = Callable[[str, int, int], bool]
@@ -416,7 +437,8 @@ async def send_channel_message_with_effective_scope(
             msg=text,
             timestamp=timestamp_bytes,
         )
-        if send_result is None:
+        if _radio_did_not_answer(send_result):
+            radio_manager.invalidate_cached_channel_slot(channel_key)
             logger.warning(
                 "No response from radio after %s for channel %s; send outcome is unknown",
                 action_label,
@@ -839,7 +861,7 @@ async def send_direct_message_to_contact(
                     timestamp=sender_timestamp,
                 )
 
-        if result is None:
+        if _radio_did_not_answer(result):
             logger.warning(
                 "No response from radio after direct send to %s; send outcome is unknown",
                 contact.public_key[:12],
@@ -981,9 +1003,7 @@ async def _channel_echo_watchdog(
             radio_manager.radio_operation("echo_watchdog_resend", blocking=False) as mc,
         ):
             radio_name = mc.self_info.get("name", "") if mc.self_info else ""
-            text_to_send = msg.text
-            if radio_name and text_to_send.startswith(f"{radio_name}: "):
-                text_to_send = text_to_send[len(f"{radio_name}: ") :]
+            text_to_send = _channel_text_without_sender(msg, radio_name)
 
             result = await send_channel_message_with_effective_scope(
                 mc=mc,
@@ -1179,10 +1199,16 @@ async def resend_channel_message_record(
         async with radio_manager.radio_operation("resend_channel_message") as mc:
             radio_name = mc.self_info.get("name", "") if mc.self_info else ""
             resend_public_key = (mc.self_info.get("public_key") or None) if mc.self_info else None
-            text_to_send = message.text
-            if radio_name and text_to_send.startswith(f"{radio_name}: "):
-                text_to_send = text_to_send[len(f"{radio_name}: ") :]
+            text_to_send = _channel_text_without_sender(message, radio_name)
             if new_timestamp:
+                if radio_name:
+                    # A longer name than the original's leaves less room for text.
+                    if len(text_to_send.encode()) > max_text_bytes(radio_name):
+                        raise HTTPException(
+                            status_code=422,
+                            detail="Message is too long to resend under the radio's current name",
+                        )
+                    stored_text = f"{radio_name}: {text_to_send}"
                 sent_at = int(now_fn())
                 sender_timestamp = await allocate_outgoing_sender_timestamp(
                     msg_type="CHAN",
@@ -1193,7 +1219,7 @@ async def resend_channel_message_record(
                 timestamp_bytes = sender_timestamp.to_bytes(4, "little")
                 new_message = await create_outgoing_channel_message(
                     conversation_key=message.conversation_key,
-                    text=message.text,
+                    text=stored_text,
                     sender_timestamp=sender_timestamp,
                     received_at=sent_at,
                     sender_name=radio_name or None,
@@ -1252,7 +1278,7 @@ async def resend_channel_message_record(
         new_message = await build_stored_outgoing_channel_message(
             message_id=new_message.id,
             conversation_key=message.conversation_key,
-            text=message.text,
+            text=stored_text,
             sender_timestamp=sender_timestamp,
             received_at=sent_at,
             sender_name=radio_name or None,

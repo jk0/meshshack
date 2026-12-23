@@ -303,6 +303,9 @@ def parse_advertisement(
     if len(payload) < 101:
         return None
 
+    # The signature covers no more than this, and firmware ignores the rest.
+    payload = payload[: _ADVERT_HEADER_SIZE + _ADVERT_MAX_APP_DATA_SIZE]
+
     # Parse fixed-position fields
     public_key = payload[0:32].hex()
     timestamp = int.from_bytes(payload[32:36], byteorder="little")
