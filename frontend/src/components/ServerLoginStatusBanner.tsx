@@ -24,7 +24,8 @@ export function ServerLoginStatusBanner({
   passwordRetryLabel = 'Retry Password Login',
   blankRetryLabel = 'Retry Existing-Access Login',
 }: ServerLoginStatusBannerProps) {
-  if (attempt?.outcome === 'confirmed') {
+  // Without an attempt there is nothing to report: a remembered login is renewed when needed.
+  if (!attempt || attempt.outcome === 'confirmed') {
     return null;
   }
 
@@ -42,10 +43,8 @@ export function ServerLoginStatusBanner({
     <div className={cn('rounded-md border px-4 py-3', toneClassName)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium">
-            {attempt?.summary ?? 'No server login attempt has been recorded in this view yet.'}
-          </p>
-          {attempt?.details && <p className="text-xs opacity-90">{attempt.details}</p>}
+          <p className="text-sm font-medium">{attempt.summary}</p>
+          {attempt.details && <p className="text-xs opacity-90">{attempt.details}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

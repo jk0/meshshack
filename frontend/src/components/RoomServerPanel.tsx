@@ -27,7 +27,7 @@ import {
 
 interface RoomServerPanelProps {
   contact: Contact;
-  /** received_at (epoch seconds) of the newest incoming post in this room. */
+  /** received_at (epoch seconds) of the newest post the room sent or acknowledged. */
   lastPostAt?: number;
   /** Minutes between keep-alive requests while this room is on screen; 0 = never. */
   keepaliveMinutes?: number;

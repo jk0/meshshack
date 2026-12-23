@@ -303,7 +303,9 @@ export function ConversationPane({
     if (!activeContactIsRoom) return 0;
     let latest = 0;
     for (const message of messages) {
-      if (!message.outgoing && message.received_at > latest) latest = message.received_at;
+      // A room answers posts from members only, so its ACK proves the login too.
+      const fromRoom = !message.outgoing || message.acked > 0;
+      if (fromRoom && message.received_at > latest) latest = message.received_at;
     }
     return latest;
   }, [activeContactIsRoom, messages]);

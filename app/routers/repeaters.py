@@ -265,8 +265,12 @@ async def repeater_neighbors(public_key: str) -> RepeaterNeighborsResponse:
             contact.public_key, timeout=10, min_timeout=5
         )
 
+    # Silence is not an empty list: the login may have lapsed or the reply was lost.
+    if neighbors_data is None:
+        raise HTTPException(status_code=422, detail="No neighbors response from repeater")
+
     neighbors: list[NeighborInfo] = []
-    if neighbors_data and "neighbours" in neighbors_data:
+    if "neighbours" in neighbors_data:
         raw = neighbors_data["neighbours"]
         names = await _resolve_prefix_names([n.get("pubkey", "") for n in raw])
         neighbors = [
@@ -279,7 +283,7 @@ async def repeater_neighbors(public_key: str) -> RepeaterNeighborsResponse:
             for n in raw
         ]
 
-    reported_count = neighbors_data.get("neighbours_count") if neighbors_data else None
+    reported_count = neighbors_data.get("neighbours_count")
     return RepeaterNeighborsResponse(neighbors=neighbors, reported_count=reported_count)
 
 
@@ -298,6 +302,10 @@ async def repeater_acl(public_key: str) -> RepeaterAclResponse:
 
         acl_data = await mc.commands.req_acl_sync(contact.public_key, timeout=10, min_timeout=5)
 
+    if acl_data is None:
+        raise HTTPException(
+            status_code=422, detail="No ACL response from repeater (it answers admins only)"
+        )
     return await build_acl_response(acl_data)
 
 

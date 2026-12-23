@@ -219,6 +219,15 @@ class TestRoomStatus:
         assert response.acl[0].name == "Author"
         assert response.acl[0].permission_name == "Admin"
 
+        mc.commands.req_acl_sync = AsyncMock(return_value=None)
+        with (
+            patch("app.routers.rooms.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await room_acl(ROOM_KEY)
+        assert exc.value.status_code == 422
+
 
 class TestRoomCommandReuse:
     @pytest.mark.asyncio

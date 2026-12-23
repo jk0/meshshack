@@ -1224,7 +1224,7 @@ class TestRepeaterNeighbors:
         assert response.neighbors == []
 
     @pytest.mark.asyncio
-    async def test_timeout_returns_empty(self, test_db):
+    async def test_no_reply_is_an_error_not_an_empty_list(self, test_db):
         mc = _mock_mc()
         await _insert_contact(KEY_A, name="Repeater", contact_type=2)
         mc.commands.fetch_all_neighbours = AsyncMock(return_value=None)
@@ -1233,9 +1233,10 @@ class TestRepeaterNeighbors:
             patch("app.routers.repeaters.radio_manager.require_connected", return_value=mc),
             patch.object(radio_manager, "_meshcore", mc),
         ):
-            response = await repeater_neighbors(KEY_A)
+            with pytest.raises(HTTPException) as exc:
+                await repeater_neighbors(KEY_A)
 
-        assert response.neighbors == []
+        assert exc.value.status_code == 422
 
 
 class TestRepeaterAcl:
@@ -1304,7 +1305,7 @@ class TestRepeaterAcl:
         assert response.acl == []
 
     @pytest.mark.asyncio
-    async def test_timeout_returns_empty(self, test_db):
+    async def test_no_reply_is_an_error_not_an_empty_list(self, test_db):
         mc = _mock_mc()
         await _insert_contact(KEY_A, name="Repeater", contact_type=2)
         mc.commands.req_acl_sync = AsyncMock(return_value=None)
@@ -1313,9 +1314,10 @@ class TestRepeaterAcl:
             patch("app.routers.repeaters.radio_manager.require_connected", return_value=mc),
             patch.object(radio_manager, "_meshcore", mc),
         ):
-            response = await repeater_acl(KEY_A)
+            with pytest.raises(HTTPException) as exc:
+                await repeater_acl(KEY_A)
 
-        assert response.acl == []
+        assert exc.value.status_code == 422
 
 
 class TestRepeaterRadioSettings:

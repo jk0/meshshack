@@ -1,3 +1,10 @@
+## [Unreleased]
+
+* Bugfix: when a repeater stops answering because it no longer knows your login, RemoteTerm logs in again by itself and loads what you asked for, instead of leaving it to the Retry button. At most once every 5 minutes per repeater
+* Bugfix: neighbors and the access list say when the repeater or room did not answer. They were shown as empty
+* Bugfix: a post the room confirmed clears "No login reply yet", since rooms answer members only
+* Misc: the login retry box is shown on a repeater only when a login failed, not after every reload
+
 ## [3.31.0+jk0.24] - 2026-12-22
 
 * Bugfix: pictures in a chat no longer load again each time you switch to it. Those you have seen stay loaded, and over HTTPS the browser keeps copies for the next visit

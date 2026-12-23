@@ -152,6 +152,11 @@ async def room_acl(public_key: str) -> RepeaterAclResponse:
         await _ensure_on_radio(mc, contact)
         acl_data = await mc.commands.req_acl_sync(contact.public_key, timeout=10, min_timeout=5)
 
+    if acl_data is None:
+        raise HTTPException(
+            status_code=422, detail="No ACL response from room server (it answers admins only)"
+        )
+
     from app.routers.repeaters import build_acl_response
 
     return await build_acl_response(acl_data)

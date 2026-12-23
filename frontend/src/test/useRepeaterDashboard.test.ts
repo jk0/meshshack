@@ -240,6 +240,7 @@ describe('useRepeaterDashboard', () => {
 
   it('refreshPane does not retry a 422 mesh timeout', async () => {
     mockApi.repeaterStatus.mockRejectedValue(new ApiError('No telemetry response', 422));
+    mockApi.repeaterLogin.mockResolvedValue({ status: 'timeout', authenticated: false });
 
     const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
 
@@ -249,6 +250,51 @@ describe('useRepeaterDashboard', () => {
 
     expect(mockApi.repeaterStatus).toHaveBeenCalledTimes(1);
     expect(result.current.paneStates.status.error).toBe('No telemetry response');
+  });
+
+  it('logs in again when the repeater stops answering, then repeats the request', async () => {
+    const silence = new ApiError('No neighbors response', 422);
+    const neighbors = { neighbors: [], reported_count: 0 };
+    mockApi.repeaterNeighbors.mockRejectedValueOnce(silence).mockResolvedValueOnce(neighbors);
+    mockApi.repeaterLogin.mockResolvedValue({ status: 'ok', authenticated: true, message: null });
+    const { result } = renderHook(() =>
+      useRepeaterDashboard(repeaterConversation, { hasAdvertLocation: true, savedPassword: 'pw' })
+    );
+
+    await act(() => result.current.refreshPane('neighbors'));
+    expect(mockApi.repeaterLogin).toHaveBeenCalledExactlyOnceWith(REPEATER_KEY, 'pw');
+    expect(result.current.paneData.neighbors).toEqual(neighbors);
+    expect(result.current.paneStates.neighbors.error).toBeNull();
+    expect(mockToast.error).not.toHaveBeenCalled();
+
+    // Still silent soon after: the link is at fault, so no more logins.
+    mockApi.repeaterStatus.mockRejectedValue(silence);
+    await act(() => result.current.refreshPane('status'));
+    expect(mockApi.repeaterStatus).toHaveBeenCalledTimes(1);
+    expect(mockApi.repeaterLogin).toHaveBeenCalledTimes(1);
+    expect(result.current.paneStates.status.error).toBe('No neighbors response');
+  });
+
+  it('shares one new login between requests, and skips it for the admin-only ACL', async () => {
+    const silence = new ApiError('No response', 422);
+    mockApi.repeaterAcl.mockRejectedValue(silence);
+    mockApi.repeaterStatus.mockRejectedValueOnce(silence).mockResolvedValueOnce({});
+    mockApi.repeaterLppTelemetry.mockRejectedValueOnce(silence).mockResolvedValueOnce({});
+    mockApi.repeaterLogin.mockResolvedValue({ status: 'ok', authenticated: true, message: null });
+    const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+    await act(() => result.current.refreshPane('acl'));
+    expect(mockApi.repeaterLogin).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await Promise.all([
+        result.current.refreshPane('status'),
+        result.current.refreshPane('lppTelemetry'),
+      ]);
+    });
+    expect(mockApi.repeaterLogin).toHaveBeenCalledExactlyOnceWith(REPEATER_KEY, '');
+    expect(result.current.paneStates.status.error).toBeNull();
+    expect(result.current.paneStates.lppTelemetry.error).toBeNull();
   });
 
   it('refreshPane succeeds on second attempt', async () => {

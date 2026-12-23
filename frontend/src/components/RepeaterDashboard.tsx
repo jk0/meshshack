@@ -77,6 +77,14 @@ export function RepeaterDashboard({
   const contact = contacts.find((c) => c.public_key === conversation.id) ?? null;
   const hasAdvertLocation = isValidLocation(contact?.lat ?? null, contact?.lon ?? null);
   const {
+    password,
+    setPassword,
+    rememberPassword,
+    setRememberPassword,
+    persistAfterLogin,
+    forgetPassword,
+  } = useRememberedServerPassword('repeater', conversation.id);
+  const {
     loggedIn,
     loginLoading,
     loginError,
@@ -95,15 +103,7 @@ export function RepeaterDashboard({
     sendFloodAdvert,
     rebootRepeater,
     syncClock,
-  } = useRepeaterDashboard(conversation, { hasAdvertLocation });
-  const {
-    password,
-    setPassword,
-    rememberPassword,
-    setRememberPassword,
-    persistAfterLogin,
-    forgetPassword,
-  } = useRememberedServerPassword('repeater', conversation.id);
+  } = useRepeaterDashboard(conversation, { hasAdvertLocation, savedPassword: password });
 
   // Telemetry history: preload from stored data, refresh from live status
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryHistoryEntry[]>([]);

@@ -89,6 +89,11 @@ function createInitialPaneData(): PaneData {
 // the login form. Nothing is sent: the repeater keeps the session on its side.
 const loggedInKey = (publicKey: string) => `remoteterm-repeater-logged-in:${publicKey}`;
 
+// A repeater ignores requests from a client it no longer knows, which looks the
+// same as a lost packet. One login tells them apart; more would only fill the mesh.
+const RELOGIN_INTERVAL_MS = 5 * 60 * 1000;
+const lastLogins = new Map<string, { sentAt: number; confirmedAt: number }>();
+
 const repeaterDashboardCache = new Map<string, RepeaterDashboardCacheEntry>();
 
 function getLoginToastTitle(status: string): string {
@@ -163,6 +168,7 @@ function cacheState(publicKey: string, entry: RepeaterDashboardCacheEntry) {
 
 export function resetRepeaterDashboardCacheForTests() {
   repeaterDashboardCache.clear();
+  lastLogins.clear();
 }
 
 // Maps pane name to the API call
@@ -212,6 +218,8 @@ export interface UseRepeaterDashboardResult {
 
 interface UseRepeaterDashboardOptions {
   hasAdvertLocation?: boolean;
+  /** Used to log in again when the repeater stops answering; blank relies on its ACL. */
+  savedPassword?: string;
 }
 
 export function useRepeaterDashboard(
@@ -311,8 +319,12 @@ export function useRepeaterDashboard(
 
       setLoginLoading(true);
       setLoginError(null);
+      lastLogins.set(publicKey, { sentAt: Date.now(), confirmedAt: 0 });
       try {
         const result = await api.repeaterLogin(publicKey, password);
+        if (result.authenticated) {
+          lastLogins.set(publicKey, { sentAt: Date.now(), confirmedAt: Date.now() });
+        }
         const accepted = result.authenticated || result.status === 'timeout';
         setBoolPreference(loggedInKey(publicKey), result.authenticated);
         if (activeIdRef.current !== conversationId) return accepted;
@@ -357,6 +369,44 @@ export function useRepeaterDashboard(
     setLastLoginAttempt(null);
   }, [getPublicKey]);
 
+  const savedPasswordRef = useRef('');
+  savedPasswordRef.current = options.savedPassword ?? '';
+  const reloginRef = useRef<Promise<boolean> | null>(null);
+
+  // Log in again after a request sent at `since` got no answer. Resolves true
+  // when a login was confirmed after that, so the request is worth repeating.
+  const relogin = useCallback((publicKey: string, since: number): Promise<boolean> => {
+    if (reloginRef.current) return reloginRef.current;
+    const last = lastLogins.get(publicKey);
+    if (last && last.confirmedAt > since) return Promise.resolve(true);
+    if (last && Date.now() - last.sentAt < RELOGIN_INTERVAL_MS) return Promise.resolve(false);
+
+    const password = savedPasswordRef.current;
+    const method = password ? 'password' : 'blank';
+    const sentAt = Date.now();
+    lastLogins.set(publicKey, { sentAt, confirmedAt: 0 });
+    const attempt = api
+      .repeaterLogin(publicKey, password)
+      .then(
+        (result) => {
+          if (result.authenticated) {
+            lastLogins.set(publicKey, { sentAt, confirmedAt: Date.now() });
+            setBoolPreference(loggedInKey(publicKey), true);
+          }
+          if (mountedRef.current) {
+            setLastLoginAttempt(buildServerLoginAttemptFromResponse(method, result, 'repeater'));
+          }
+          return result.authenticated;
+        },
+        () => false
+      )
+      .finally(() => {
+        reloginRef.current = null;
+      });
+    reloginRef.current = attempt;
+    return attempt;
+  }, []);
+
   const refreshPane = useCallback(
     async (pane: PaneName) => {
       const publicKey = getPublicKey();
@@ -376,7 +426,9 @@ export function useRepeaterDashboard(
         }
       }
 
+      let mayRelogin = pane !== 'acl'; // Silent for everyone but admins, logged in or not.
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const startedAt = Date.now();
         if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
         const loadingState = {
@@ -422,6 +474,13 @@ export function useRepeaterDashboard(
         } catch (err) {
           if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
+          if (mayRelogin && err instanceof ApiError && err.status === 422) {
+            mayRelogin = false;
+            const confirmed = await relogin(publicKey, startedAt);
+            if (!mountedRef.current || activeIdRef.current !== conversationId) return;
+            if (confirmed) continue;
+          }
+
           const msg = err instanceof Error ? err.message : 'Request failed';
           // 4xx means the request itself failed (e.g. 422 mesh timeout); retrying
           // just floods the mesh with duplicate requests.
@@ -451,7 +510,7 @@ export function useRepeaterDashboard(
         }
       }
     },
-    [getPublicKey, options.hasAdvertLocation]
+    [getPublicKey, options.hasAdvertLocation, relogin]
   );
 
   const loadAll = useCallback(async () => {
