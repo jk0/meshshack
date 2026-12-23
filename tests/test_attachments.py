@@ -166,6 +166,8 @@ def quax(monkeypatch):
         if path.startswith("x/"):
             file_id, _, ext = path[2:].partition(".")
             entry = files.get(file_id)
+            if state.get("raw_status"):
+                return httpx.Response(state["raw_status"])
             if entry is None or entry[0] != ext:
                 return httpx.Response(404)
             if request.headers.get("referer") != "https://qu.ax/":
@@ -279,6 +281,17 @@ def test_quax_unreachable_is_an_error_and_not_remembered(quax):
     assert response.json()["detail"] == "Could not reach qu.ax"
 
     state["down"] = False
+    assert client.get("/api/attachments/qu.ax/UjhuW").content == _PNG
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_passing_error_for_the_file_itself_is_not_remembered(quax, status):
+    client, files, _, state = quax
+    files["UjhuW"] = ("png", _PNG, "image/png")
+    state["raw_status"] = status
+    assert client.get("/api/attachments/qu.ax/UjhuW").status_code == 422
+
+    state["raw_status"] = None
     assert client.get("/api/attachments/qu.ax/UjhuW").content == _PNG
 
 

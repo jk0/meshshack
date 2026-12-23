@@ -148,6 +148,35 @@ class TestMqttPublisher:
         assert "usually transient network noise" in caplog.text
 
     @pytest.mark.asyncio
+    async def test_a_dropped_connection_is_logged_without_a_trace(self, caplog):
+        pub = MqttPublisher()
+        pub.connected = True
+        pub._client = AsyncMock()
+        pub._client.publish.side_effect = OSError("connection reset")
+
+        await pub.publish("test/topic", {})
+
+        assert "connection reset" in caplog.text
+        assert "Traceback" not in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_a_late_failure_leaves_the_new_connection_alone(self):
+        pub = MqttPublisher()
+        pub.connected = True
+        old, new = AsyncMock(), AsyncMock()
+        pub._client = old
+
+        async def fail_after_reconnect(*args, **kwargs):
+            pub._client = new
+            raise OSError("old connection")
+
+        old.publish.side_effect = fail_after_reconnect
+        await pub.publish("test/topic", {})
+
+        assert pub.connected is True
+        assert pub.last_error is None
+
+    @pytest.mark.asyncio
     async def test_stop_resets_state(self):
         pub = MqttPublisher()
         pub.connected = True

@@ -566,6 +566,11 @@ async def toggle_favorite(request: FavoriteRequest) -> FavoriteToggleResponse:
             from app.radio_sync import ensure_contact_on_radio
 
             spawn_background(ensure_contact_on_radio(request.id, force=True))
+        elif contact.flags & 0x01:
+            from app.radio_sync import clear_radio_favorite
+
+            spawn_background(clear_radio_favorite(contact.public_key))
+        updated = await ContactRepository.get_by_key(request.id)
     else:
         channel = await ChannelRepository.get_by_key(request.id)
         if not channel:
@@ -573,6 +578,13 @@ async def toggle_favorite(request: FavoriteRequest) -> FavoriteToggleResponse:
         new_value = not channel.favorite
         await ChannelRepository.set_favorite(request.id, new_value)
         logger.info("%s channel favorite: %s", "Added" if new_value else "Removed", request.id[:12])
+        updated = await ChannelRepository.get_by_key(request.id)
+
+    # Shown in other open tabs too; nothing was heard, so integrations are not told.
+    if updated:
+        from app.websocket import broadcast_event
+
+        broadcast_event(request.type, updated.model_dump(), realtime=False)
 
     return FavoriteToggleResponse(type=request.type, id=request.id, favorite=new_value)
 

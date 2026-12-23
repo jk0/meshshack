@@ -85,3 +85,14 @@ async def test_unfavorited_contacts_are_not_watched(test_db):
     await _favorite(last_seen=NOW - 30 * 3600)
     await ContactRepository.set_favorite(KEY, False)
     assert await _check(monitor) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_changing_the_setting_does_not_say_heard_again(test_db):
+    monitor = FavoriteWatchMonitor()
+    await _favorite(last_seen=NOW - 25 * 3600)
+    errors, _ = await _check(monitor)
+    assert len(errors) == 1
+
+    await AppSettingsRepository.update(favorite_quiet_hours=0)
+    assert await _check(monitor) == ([], [])

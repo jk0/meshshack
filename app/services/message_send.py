@@ -916,10 +916,12 @@ async def _channel_echo_watchdog(
     radio_manager,
     broadcast_fn: BroadcastFn,
     error_broadcast_fn: BroadcastFn,
+    flood_scope_override: str | _ScopeUnset = SCOPE_UNSET,
 ) -> None:
     """One-shot watchdog: if no echo heard after delay, attempt one byte-perfect resend.
 
     Spawned as a fire-and-forget task after a channel send when auto_resend_channel is enabled.
+    ``flood_scope_override`` is the region chosen for that one send, if any.
     Uses non-blocking radio lock so it never stalls user actions.
     """
     global _last_send_monotonic
@@ -994,6 +996,7 @@ async def _channel_echo_watchdog(
                 radio_manager=radio_manager,
                 temp_radio_slot=WATCHDOG_TEMP_RADIO_SLOT,
                 error_broadcast_fn=error_broadcast_fn,
+                flood_scope_override=flood_scope_override,
             )
             _last_send_monotonic = _time.monotonic()
             if result is not None and result.type != EventType.ERROR:
@@ -1131,6 +1134,7 @@ async def send_channel_message_to_channel(
                     radio_manager=radio_manager,
                     broadcast_fn=broadcast_fn,
                     error_broadcast_fn=error_broadcast_fn,
+                    flood_scope_override=flood_scope_override,
                 )
             )
     except Exception:

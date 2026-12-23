@@ -286,6 +286,12 @@ def _remember_file(file_id: str, page: str) -> None:
         _files.popitem(last=False)
 
 
+def _raise_if_passing(response: httpx.Response) -> None:
+    """Raise for an error that may be gone next time, so it is not kept as "not a picture"."""
+    if response.status_code in (408, 425, 429) or response.status_code >= 500:
+        response.raise_for_status()
+
+
 async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
     """The picture behind qu.ax/<file_id>, or None when it is not one."""
     async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT, headers=_HEADERS) as client:
@@ -305,6 +311,7 @@ async def _fetch_picture(file_id: str) -> tuple[bytes, str] | None:
             return None
 
         async with client.stream("GET", f"{QUAX}/x/{file_id}.{ext}") as raw:
+            _raise_if_passing(raw)
             if raw.status_code != 200 or not raw.headers.get("content-type", "").startswith(
                 "image/"
             ):
@@ -352,8 +359,7 @@ async def _fetch_hosted_picture(url: str) -> tuple[bytes, str] | None:
         async with client.stream(
             "GET", target, headers=headers, extensions=extensions or None
         ) as raw:
-            if raw.status_code >= 500:
-                raw.raise_for_status()
+            _raise_if_passing(raw)
             media_type = raw.headers.get("content-type", "").split(";")[0].strip().lower()
             if raw.status_code != 200 or media_type not in _PICTURE_TYPES.values():
                 return None

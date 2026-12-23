@@ -785,6 +785,71 @@ class TestSyncAndOffloadAll:
         assert payload["public_key"] == KEY_A
 
 
+class TestRadioFavorites:
+    """Favorites marked on the radio, and unfavoriting them here."""
+
+    @staticmethod
+    def _mc(flags: int) -> MagicMock:
+        mc = MagicMock()
+        mc.commands.get_contacts = AsyncMock(
+            return_value=MagicMock(
+                type=EventType.NEW_CONTACT,
+                payload={KEY_A: {"adv_name": "Alice", "type": 1, "flags": flags}},
+            )
+        )
+        mc.commands.add_contact = AsyncMock(return_value=MagicMock(type=EventType.OK))
+        return mc
+
+    async def _sync(self, mc) -> None:
+        with patch("app.radio_sync.spawn_background", side_effect=lambda coro: coro.close()):
+            await radio_sync.sync_contacts_from_radio(mc)
+
+    @pytest.mark.asyncio
+    async def test_a_new_mark_is_imported_but_not_after_unfavoriting(self, test_db):
+        mc = self._mc(flags=0x03)
+        await self._sync(mc)
+        assert (await ContactRepository.get_by_key(KEY_A)).favorite
+
+        # The radio was not reachable to clear its mark.
+        await ContactRepository.set_favorite(KEY_A, False)
+        await self._sync(mc)
+        assert not (await ContactRepository.get_by_key(KEY_A)).favorite
+
+    @pytest.mark.asyncio
+    async def test_unfavoriting_clears_only_that_mark_on_the_radio(self, test_db):
+        await _insert_contact(KEY_A, flags=0x03)
+        mc = self._mc(flags=0x03)
+        radio_manager._meshcore = mc
+
+        await radio_sync.clear_radio_favorite(KEY_A)
+
+        assert mc.commands.add_contact.await_args.args[0]["flags"] == 0x02
+        assert (await ContactRepository.get_by_key(KEY_A)).flags == 0x02
+
+    @pytest.mark.asyncio
+    async def test_a_refused_update_keeps_the_stored_mark(self, test_db):
+        await _insert_contact(KEY_A, flags=0x01)
+        mc = self._mc(flags=0x01)
+        mc.commands.add_contact.return_value = MagicMock(type=EventType.ERROR)
+        radio_manager._meshcore = mc
+
+        await radio_sync.clear_radio_favorite(KEY_A)
+
+        assert (await ContactRepository.get_by_key(KEY_A)).flags == 0x01
+
+    @pytest.mark.asyncio
+    async def test_a_contact_not_on_the_radio_is_not_added(self, test_db):
+        await _insert_contact(KEY_A, flags=0x01)
+        mc = self._mc(flags=0)
+        mc.get_contact_by_key_prefix.return_value = None
+        radio_manager._meshcore = mc
+
+        await radio_sync.clear_radio_favorite(KEY_A)
+
+        mc.commands.add_contact.assert_not_awaited()
+        assert (await ContactRepository.get_by_key(KEY_A)).flags == 0
+
+
 class TestEnableAutoevictOnRadio:
     """Test _enable_autoevict_on_radio read-modify-write flow."""
 

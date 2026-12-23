@@ -477,6 +477,16 @@ class ContactRepository:
                 pass
 
     @staticmethod
+    async def clear_radio_favorite_flag(public_key: str) -> None:
+        """Clear the radio's own favorite bit (the lowest) in the stored flags."""
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE contacts SET flags = flags & ~1 WHERE public_key = ?",
+                (public_key.lower(),),
+            ):
+                pass
+
+    @staticmethod
     async def delete(public_key: str) -> None:
         normalized = public_key.lower()
         # contact_name_history and contact_advert_paths cascade via FK.

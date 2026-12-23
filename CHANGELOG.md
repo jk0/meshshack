@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 * Misc: the Channel Finder is gone. It only tried packets that came in while you kept it open. "Channels heard" in Settings > Statistics goes through the last 7 days by itself
+* Bugfix: a contact marked as a favorite on the radio itself stays out of your favorites once you remove it. It came back at the next sync
+* Bugfix: adding or removing a favorite shows in other open tabs and devices at once
+* Bugfix: passwords and private keys in repeater and room console commands, and in the replies, are no longer written to the log, which is part of the debug report
+* Bugfix: a picture that failed to load because its host was busy is tried again. It was treated as "not a picture" until the next restart
+* Bugfix: turning the quiet alert for favorites off, or giving it more hours, no longer says a silent contact was heard again
+* Bugfix: the automatic resend of a channel message keeps the region chosen for that message
+* Bugfix: a failed MQTT publish is one line in the log instead of a full error trace, and a late failure on an old connection no longer drops the new one
 
 ## [3.31.0+jk0.25] - 2026-12-22
 

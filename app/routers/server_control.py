@@ -549,6 +549,14 @@ async def fetch_repeater_owner_info_binary(contact: Contact) -> dict[str, str | 
     return _parse_owner_info_payload(response.payload.get("data", ""))
 
 
+def _for_log(command: str, text: str) -> str:
+    """The command or its reply, unless it carries a password or key: the debug report has the log."""
+    lowered = command.lower()
+    if "password" in lowered or "prv.key" in lowered:
+        return "(hidden)"
+    return text
+
+
 async def send_contact_cli_command(
     contact: Contact,
     command: str,
@@ -571,7 +579,12 @@ async def send_contact_cli_command(
         # cannot be pulled and mis-attributed to this one.
         await _flush_pending_messages(mc)
 
-        logger.info("Sending command to %s %s: %s", label, contact.public_key[:12], command)
+        logger.info(
+            "Sending command to %s %s: %s",
+            label,
+            contact.public_key[:12],
+            _for_log(command, command),
+        )
         send_result = await mc.commands.send_cmd(contact.public_key, command)
 
         if send_result.type == EventType.ERROR:
@@ -586,7 +599,7 @@ async def send_contact_cli_command(
                 "No response from %s %s for command: %s",
                 label,
                 contact.public_key[:12],
-                command,
+                _for_log(command, command),
             )
             return CommandResponse(
                 command=command,
@@ -602,7 +615,7 @@ async def send_contact_cli_command(
             "Received response from %s %s: %s",
             label,
             contact.public_key[:12],
-            response_text,
+            _for_log(command, response_text),
         )
 
         return CommandResponse(

@@ -316,8 +316,6 @@ def register_event_handlers(meshcore) -> None:
     This function is safe to call multiple times (e.g., after reconnect).
     Existing handlers are unsubscribed before new ones are registered.
     """
-    global _active_subscriptions
-
     # Unsubscribe existing handlers to prevent duplication after reconnects.
     # Try/except handles the case where the old dispatcher is in a bad state
     # (e.g., after reconnect with a new MeshCore instance).

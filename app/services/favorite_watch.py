@@ -46,7 +46,8 @@ def _describe_hours(seconds: int) -> str:
 
 class FavoriteWatchMonitor:
     def __init__(self) -> None:
-        self._quiet: set[str] = set()
+        # Favorites alerted about, with the time each was last heard then.
+        self._quiet: dict[str, int | None] = {}
         self._routes: dict[str, str | None] = {}
         self._task: asyncio.Task | None = None
 
@@ -57,7 +58,7 @@ class FavoriteWatchMonitor:
         favorites = await ContactRepository.get_favorites()
         current = {c.public_key for c in favorites}
         # Unfavorited contacts drop out of the watch.
-        self._quiet &= current
+        self._quiet = {k: v for k, v in self._quiet.items() if k in current}
         self._routes = {k: v for k, v in self._routes.items() if k in current}
 
         for contact in favorites:
@@ -66,7 +67,7 @@ class FavoriteWatchMonitor:
             silent_for = now - last_seen if last_seen else None
             if quiet_after and silent_for is not None and silent_for >= quiet_after:
                 if key not in self._quiet:
-                    self._quiet.add(key)
+                    self._quiet[key] = last_seen
                     logger.info("Favorite %s not heard for %ss", key[:12], silent_for)
                     raise_alert(
                         f"{_name(contact)} has not been heard for {_describe_hours(silent_for)}",
@@ -74,8 +75,8 @@ class FavoriteWatchMonitor:
                         details="A favorite contact has gone quiet. It may be off, out of range, "
                         "or not advertising.",
                     )
-            elif key in self._quiet:
-                self._quiet.discard(key)
+            # Not heard again when only the setting changed.
+            elif key in self._quiet and self._quiet.pop(key) != last_seen:
                 raise_alert(f"{_name(contact)} is back: heard again", level="ok")
 
             route = _route(contact)

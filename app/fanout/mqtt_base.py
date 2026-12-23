@@ -128,18 +128,22 @@ class BaseMqttPublisher(ABC):
 
     async def publish(self, topic: str, payload: dict[str, Any], *, retain: bool = False) -> None:
         """Publish a JSON payload. Drops silently if not connected."""
-        if self._client is None or not self.connected:
+        client = self._client
+        if client is None or not self.connected:
             return
         try:
-            await self._client.publish(topic, json.dumps(payload), retain=retain)
+            await client.publish(topic, json.dumps(payload), retain=retain)
         except Exception as e:
+            if client is not self._client:
+                return  # That connection is already replaced; the new one is fine.
             logger.warning(
                 "%s publish failed on %s. This is usually transient network noise; "
                 "if it self-resolves and reconnects, it is generally not a concern. Persistent errors may indicate a problem with your network connection or MQTT broker. Original error: %s",
                 self._integration_label(),
                 topic,
                 e,
-                exc_info=True,
+                # A dropped connection is expected; a trace is for the rest.
+                exc_info=not isinstance(e, (aiomqtt.MqttError, OSError)),
             )
             self.connected = False
             self._last_error = _format_error_detail(e)

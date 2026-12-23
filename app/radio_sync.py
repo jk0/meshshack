@@ -1127,6 +1127,17 @@ async def sync_contacts_from_radio(mc: MeshCore) -> dict:
         contacts = _normalize_radio_contacts_payload(result.payload)
         logger.debug("Found %d contacts on radio", len(contacts))
 
+        # Import radio-favorited contacts into app favorites.
+        # Only trust the favorite bit on contacts with a valid type (0-4);
+        # garbled radio data can have junk flags with bit 0 set. A bit that was
+        # already stored is not news: the contact was unfavorited here since.
+        radio_fav_keys = []
+        for pk, data in contacts.items():
+            if data.get("flags", 0) & 0x01 and data.get("type", -1) in _VALID_CONTACT_TYPES:
+                known = await ContactRepository.get_by_key(pk)
+                if known is None or not known.flags & 0x01:
+                    radio_fav_keys.append(pk)
+
         for public_key, contact_data in contacts.items():
             await ContactRepository.upsert(
                 ContactUpsert.from_radio_dict(public_key, contact_data, on_radio=False)
@@ -1141,14 +1152,6 @@ async def sync_contacts_from_radio(mc: MeshCore) -> dict:
 
         logger.debug("Synced %d contacts from radio snapshot", synced)
 
-        # Import radio-favorited contacts into app favorites.
-        # Only trust the favorite bit on contacts with a valid type (0-4);
-        # garbled radio data can have junk flags with bit 0 set.
-        radio_fav_keys = [
-            pk
-            for pk, data in contacts.items()
-            if data.get("flags", 0) & 0x01 and data.get("type", -1) in _VALID_CONTACT_TYPES
-        ]
         if radio_fav_keys:
             try:
                 imported = 0
@@ -1657,6 +1660,25 @@ async def ensure_contact_on_radio(
     except Exception as e:
         logger.error("Error syncing favorite contact to radio: %s", e, exc_info=True)
         return {"loaded": 0, "error": str(e)}
+
+
+async def clear_radio_favorite(public_key: str) -> None:
+    """Best effort: after unfavoriting here, clear the favorite mark on the radio too."""
+    try:
+        async with radio_manager.radio_operation("clear_radio_favorite") as mc:
+            contact = await ContactRepository.get_by_key(public_key)
+            if contact is None or contact.favorite or not contact.flags & 0x01:
+                return
+            if mc.get_contact_by_key_prefix(contact.public_key[:12]):
+                payload = {**contact.to_radio_dict(), "flags": contact.flags & ~0x01}
+                result = await mc.commands.add_contact(payload)
+                if result is None or result.type != EventType.OK:
+                    # The stored flag stays, so the next sync does not bring the favorite back.
+                    logger.warning("Radio kept the favorite mark of %s", public_key[:12])
+                    return
+            await ContactRepository.clear_radio_favorite_flag(contact.public_key)
+    except Exception as e:
+        logger.info("Could not clear the radio's favorite mark of %s: %s", public_key[:12], e)
 
 
 async def _load_contacts_to_radio(mc: MeshCore, contacts: list[Contact]) -> dict:

@@ -225,6 +225,24 @@ class TestToggleFavorite:
         mock_sync.assert_not_called()
         mock_create_task.assert_not_called()
 
+    @pytest.mark.asyncio
+    async def test_clears_the_radios_own_mark_and_tells_other_tabs(self, test_db):
+        await ContactRepository.upsert(ContactUpsert(public_key="aa" * 32, name="Alice", flags=1))
+        await ContactRepository.set_favorite("aa" * 32, True)
+
+        with (
+            patch("app.radio_sync.clear_radio_favorite", new_callable=AsyncMock) as mock_clear,
+            patch("app.routers.settings.spawn_background", side_effect=lambda coro: coro.close()),
+            patch("app.websocket.broadcast_event") as mock_broadcast,
+        ):
+            await toggle_favorite(FavoriteRequest(type="contact", id="aa" * 32))
+
+        mock_clear.assert_called_once_with("aa" * 32)
+        event, data = mock_broadcast.call_args.args
+        assert event == "contact"
+        assert data["favorite"] is False
+        assert mock_broadcast.call_args.kwargs == {"realtime": False}
+
 
 class TestToggleTrackedTelemetry:
     """Tests for POST /settings/tracked-telemetry/toggle."""

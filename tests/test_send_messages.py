@@ -1789,6 +1789,38 @@ class TestChannelEchoWatchdog:
         assert call_kwargs["timestamp"] == now.to_bytes(4, "little")
 
     @pytest.mark.asyncio
+    async def test_resend_keeps_the_region_chosen_for_that_send(self, test_db):
+        chan_key = "e9" * 16
+        await ChannelRepository.upsert(key=chan_key, name="#region")
+        await AppSettingsRepository.update(auto_resend_channel=True)
+        mc = _make_mc(name="MyNode")
+        spawned = []
+
+        with (
+            patch.object(radio_manager, "_meshcore", mc),
+            patch("app.services.message_send.spawn_background", side_effect=spawned.append),
+        ):
+            await message_send_service.send_channel_message_to_channel(
+                channel=await ChannelRepository.get_by_key(chan_key),
+                channel_key_upper=chan_key.upper(),
+                key_bytes=bytes.fromhex(chan_key),
+                text="payload",
+                radio_manager=radio_manager,
+                broadcast_fn=MagicMock(),
+                error_broadcast_fn=MagicMock(),
+                now_fn=time.time,
+                temp_radio_slot=0,
+                flood_scope_override="Esperance",
+            )
+            mc.commands.set_flood_scope.reset_mock()
+            mc.commands.send_chan_msg.reset_mock()
+            assert len(spawned) == 1
+            await spawned[0]
+
+        mc.commands.send_chan_msg.assert_awaited_once()
+        assert mc.commands.set_flood_scope.await_args_list[0] == call("#Esperance")
+
+    @pytest.mark.asyncio
     async def test_watchdog_waits_for_quiet_air_and_rechecks_echo(self, test_db, monkeypatch):
         """An echo heard while waiting for quiet air cancels the resend."""
         monkeypatch.setattr(message_send_service, "SEND_GAP_QUIET_SECONDS", 0.2)
