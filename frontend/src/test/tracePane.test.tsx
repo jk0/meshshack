@@ -46,6 +46,11 @@ const config: RadioConfig = {
 
 const browseAll = () => fireEvent.click(screen.getByRole('button', { name: /^browse all/i }));
 
+const rowNames = () =>
+  screen
+    .getAllByRole('button', { name: /^add repeater/i })
+    .map((row) => row.getAttribute('aria-label'));
+
 const hopCount = () =>
   within(screen.getByRole('region', { name: 'Path' })).queryAllByRole('button', {
     name: /^remove /i,
@@ -70,17 +75,23 @@ describe('TracePane', () => {
       />
     );
 
-    expect(screen.getByText('Relay Alpha')).toBeInTheDocument();
-    expect(screen.getByText('Relay Beta')).toBeInTheDocument();
-    expect(screen.queryByText('Prefix Relay')).not.toBeInTheDocument();
-    expect(screen.queryByText('Client Node')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add repeater Relay Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add repeater Relay Beta' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add repeater Prefix Relay' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add repeater Client Node' })
+    ).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search repeaters'), { target: { value: 'beta' } });
-    expect(screen.queryByText('Relay Alpha')).not.toBeInTheDocument();
-    expect(screen.getByText('Relay Beta')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add repeater Relay Alpha' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add repeater Relay Beta' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search repeaters'), { target: { value: '111111' } });
-    expect(screen.getByText('Relay Alpha')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add repeater Relay Alpha' })).toBeInTheDocument();
   });
 
   it('sorts by when a repeater was heard here, not by its own clock', () => {
@@ -99,8 +110,8 @@ describe('TracePane', () => {
     );
     browseAll();
     fireEvent.click(screen.getByRole('button', { name: 'Heard' }));
-    const names = screen.getAllByText(/^Relay F/).map((element) => element.textContent);
-    expect(names).toEqual(['Relay Fresh', 'Relay Fast']);
+    const names = rowNames();
+    expect(names).toEqual(['Add repeater Relay Fresh', 'Add repeater Relay Fast']);
   });
 
   it('adds, reorders, removes, and sends a trace path with known repeaters', async () => {
@@ -272,30 +283,46 @@ describe('TracePane', () => {
     expect(screen.getByText(/custom hops are locked to 1-byte prefixes/i)).toBeInTheDocument();
   });
 
-  it('lists recent traces as readable rows with hop count and age', () => {
-    const relayB = makeContact('22'.repeat(32), 'Relay Beta');
+  it('lists recent traces with where they went and the weakest signal, and deletes them', () => {
+    const hop = (n: number, displayName: string) => ({
+      kind: 'repeater',
+      publicKey: String(n).repeat(64),
+      displayName,
+    });
+    const ranAt = Date.now() - 5 * 60 * 1000;
     localStorage.setItem(
       'meshshack-recent-traces',
       JSON.stringify([
+        { ranAt, weakestSnr: -7, hops: [hop(1, 'Home'), hop(2, 'Far'), hop(1, 'Home')] },
+        { ranAt, hops: [hop(3, 'Near')] },
         {
-          ranAt: Date.now() - 5 * 60 * 1000,
+          ranAt,
           hops: [
-            { kind: 'repeater', publicKey: relayB.public_key, displayName: 'Relay Beta' },
+            hop(2, 'Far'),
             { kind: 'custom', hopHex: 'ae', hopBytes: 1, displayName: 'AE (1B)' },
           ],
         },
       ])
     );
+    render(<TracePane config={config} onRunTracePath={vi.fn()} contacts={[]} />);
 
-    render(<TracePane config={config} onRunTracePath={vi.fn()} contacts={[relayB]} />);
+    const rows = () => screen.queryAllByRole('button', { name: /^run again:/i });
+    expect(rows().map((row) => row.textContent)).toEqual([
+      'Far5m ago · through Home-7.0 dB',
+      'Near5m ago · direct',
+      'Far → AE (1B)5m ago · 2 hops',
+    ]);
+    // The key stays available on hover.
+    expect(rows()[1].getAttribute('title')).toContain('Near (333333333333)');
 
-    const row = screen.getByRole('button', { name: /^load trace:/i });
-    expect(row).toHaveTextContent('Relay Beta');
-    expect(row).toHaveTextContent('AE (1B)');
-    expect(row).toHaveTextContent('2 hops · 5m');
-    // The full key stays available on hover, out of the visible label.
-    expect(row).not.toHaveTextContent('222222222222');
-    expect(row.getAttribute('title')).toContain('Relay Beta (222222222222)');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete recent trace: Near' }));
+    expect(rows()).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem('meshshack-recent-traces') ?? '')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all recent traces' }));
+    expect(rows()).toHaveLength(0);
+    expect(screen.queryByText('Recent traces')).not.toBeInTheDocument();
+    expect(localStorage.getItem('meshshack-recent-traces')).toBe('[]');
   });
 
   it('lists the closest first, and those without a known distance last', () => {
@@ -306,7 +333,7 @@ describe('TracePane', () => {
       at('2', 'Relay B unknown', null, 300),
       at('3', 'Relay C near', 10.1, 200),
     ];
-    const names = () => screen.getAllByText(/^Relay [ABC]/).map((element) => element.textContent);
+    const names = () => rowNames().map((name) => name?.replace('Add repeater ', ''));
     const { rerender } = render(
       <TracePane config={config} onRunTracePath={vi.fn()} contacts={contacts} />
     );
@@ -333,7 +360,7 @@ describe('TracePane', () => {
     render(<TracePane config={config} onRunTracePath={vi.fn()} contacts={contacts} />);
 
     // The page opens with a few, not with everything ever heard.
-    expect(screen.getAllByRole('button', { name: /^add repeater/i })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^add repeater/i })).toHaveLength(10);
     fireEvent.click(screen.getByRole('button', { name: 'Browse all 70' }));
     expect(screen.getAllByRole('button', { name: /^add repeater/i })).toHaveLength(60);
     expect(screen.getByText(/showing the first 60 of 70 repeaters/i)).toBeInTheDocument();
@@ -399,10 +426,6 @@ describe('TracePane', () => {
     const other = makeContact('33'.repeat(32), 'Other Relay');
     const contacts = [far, mine, other];
     const sent = (...relays: Contact[]) => relays.map((r) => ({ public_key: r.public_key }));
-    const rows = () =>
-      screen
-        .getAllByRole('button', { name: /^add repeater/i })
-        .map((row) => row.getAttribute('aria-label'));
     const add = (name: string) => {
       fireEvent.change(screen.getByLabelText('Search repeaters'), { target: { value: name } });
       fireEvent.click(screen.getByRole('button', { name: `Add repeater ${name}` }));
@@ -424,17 +447,25 @@ describe('TracePane', () => {
       return { ...view, onRunTracePath };
     };
 
-    it('opens with starred repeaters, and does not add them to the path', () => {
+    it('opens with starred repeaters first, and does not add them to the path', () => {
       const { unmount } = pane();
       fireEvent.click(screen.getByRole('button', { name: 'Add Other Relay to trace favorites' }));
-      expect(rows()).toEqual(['Add repeater Other Relay']);
+      expect(rowNames()).toEqual([
+        'Add repeater Other Relay',
+        'Add repeater Far Relay',
+        'Add repeater Home Relay',
+      ]);
       expect(hopCount()).toBe(0);
       unmount();
 
       pane();
-      expect(rows()).toEqual(['Add repeater Other Relay']);
+      expect(rowNames()).toEqual([
+        'Add repeater Other Relay',
+        'Add repeater Far Relay',
+        'Add repeater Home Relay',
+      ]);
       fireEvent.change(screen.getByLabelText('Search repeaters'), { target: { value: 'far' } });
-      expect(rows()).toEqual(['Add repeater Far Relay']);
+      expect(rowNames()).toEqual(['Add repeater Far Relay']);
       fireEvent.change(screen.getByLabelText('Search repeaters'), { target: { value: '' } });
       fireEvent.click(
         screen.getByRole('button', { name: 'Remove Other Relay from trace favorites' })
@@ -455,12 +486,17 @@ describe('TracePane', () => {
       pane(vi.fn(async () => ({ path_len: 3, timeout_seconds: 6, nodes })));
       add('Far Relay');
       await send();
-      expect(screen.getAllByText(/ dB$/).map((element) => element.textContent)).toEqual([
-        '+9.0 dB',
-        '+4.5 dB',
-        '+3.0 dB',
-        '+8.0 dB',
-      ]);
+      expect(
+        screen
+          .getAllByText(/^[+-].* dB$/)
+          .slice(0, 4) // The recent trace below repeats the weakest.
+          .map((element) => element.textContent)
+      ).toEqual(['+9.0 dB', '+4.5 dB', '+3.0 dB', '+8.0 dB']);
+      expect(screen.getAllByText('Strong')).toHaveLength(2);
+      expect(screen.getAllByText('Fair')).toHaveLength(2);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Weakest link: Far Relay to Home Relay, +3.0 dB.'
+      );
     });
 
     it('shows a phone the list or the path, one at a time', () => {
@@ -535,14 +571,14 @@ describe('TracePane', () => {
         });
       };
 
-      await load(/^load trace: other relay/i);
+      await load(/^run again: other relay/i);
       expect(onRunTracePath).toHaveBeenLastCalledWith(4, sent(other));
       expect(screen.queryByText('through')).not.toBeInTheDocument();
       await send();
       expect(onRunTracePath).toHaveBeenLastCalledWith(4, sent(other));
 
       fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-      await load(/^load trace: home relay/i);
+      await load(/^run again: home relay/i);
       expect(onRunTracePath).toHaveBeenLastCalledWith(4, sent(mine, far, mine));
       expect(screen.getAllByText('through')).toHaveLength(2);
       await send();

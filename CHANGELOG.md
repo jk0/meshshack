@@ -1,3 +1,9 @@
+## [4.3.5] - 2026-12-24
+
+* Feature: the Trace page draws the path as a connected route. A pulse runs along it while a trace is out, then each link lights up with its signal (strong, fair or weak), and the weakest link is named
+* Feature: recent traces show where they went, how, and their weakest signal, and can be deleted one by one or all at once
+* Misc: the Trace page also lists the 10 nearest repeaters below your favorites, and "Always go through" offers them without a star
+
 ## [4.3.4] - 2026-12-24
 
 * Feature: star repeaters on the Trace page, and it opens with those instead of every repeater ever heard. These favorites are separate from your contact favorites

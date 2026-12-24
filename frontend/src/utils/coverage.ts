@@ -22,7 +22,7 @@ export function hopsLabel(minHops: number | null | undefined): string {
 }
 
 /** Rough SNR quality for LoRa: above 5 dB is solid, below -5 dB is marginal. */
-export function snrQuality(snr: number): string {
+export function snrQuality(snr: number): 'strong' | 'fair' | 'weak' {
   if (snr >= 5) return 'strong';
   if (snr >= -5) return 'fair';
   return 'weak';

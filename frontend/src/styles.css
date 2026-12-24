@@ -132,3 +132,97 @@ body {
     inset: -0.625rem;
   }
 }
+
+/* Trace page: a pulse runs down the route while a trace is out. It shows that
+   something is happening, not where the packet is: the radio cannot tell. */
+.trace-pulse {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  margin: 9px 0 0 -5px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  box-shadow:
+    0 0 8px 2px hsl(var(--primary) / 0.8),
+    0 0 24px 6px hsl(var(--primary) / 0.4);
+  animation: trace-pulse 2.4s linear infinite;
+}
+
+.trace-pulse::before {
+  content: '';
+  position: absolute;
+  bottom: 50%;
+  left: 3px;
+  width: 4px;
+  height: 44px;
+  border-radius: 9999px;
+  background: linear-gradient(to top, hsl(var(--primary) / 0.8), transparent);
+}
+
+@keyframes trace-pulse {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 28px);
+    opacity: 0;
+  }
+}
+
+.trace-running .trace-link {
+  border-color: hsl(var(--primary) / 0.4);
+}
+
+.trace-running .trace-node {
+  animation: trace-node 2.4s ease-out infinite;
+  animation-delay: calc(var(--trace-at) * 2.4s);
+}
+
+@keyframes trace-node {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.7);
+  }
+  30%,
+  100% {
+    box-shadow: 0 0 0 12px hsl(var(--primary) / 0);
+  }
+}
+
+/* The answer: the links light up one after the other. */
+.trace-link-in {
+  animation: trace-link-in 0.45s ease-out both;
+  animation-delay: calc(var(--trace-step) * 0.16s);
+}
+
+@keyframes trace-link-in {
+  0% {
+    opacity: 0;
+    filter: brightness(2) drop-shadow(0 0 8px currentColor);
+  }
+  60% {
+    opacity: 1;
+    filter: brightness(1.5) drop-shadow(0 0 6px currentColor);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace-pulse {
+    display: none;
+  }
+
+  .trace-running .trace-node,
+  .trace-link-in {
+    animation: none;
+  }
+}
