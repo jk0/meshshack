@@ -4,57 +4,31 @@ import { api } from '../api';
 import { isOnFileHost } from '../stores/fileHostStore';
 import type { LinkPreview } from '../types';
 import { attachmentPictureSrc } from '../utils/attachmentLink';
+import { DeviceCache } from '../utils/deviceCache';
 import { parseLocationLink } from '../utils/location';
 
 /** Answers already asked for, so scrolling back does not ask again. */
 const previews = new Map<string, Promise<LinkPreview | null>>();
 const MAX_KEPT = 300;
-const STORED_KEY = 'meshshack-link-preview-answers';
 /**
  * The answers that have come, so a card is drawn whole when its chat is opened
  * again. Kept on this device, so that also holds after the app starts again.
  */
-const answers = loadStored();
-let storeTimer: ReturnType<typeof setTimeout> | null = null;
-
-function loadStored(): Map<string, LinkPreview> {
-  try {
-    const entries: unknown = JSON.parse(localStorage.getItem(STORED_KEY) ?? '[]');
-    return new Map(
-      (Array.isArray(entries) ? entries : []).filter(
-        (entry): entry is [string, LinkPreview] =>
-          Array.isArray(entry) &&
-          typeof entry[0] === 'string' &&
-          typeof entry[1]?.title === 'string' &&
-          typeof entry[1]?.site === 'string'
-      )
-    );
-  } catch {
-    return new Map();
+const answers = new DeviceCache<LinkPreview>(
+  'meshshack-link-preview-answers',
+  MAX_KEPT,
+  (value) => {
+    const preview = value as Partial<LinkPreview> | null;
+    return typeof preview?.title === 'string' && typeof preview.site === 'string';
   }
-}
-
-function keepAnswer(url: string, answer: LinkPreview): void {
-  answers.delete(url);
-  answers.set(url, answer);
-  if (answers.size > MAX_KEPT) answers.delete(answers.keys().next().value!);
-  // A chat with many links brings many answers at once: write them together.
-  storeTimer ??= setTimeout(() => {
-    storeTimer = null;
-    try {
-      localStorage.setItem(STORED_KEY, JSON.stringify([...answers]));
-    } catch {
-      // No room or no storage: they are asked for again next time.
-    }
-  }, 500);
-}
+);
 
 function loadPreview(url: string): Promise<LinkPreview | null> {
   let preview = previews.get(url);
   if (!preview) {
     preview = api.getLinkPreview(url).then(
       (answer) => {
-        keepAnswer(url, answer);
+        answers.keep(url, answer);
         return answer;
       },
       // Offline, or the page is gone: what was known still stands.

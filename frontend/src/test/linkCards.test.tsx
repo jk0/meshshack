@@ -21,9 +21,9 @@ describe('attached files', () => {
 
   it('keep the plain link when nothing is known', async () => {
     vi.mocked(api.getAttachmentInfo).mockRejectedValue(new Error('down'));
-    render(<div>{renderTextWithMentions('https://qu.ax/DocAb')}</div>);
+    render(<div>{renderTextWithMentions('https://qu.ax/DocNew')}</div>);
     fireEvent.error(screen.getByAltText('Attached image'));
-    expect(await screen.findByText('https://qu.ax/DocAb')).toBeInTheDocument();
+    expect(await screen.findByText('https://qu.ax/DocNew')).toBeInTheDocument();
     expect(screen.queryByAltText('Attached image')).toBeNull();
   });
 });

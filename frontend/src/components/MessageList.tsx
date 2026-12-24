@@ -59,6 +59,7 @@ import { PollCard } from './PollCard';
 import { isOnFileHost, useFileHost } from '../stores/fileHostStore';
 import { attachmentPictureSrc, hostedPictureSrc } from '../utils/attachmentLink';
 import { findPreviewLink, LinkPreviewCard } from './LinkPreviewCard';
+import { knownAttachments } from '../utils/attachmentMemory';
 import { keepPicture } from '../utils/keepPicture';
 import { parseLocationLink } from '../utils/location';
 import { linkReactions, type ReactionCount } from '../utils/messageReactions';
@@ -295,16 +296,29 @@ function renderMeshcoreOpenPayload(
   return null;
 }
 
+/** In pixels; the same as max-h-64. */
+const MAX_PICTURE_HEIGHT = 256;
+
 /** The picture or the file behind an attachment link; the link alone when unknown. */
 function Attachment({ url, src }: { url: string; src: string }) {
+  // Known from last time: a file's card or a picture's size is there at once,
+  // so the chat does not redraw or jump when it is opened again.
+  const [known] = useState(() => knownAttachments.get(url));
   const [isPicture, setIsPicture] = useState(true);
-  const [file, setFile] = useState<{ name: string; size: string } | null>(null);
+  const [file, setFile] = useState(known && 'name' in known ? known : null);
+  const size = known && 'width' in known ? known : null;
 
   const showFile = () => {
     setIsPicture(false);
     // Only qu.ax says what a file is called.
     if (attachmentPictureSrc(url)) {
-      api.getAttachmentInfo(src.slice(src.lastIndexOf('/') + 1)).then(setFile, () => {});
+      api.getAttachmentInfo(src.slice(src.lastIndexOf('/') + 1)).then(
+        (info) => {
+          knownAttachments.keep(url, info);
+          setFile(info);
+        },
+        () => {}
+      );
     }
   };
 
@@ -332,7 +346,19 @@ function Attachment({ url, src }: { url: string; src: string }) {
           <img
             src={src}
             alt="Attached image"
-            onLoad={() => keepPicture(src)}
+            decoding={size ? 'sync' : undefined}
+            style={
+              size
+                ? {
+                    width: Math.min(size.width, (size.width * MAX_PICTURE_HEIGHT) / size.height),
+                    aspectRatio: `${size.width} / ${size.height}`,
+                  }
+                : undefined
+            }
+            onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) => {
+              keepPicture(src);
+              if (width && height) knownAttachments.keep(url, { width, height });
+            }}
             onError={showFile}
             className="max-h-64 max-w-full rounded-md border border-border object-contain"
           />

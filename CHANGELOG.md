@@ -1,3 +1,7 @@
+## [4.3.7] - 2026-12-24
+
+* Bugfix: uploaded files and pictures no longer redraw or move the chat each time you open it
+
 ## [4.3.6] - 2026-12-24
 
 * Feature: choose which alerts you get in Settings > Radio-App Management > Alerts: companions not heard, repeaters not heard, new routes, repeaters relaying less, and low batteries. All stay on until you turn them off
