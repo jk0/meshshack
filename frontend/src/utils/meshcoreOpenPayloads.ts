@@ -191,6 +191,17 @@ export function splitReplyMention(text: string): SplitReplyMention | null {
   return { mention: match[1], body: match[2] };
 }
 
+/**
+ * Name of the person a reaction answers, or null when the text (without its
+ * "Sender: " label) is not a reaction or does not say. Same rule as
+ * reaction_target() on the server.
+ */
+export function reactionTargetName(text: string): string | null {
+  const reply = splitReplyMention(text);
+  if (reply && parseReaction(reply.body)) return reply.mention.slice(2, -1);
+  return parseMeshCoreOneReaction(text)?.targetSender ?? null;
+}
+
 // --- Encoding (sending) ---
 
 // meshcore-open hashes the reaction target with Dart's String.hashCode, so we

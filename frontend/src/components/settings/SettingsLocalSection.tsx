@@ -109,8 +109,12 @@ function PushDeviceManagement({
         <h3 className="text-base font-semibold tracking-tight">Web Push Notifications</h3>
         <p className="text-[0.8125rem] text-muted-foreground">
           {window.isSecureContext
-            ? 'Push notifications are not supported by this browser.'
-            : 'Web Push requires HTTPS. Access MeshShack over HTTPS (self-signed certificates work) to enable push notifications.'}
+            ? /iPhone|iPad/i.test(navigator.userAgent) ||
+              // An iPad says it is a Mac.
+              (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+              ? 'On an iPhone or iPad, add MeshShack to the Home Screen first (Share, then Add to Home Screen) and open it from there.'
+              : 'Push notifications are not supported by this browser.'
+            : 'Web Push requires HTTPS. On a phone, the certificate usually has to be a trusted one, not self-signed.'}
         </p>
       </div>
     );
@@ -192,7 +196,7 @@ function PushDeviceManagement({
                     {sub.last_success_at
                       ? `Last push: ${new Date(sub.last_success_at * 1000).toLocaleDateString()}`
                       : 'Never pushed'}
-                    {sub.failure_count > 0 && ` · ${sub.failure_count} failures`}
+                    {sub.failure_count > 0 && ` · last ${sub.failure_count} not delivered`}
                   </span>
                 </div>
                 <div className="flex gap-1">

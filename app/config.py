@@ -44,7 +44,8 @@ class Settings(BaseSettings):
     # server's address passes the same-origin check, because Origin and Host
     # then match.
     allowed_hosts: str = ""
-    vapid_subject: str = "mailto:noreply@meshcore.local"
+    # Apple refuses a .local address here.
+    vapid_subject: str = "mailto:noreply@example.com"
 
     @model_validator(mode="after")
     def validate_transport_exclusivity(self) -> "Settings":

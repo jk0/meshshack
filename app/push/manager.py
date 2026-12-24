@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 
 from pywebpush import WebPushException
+from requests.exceptions import RequestException
 
 from app.push.send import send_push
 from app.push.vapid import get_vapid_claims, get_vapid_private_key
@@ -20,11 +21,13 @@ from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
 from app.services.block_list import is_blocked
 from app.services.quiet_hours import QuietDigest, holds_message, message_kind, quiet_now
-from app.websocket import ws_manager
+from app.websocket import spawn_background, ws_manager
 
 logger = logging.getLogger(__name__)
 
 _SEND_TIMEOUT = 15  # seconds per push send
+# Waits before each new try when the push service or the internet is down.
+RETRY_DELAYS_SECONDS = (10, 60, 300)
 # Push services refuse a message over about 4 KB.
 MAX_NOTICE_CHARS = 900
 
@@ -116,6 +119,7 @@ class _SendResult:
     sub_id: str
     success: bool = False
     expired: bool = False
+    temporary: bool = False  # worth another try
 
 
 # A conversation with push turned on notifies at most once per this many
@@ -289,18 +293,37 @@ class PushManager:
             return_exceptions=True,
         )
 
-        # Batch-update all delivery outcomes in one transaction.
+        for sub, r in zip(subs, results, strict=True):
+            if isinstance(r, _SendResult) and r.temporary:
+                spawn_background(self._retry(sub["id"], payload, vapid_key))
+        await self._record([r for r in results if isinstance(r, _SendResult) and not r.temporary])
+
+    async def _retry(self, sub_id: str, payload: str, vapid_key: str) -> None:
+        """Try one device again after a send that may work later. It counts as
+        failed only when the last try fails too."""
+        result = _SendResult(sub_id=sub_id)
+        for delay in RETRY_DELAYS_SECONDS:
+            await asyncio.sleep(delay)
+            sub = await PushSubscriptionRepository.get(sub_id)
+            if sub is None:
+                return  # unsubscribed meanwhile
+            result = await self._send_one(sub, payload, vapid_key)
+            if not result.temporary:
+                break
+        await self._record([result])
+
+    async def _record(self, results: list[_SendResult]) -> None:
+        """Store all delivery outcomes in one transaction."""
         success_ids: list[str] = []
         failure_ids: list[str] = []
         remove_ids: list[str] = []
         for r in results:
-            if isinstance(r, _SendResult):
-                if r.expired:
-                    remove_ids.append(r.sub_id)
-                elif r.success:
-                    success_ids.append(r.sub_id)
-                else:
-                    failure_ids.append(r.sub_id)
+            if r.expired:
+                remove_ids.append(r.sub_id)
+            elif r.success:
+                success_ids.append(r.sub_id)
+            else:
+                failure_ids.append(r.sub_id)
         if success_ids or failure_ids or remove_ids:
             try:
                 await PushSubscriptionRepository.batch_record_outcomes(
@@ -329,10 +352,13 @@ class PushManager:
                 result.expired = True
             else:
                 logger.warning("Push send failed for %s: %s", sub_id, e)
-        except TimeoutError:
-            logger.warning("Push send timed out for %s", sub_id)
-        except Exception:
-            logger.debug("Push send error for %s", sub_id, exc_info=True)
+                result.temporary = status_code == 429 or status_code >= 500
+        except (TimeoutError, RequestException) as e:
+            logger.warning("Push service not reached for %s: %s", sub_id, e or "timed out")
+            result.temporary = True
+        except Exception as e:
+            # Such as a MESHCORE_VAPID_SUBJECT that cannot be signed.
+            logger.warning("Push send error for %s: %s", sub_id, e)
         return result
 
 

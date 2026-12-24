@@ -47,7 +47,7 @@ services:
       # MESHCORE_ENABLE_LOCAL_PRIVATE_KEY_EXPORT: "false"
 
       # Web Push
-      # Set a real mailto for iOS/Safari push; Apple's APNs rejects the default .local domain.
+      # Optional: how a push service can reach you if your server causes trouble.
       # MESHCORE_VAPID_SUBJECT: "mailto:you@example.com"
 
       # Logging

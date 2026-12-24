@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { browserLabel, usePushSubscription } from '../hooks/usePushSubscription';
+import { browserLabel, PUSH_ENDPOINT_KEY, usePushSubscription } from '../hooks/usePushSubscription';
 
 const mocks = vi.hoisted(() => ({
   api: {
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    warning: vi.fn(),
   },
 }));
 
@@ -57,6 +58,7 @@ describe('usePushSubscription', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
 
     activeSubscription = {
       endpoint: 'https://push.example.test/sub-old',
@@ -228,6 +230,64 @@ describe('usePushSubscription', () => {
       label: expect.any(String),
     });
     expect(result.current.currentSubscriptionId).toBe('sub-2');
+  });
+
+  describe('a device the server no longer knows', () => {
+    const OLD = 'https://push.example.test/sub-old';
+    const start = () => renderHook(() => usePushSubscription());
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+
+    it('remembers this device once it is known to be registered', async () => {
+      start();
+      await waitFor(() => expect(localStorage.getItem(PUSH_ENDPOINT_KEY)).toBe(OLD));
+      expect(mocks.toast.warning).not.toHaveBeenCalled();
+    });
+
+    it('offers to turn notifications on again, with a new subscription', async () => {
+      localStorage.setItem(PUSH_ENDPOINT_KEY, OLD);
+      mocks.api.getPushSubscriptions.mockResolvedValue([]);
+      const gone = activeSubscription!;
+      start();
+      await waitFor(() => expect(mocks.toast.warning).toHaveBeenCalled());
+      expect(mocks.api.pushSubscribe).not.toHaveBeenCalled();
+
+      const [, options] = mocks.toast.warning.mock.calls[0];
+      await act(async () => options.action.onClick());
+      await waitFor(() => expect(mocks.api.pushSubscribe).toHaveBeenCalled());
+      expect(gone.unsubscribe).toHaveBeenCalled();
+      expect(localStorage.getItem(PUSH_ENDPOINT_KEY)).toBe('https://push.example.test/sub-new');
+    });
+
+    it('does not ask again after the notice is dismissed', async () => {
+      localStorage.setItem(PUSH_ENDPOINT_KEY, OLD);
+      mocks.api.getPushSubscriptions.mockResolvedValue([]);
+      start();
+      await waitFor(() => expect(mocks.toast.warning).toHaveBeenCalled());
+      mocks.toast.warning.mock.calls[0][1].onDismiss();
+      expect(localStorage.getItem(PUSH_ENDPOINT_KEY)).toBeNull();
+    });
+
+    it('registers a changed endpoint by itself', async () => {
+      localStorage.setItem(PUSH_ENDPOINT_KEY, 'https://push.example.test/before');
+      mocks.api.getPushSubscriptions.mockResolvedValueOnce([]);
+      const { result } = start();
+      await waitFor(() => expect(result.current.isSubscribed).toBe(true));
+      expect(mocks.api.pushSubscribe.mock.calls[0][0].endpoint).toBe(OLD);
+      expect(mocks.toast.warning).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['never had notifications', null, () => Promise.resolve([])],
+      ['cannot reach the server', OLD, () => Promise.reject(new Error('offline'))],
+    ])('says nothing when it %s', async (_name, remembered, answer) => {
+      if (remembered) localStorage.setItem(PUSH_ENDPOINT_KEY, remembered);
+      mocks.api.getPushSubscriptions.mockImplementation(answer);
+      start();
+      await settle();
+      expect(mocks.toast.warning).not.toHaveBeenCalled();
+      expect(mocks.api.pushSubscribe).not.toHaveBeenCalled();
+      expect(localStorage.getItem(PUSH_ENDPOINT_KEY)).toBe(remembered);
+    });
   });
 });
 

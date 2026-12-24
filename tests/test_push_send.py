@@ -77,9 +77,14 @@ async def test_send_push_retries_with_ipv4_session_after_connect_timeout():
     )
 
 
-def test_get_vapid_claims_defaults_to_meshcore_local():
-    """Default subject is unchanged so existing deployments behave identically."""
-    assert get_vapid_claims() == {"sub": "mailto:noreply@meshcore.local"}
+def test_the_default_vapid_subject_can_be_signed_and_is_not_local():
+    """Apple refuses a .local address, so iPhones got nothing by default."""
+    from py_vapid import Vapid02
+
+    vapid = Vapid02()
+    vapid.generate_keys()
+    assert not get_vapid_claims()["sub"].endswith(".local")
+    assert vapid.sign({**get_vapid_claims(), "aud": "https://push.example.test"})
 
 
 def test_get_vapid_claims_honors_configured_subject(monkeypatch):

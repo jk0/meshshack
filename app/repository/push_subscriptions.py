@@ -9,10 +9,6 @@ from app.database import db
 
 logger = logging.getLogger(__name__)
 
-# Auto-delete subscriptions that have failed this many times consecutively
-# without any successful delivery in between.
-MAX_CONSECUTIVE_FAILURES = 15
-
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
     return {
@@ -107,7 +103,10 @@ class PushSubscriptionRepository:
     async def batch_record_outcomes(
         success_ids: list[str], failure_ids: list[str], remove_ids: list[str]
     ) -> None:
-        """Batch-update delivery outcomes in a single transaction."""
+        """Batch-update delivery outcomes in a single transaction.
+
+        Failures never remove a device: the server may just have been offline.
+        """
         now = int(time.time())
         async with db.tx() as conn:
             if remove_ids:
@@ -130,8 +129,3 @@ class PushSubscriptionRepository:
                     f"WHERE id IN ({placeholders})",
                     failure_ids,
                 )
-            # Evict subscriptions that have exceeded the failure threshold
-            await conn.execute(
-                "DELETE FROM push_subscriptions WHERE failure_count >= ?",
-                (MAX_CONSECUTIVE_FAILURES,),
-            )

@@ -509,6 +509,7 @@ export function App() {
     setContacts,
     blockedKeysRef,
     blockedNamesRef,
+    contactsRef,
     channelsRef,
     activeConversationRef,
     observeMessage,
@@ -537,7 +538,7 @@ export function App() {
         const names = settings.blocked_names ?? [];
         const unblocked =
           prevKeys.some((k) => !keys.includes(k)) || prevNames.some((n) => !names.includes(n));
-        applyBlockListChange(keys, names, unblocked);
+        applyBlockListChange(keys, names, contactsRef.current, unblocked);
       }
       void refreshUnreads();
       setVisibilityVersion((current) => current + 1);

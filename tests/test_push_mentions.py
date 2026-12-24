@@ -230,7 +230,9 @@ async def test_a_blocked_sender_never_pushes(test_db):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("status", "gone"), [(410, True), (404, True), (403, False), (500, False)])
+@pytest.mark.parametrize(
+    ("status", "gone"), [(410, True), (404, True), (403, False), (429, False), (500, False)]
+)
 async def test_only_a_device_that_is_gone_is_dropped(status, gone):
     import requests
     from pywebpush import WebPushException
@@ -244,3 +246,4 @@ async def test_only_a_device_that_is_gone_is_dropped(status, gone):
     ):
         result = await PushManager()._send_one(SUB, "{}", "key")
     assert (result.success, result.expired) == (False, gone)
+    assert result.temporary == (status in (429, 500))

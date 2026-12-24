@@ -295,7 +295,7 @@ You configure MeshShack with environment variables. Use only one radio connectio
 | `MESHCORE_ALLOWED_ORIGINS` | | Comma-separated origins that may call the API from another website, such as `https://ha.example`. Leave this empty for normal use. |
 | `MESHCORE_TRUST_FORWARDED_HOST` | false | Trust `X-Forwarded-Host` when a proxy rewrites `Host` to something other than loopback or a single-label upstream name. Set this only when the app port is reachable through that proxy. |
 | `MESHCORE_ALLOWED_HOSTS` | (empty) | Comma-separated host names (optionally `:port`) this server answers to, such as `meshshack.lan,192.168.1.10`. Requests for any other `Host` get 421. Loopback always works. Set it to block DNS rebinding, where a malicious site points its own name at your server, especially without HTTPS or Basic auth. |
-| `MESHCORE_VAPID_SUBJECT` | `mailto:noreply@meshcore.local` | Contact for Web Push (the VAPID `sub` claim). It must start with `mailto:` or `https:`. Apple rejects the `.local` default, so for iOS and Safari, set a real address, for example `mailto:you@example.com`. |
+| `MESHCORE_VAPID_SUBJECT` | `mailto:noreply@example.com` | Contact that push services can use if your server causes trouble (the VAPID `sub` claim). The default works, but a real address is better, for example `mailto:you@example.com`. An `https:` address must have no path. Apple refuses `.local` addresses. |
 
 Examples:
 

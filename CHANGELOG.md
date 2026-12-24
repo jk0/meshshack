@@ -1,3 +1,13 @@
+## [4.3.3] - 2026-12-24
+
+* Bugfix: Web Push no longer drops a device after 15 failed notifications, for example while the server had no internet. Only a device its push service says is gone is removed
+* Bugfix: a push notification that fails for a moment is tried again, for up to about 6 minutes. Before, it was lost
+* Bugfix: Web Push works on iPhones without setting `MESHCORE_VAPID_SUBJECT`. Apple refuses the old default address
+* Bugfix: the Test button for a push device says why it failed, and no longer removes a device when only the server was refused
+* Bugfix: reactions to someone you blocked are hidden and no longer notify, like their messages. A reaction that does not say who it is for still shows
+* Feature: when notifications have stopped on a device, the app says so when you open it and offers to turn them on again
+* Misc: on an iPhone, Settings explains that Web Push needs the app on the Home Screen
+
 ## [4.3.2] - 2026-12-23
 
 * Bugfix: a direct message the radio did not confirm stays in the chat, like a channel message already did. Before, its text went back in the box, where sending it again could deliver it twice

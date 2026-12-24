@@ -85,6 +85,36 @@ function getApplicationServerKeyBytes(
   return new Uint8Array(key);
 }
 
+/** The endpoint this browser last registered: it wants notifications. Not synced. */
+export const PUSH_ENDPOINT_KEY = 'meshshack-push-endpoint';
+
+function rememberEndpoint(endpoint: string | null): void {
+  try {
+    if (endpoint) localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
+    else localStorage.removeItem(PUSH_ENDPOINT_KEY);
+  } catch {
+    // Storage may be off; then a dropped device is not noticed.
+  }
+}
+
+function rememberedEndpoint(): string | null {
+  try {
+    return localStorage.getItem(PUSH_ENDPOINT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function register(pushSub: PushSubscription) {
+  const json = pushSub.toJSON();
+  return api.pushSubscribe({
+    endpoint: json.endpoint!,
+    p256dh: json.keys!.p256dh!,
+    auth: json.keys!.auth!,
+    label: browserLabel(navigator.userAgent),
+  });
+}
+
 export interface PushSubscriptionState {
   isSupported: boolean;
   isSubscribed: boolean;
@@ -111,6 +141,7 @@ export function usePushSubscription(): PushSubscriptionState {
   const [pushConversations, setPushConversations] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const vapidKeyRef = useRef<string | null>(null);
+  const subscribeRef = useRef<(fresh?: boolean) => Promise<string | null>>(async () => null);
 
   const reconcileCurrentSubscription = useCallback(
     (subs: PushSubscriptionInfo[], endpoint: string | null) => {
@@ -136,9 +167,9 @@ export function usePushSubscription(): PushSubscriptionState {
     if (supported) {
       // Always load all registered devices so Settings can manage them even
       // when this particular browser isn't subscribed.
-      const subsPromise = api.getPushSubscriptions().catch(() => [] as PushSubscriptionInfo[]);
+      const subsPromise = api.getPushSubscriptions().catch(() => null);
 
-      subsPromise.then(setAllSubscriptions);
+      subsPromise.then((subs) => subs && setAllSubscriptions(subs));
 
       // Check if THIS browser has an active push subscription and match it to a
       // backend record. `ready` never settles when the service worker failed to
@@ -147,7 +178,35 @@ export function usePushSubscription(): PushSubscriptionState {
         .then((reg) => reg.pushManager.getSubscription())
         .then(async (sub) => {
           const existing = await subsPromise;
-          reconcileCurrentSubscription(existing, sub?.endpoint ?? null);
+          if (!existing) return; // not known: say nothing about this device
+          const endpoint = sub?.endpoint ?? null;
+          reconcileCurrentSubscription(existing, endpoint);
+          if (endpoint && existing.some((s) => s.endpoint === endpoint)) {
+            rememberEndpoint(endpoint);
+            return;
+          }
+          const remembered = rememberedEndpoint();
+          if (!remembered) return;
+          if (sub && endpoint !== remembered) {
+            // The browser moved to a new endpoint by itself.
+            await register(sub);
+            rememberEndpoint(endpoint);
+            reconcileCurrentSubscription(await api.getPushSubscriptions(), endpoint);
+            return;
+          }
+          // Expired, or removed from another device: ask, once.
+          const blocked = Notification.permission === 'denied';
+          toast.warning('Notifications stopped on this device', {
+            id: 'push-stopped',
+            duration: Infinity,
+            description: blocked
+              ? 'They are blocked in the settings of this browser or phone.'
+              : 'It is no longer registered for them.',
+            ...(!blocked && {
+              action: { label: 'Turn on again', onClick: () => void subscribeRef.current(true) },
+            }),
+            onDismiss: () => rememberEndpoint(null),
+          });
         })
         .catch(() => {});
 
@@ -184,61 +243,65 @@ export function usePushSubscription(): PushSubscriptionState {
     }
   }, []);
 
-  const subscribe = useCallback(async (): Promise<string | null> => {
-    if (!isSupported) return null;
-    setLoading(true);
-    try {
-      const resp = await api.getVapidPublicKey();
-      vapidKeyRef.current = resp.public_key;
-      const vapidKeyBytes = urlBase64ToUint8Array(resp.public_key);
+  // `fresh` drops the browser's subscription first: the push service gave up on it.
+  const subscribe = useCallback(
+    async (fresh = false): Promise<string | null> => {
+      if (!isSupported) return null;
+      setLoading(true);
+      try {
+        const resp = await api.getVapidPublicKey();
+        vapidKeyRef.current = resp.public_key;
+        const vapidKeyBytes = urlBase64ToUint8Array(resp.public_key);
 
-      const reg = await withTimeout(
-        navigator.serviceWorker.ready,
-        3_000,
-        'Service worker activation'
-      );
-      let pushSub = await reg.pushManager.getSubscription();
-      const existingKeyBytes = getApplicationServerKeyBytes(pushSub?.options?.applicationServerKey);
-      const requiresRecreate =
-        pushSub !== null && !uint8ArraysEqual(existingKeyBytes, vapidKeyBytes);
+        const reg = await withTimeout(
+          navigator.serviceWorker.ready,
+          3_000,
+          'Service worker activation'
+        );
+        let pushSub = await reg.pushManager.getSubscription();
+        const existingKeyBytes = getApplicationServerKeyBytes(
+          pushSub?.options?.applicationServerKey
+        );
+        const requiresRecreate =
+          pushSub !== null && (fresh || !uint8ArraysEqual(existingKeyBytes, vapidKeyBytes));
 
-      if (requiresRecreate) {
-        await pushSub!.unsubscribe();
-        pushSub = null;
-      }
+        if (requiresRecreate) {
+          await pushSub!.unsubscribe();
+          pushSub = null;
+        }
 
-      if (!pushSub) {
-        pushSub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: vapidKeyBytes.buffer as ArrayBuffer,
+        if (!pushSub) {
+          pushSub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: vapidKeyBytes.buffer as ArrayBuffer,
+          });
+        }
+
+        const result = await register(pushSub);
+        rememberEndpoint(pushSub.endpoint);
+
+        setCurrentSubscriptionId(result.id);
+        await refreshSubscriptions();
+        return result.id;
+      } catch (err) {
+        console.error('Push subscribe failed:', err);
+        toast.error('Failed to enable push notifications', {
+          description: err instanceof Error ? err.message : 'Check that notifications are allowed',
+          duration: 8_000,
         });
+        return null;
+      } finally {
+        setLoading(false);
       }
+    },
+    [isSupported, refreshSubscriptions]
+  );
 
-      const json = pushSub.toJSON();
-      const result = await api.pushSubscribe({
-        endpoint: json.endpoint!,
-        p256dh: json.keys!.p256dh!,
-        auth: json.keys!.auth!,
-        label: browserLabel(navigator.userAgent),
-      });
-
-      setCurrentSubscriptionId(result.id);
-      await refreshSubscriptions();
-      return result.id;
-    } catch (err) {
-      console.error('Push subscribe failed:', err);
-      toast.error('Failed to enable push notifications', {
-        description: err instanceof Error ? err.message : 'Check that notifications are allowed',
-        duration: 8_000,
-      });
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, [isSupported, refreshSubscriptions]);
+  subscribeRef.current = subscribe;
 
   const unsubscribe = useCallback(async () => {
     setLoading(true);
+    rememberEndpoint(null);
     try {
       const reg = await navigator.serviceWorker.ready;
       const pushSub = await reg.pushManager.getSubscription();
@@ -278,6 +341,7 @@ export function usePushSubscription(): PushSubscriptionState {
       await api.deletePushSubscription(subscriptionId);
       if (subscriptionId === currentSubscriptionId) {
         setCurrentSubscriptionId(null);
+        rememberEndpoint(null);
         try {
           const reg = await navigator.serviceWorker.ready;
           const pushSub = await reg.pushManager.getSubscription();
@@ -291,14 +355,21 @@ export function usePushSubscription(): PushSubscriptionState {
     [currentSubscriptionId, refreshSubscriptions]
   );
 
-  const testPush = useCallback(async (subscriptionId: string) => {
-    try {
-      await api.testPushSubscription(subscriptionId);
-      toast.success('Test notification sent');
-    } catch {
-      toast.error('Test notification failed');
-    }
-  }, []);
+  const testPush = useCallback(
+    async (subscriptionId: string) => {
+      try {
+        await api.testPushSubscription(subscriptionId);
+        toast.success('Test notification sent');
+      } catch (err) {
+        toast.error('Test notification failed', {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      }
+      // It may have been counted, or have shown that the device is gone.
+      await refreshSubscriptions();
+    },
+    [refreshSubscriptions]
+  );
 
   return {
     isSupported,

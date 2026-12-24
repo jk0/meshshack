@@ -125,8 +125,9 @@ async def test_push(subscription_id: str) -> dict:
     except TimeoutError:
         raise HTTPException(status_code=408, detail="Push delivery timed out") from None
     except WebPushException as e:
-        status_code = getattr(getattr(e, "response", None), "status_code", 0)
-        if status_code in (403, 404, 410):
+        # Not `if e.response`: a requests.Response is false for any error status.
+        status_code = getattr(e.response, "status_code", 0)
+        if status_code in (404, 410):
             logger.info(
                 "Test push: subscription stale (HTTP %d), removing %s",
                 status_code,
@@ -135,8 +136,15 @@ async def test_push(subscription_id: str) -> dict:
             await PushSubscriptionRepository.delete(subscription_id)
             raise HTTPException(
                 status_code=410,
-                detail="Subscription is stale (VAPID key mismatch or expired). "
-                "Re-enable push from a conversation header.",
+                detail="This device is no longer registered with its push service. "
+                "Open MeshShack on it and turn on notifications again.",
+            ) from None
+        if status_code == 403:
+            logger.warning("Test push refused: %s", e)
+            raise HTTPException(
+                status_code=422,
+                detail="The push service refused this server. Unsubscribe the device and "
+                "subscribe it again. If that does not help, check MESHCORE_VAPID_SUBJECT.",
             ) from None
         logger.warning("Test push failed: %s", e)
         raise HTTPException(status_code=422, detail=f"Push delivery failed: {e}") from None

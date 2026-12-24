@@ -7,6 +7,7 @@ from pathlib import Path
 import aiosqlite
 
 from app.config import settings
+from app.services.message_reactions import reaction_target
 
 logger = logging.getLogger(__name__)
 
@@ -282,6 +283,9 @@ class Database:
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._connection = await aiosqlite.connect(self.db_path)
         self._connection.row_factory = aiosqlite.Row
+        await self._connection.create_function(
+            "reaction_target", 2, reaction_target, deterministic=True
+        )
 
         # WAL mode: faster writes, concurrent readers during writes, no journal file churn.
         # Persists in the DB file but we set it explicitly on every connection.
@@ -344,6 +348,7 @@ class Database:
         for _ in range(READER_POOL_SIZE):
             conn = await aiosqlite.connect(uri, uri=True)
             conn.row_factory = aiosqlite.Row
+            await conn.create_function("reaction_target", 2, reaction_target, deterministic=True)
             await conn.execute("PRAGMA busy_timeout = 5000")
             await conn.execute(f"PRAGMA cache_size = {READER_CACHE_KB}")
             await conn.execute("PRAGMA temp_store = MEMORY")

@@ -65,8 +65,8 @@ def get_vapid_claims() -> dict[str, str]:
     """VAPID JWT claims for Web Push.
 
     The ``sub`` (subject) claim is configurable via ``MESHCORE_VAPID_SUBJECT``.
-    Apple's push service (APNs) rejects subjects on reserved TLDs such as
-    ``.local`` with ``403 BadJwtToken``, so iOS/Safari operators must set this
-    to a real ``mailto:`` or ``https:`` contact.
+    Apple's push service (APNs) rejects a ``.local`` address with ``403
+    BadJwtToken``. An ``https:`` contact has to be a bare host: py_vapid refuses
+    to sign one with a path.
     """
     return {"sub": settings.vapid_subject}

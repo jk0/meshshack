@@ -439,6 +439,15 @@ class MessageRepository:
         blocked_matchers: list[str] = []
         params: list[Any] = []
 
+        def reaction_to(names: str) -> str:
+            """Matches a reaction to one of these names. INSTR keeps the Python
+            function off ordinary messages; COALESCE because NOT (NULL) would
+            hide the row."""
+            return (
+                f"(INSTR({prefix}text, '@[') > 0 AND COALESCE("
+                f"reaction_target({prefix}text, {prefix}sender_name) IN ({names}), 0))"
+            )
+
         if blocked_keys:
             placeholders = ",".join("?" for _ in blocked_keys)
             blocked_matchers.append(
@@ -450,12 +459,19 @@ class MessageRepository:
                 f" AND {prefix}sender_key IN ({placeholders}))"
             )
             params.extend(blocked_keys)
+            # A reaction carries only a name, so a key matches through its contact.
+            blocked_matchers.append(
+                reaction_to(f"SELECT name FROM contacts WHERE public_key IN ({placeholders})")
+            )
+            params.extend(blocked_keys)
 
         if blocked_names:
             placeholders = ",".join("?" for _ in blocked_names)
             blocked_matchers.append(
                 f"({prefix}sender_name IS NOT NULL AND {prefix}sender_name IN ({placeholders}))"
             )
+            params.extend(blocked_names)
+            blocked_matchers.append(reaction_to(placeholders))
             params.extend(blocked_names)
 
         if not blocked_matchers:

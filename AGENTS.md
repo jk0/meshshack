@@ -6,7 +6,7 @@ An independent project (`origin` = jk0/meshshack), based on statico/remoteterm-m
 
 - Version: plain `X.Y.Z` since 4.0.0, in `pyproject.toml`, `uv.lock`, `frontend/package.json`, `frontend/package-lock.json` and `CHANGELOG.md`. Older releases were `X.Y.Z+jk0.N` on top of an upstream version.
 - Tags: `vX.Y.Z`. Upstream's tags have no `v`; never push those here. A tag makes `.github/workflows/docker.yml` publish the image `ghcr.io/jk0/meshshack:X.Y.Z`, and `release.yml` publish the GitHub release with the prebuilt-frontend zip that `scripts/setup/fetch_prebuilt_frontend.py` downloads. `main` publishes `latest`.
-- Upstream is checked about once a month and after its releases: `git fetch upstream`, then `git log <last checked>..upstream/main`. Take over the security fixes, bug fixes and features wanted here, adapted by hand, with a commit message of our own. Upstream was last checked at `d9cc8080` (2026-12-20).
+- Upstream is checked about once a month and after its releases: `git fetch upstream`, then `git log <last checked>..upstream/main`. Take over the security fixes, bug fixes and features wanted here, adapted by hand, with a commit message of our own. Upstream was last checked at `892ed51b` (3.31.2, 2026-12-24).
 - The name was RemoteTerm before 4.0.0. What was stored under it moves over by itself: `fork_schema.py` renames the saved preferences, `frontend/src/utils/renamedStorage.ts` the browser storage, `sw.js` drops the old caches, and `install_service.sh` keeps an existing `remoteterm` service.
 - Schema changes: never add a numbered `app/migrations/_NNN_*.py`. Those numbers are upstream's, and a database that ran one of ours under a number would skip an upstream migration taken over later with the same number. Add columns and tables to `app/migrations/fork_schema.py` instead: idempotent checks run on every startup, and `user_version` is left alone.
 - Commits, issues and docs are attributed to the owner only. Do not add AI attribution or co-author trailers.
@@ -503,11 +503,11 @@ Community MQTT forwards raw packets only. Its derived `path` field, when present
 
 Web Push is a standalone subsystem (`app/push/`) that sends browser push notifications for incoming messages even when the browser tab is closed. It is **not** a fanout module — it manages its own per-browser subscriptions, while the set of push-enabled conversations is stored once per server instance.
 
-- **Requires HTTPS** (self-signed certificates work) and outbound internet from the server to reach browser push services (Google FCM, Mozilla autopush).
+- **Requires HTTPS** (on phones, a trusted certificate: a self-signed one is often not enough) and outbound internet from the server to reach browser push services (Google FCM, Mozilla autopush).
 - VAPID key pair is auto-generated on first startup and stored in `app_settings`.
 - Each browser subscription is stored in `push_subscriptions` with device identity and delivery state. The set of push-enabled conversations is stored globally in `app_settings.push_conversations`, so all subscribed browsers receive the same configured rooms/DMs.
 - `broadcast_event()` in `websocket.py` dispatches to `push_manager.dispatch_message()` alongside fanout for `message` events.
-- Expired subscriptions (HTTP 404/410 from push service) are auto-deleted.
+- Expired subscriptions (HTTP 404/410 from push service) are auto-deleted, and nothing else deletes one. Sends that may work later (offline, 429, 5xx) are tried again three times.
 - Frontend: service worker (`sw.js`) handles push display, notification click navigation, and offline reading. The `BellRing` icon in `ChatHeader` toggles per-conversation push. Device management lives in Settings > Local.
 
 ### Server-Side Decryption
@@ -558,7 +558,7 @@ mc.subscribe(EventType.ACK, handler)
 | `MESHCORE_LOAD_WITH_AUTOEVICT` | `false` | Enable autoevict contact loading: sets `AUTO_ADD_OVERWRITE_OLDEST` on the radio so adds never fail with TABLE_FULL, skips the removal phase during reconcile, and allows blind loading when `get_contacts` fails. Loaded contacts are not radio-favorited and may be evicted by new adverts when the table is full. |
 | `MESHCORE_SKIP_POST_CONNECT_SYNC` | `false` | Debug/diagnostic escape hatch: skip the contact/channel sync-and-offload, startup advertisement, and pending-message drain during post-connect setup, and do not start the periodic sync/advert/message-poll/telemetry background loops. Handler registration, key export, time sync, flood-scope apply, and auto message fetching still run. Useful when the radio's contact/channel state must be left untouched; not for normal operation. |
 | `MESHCORE_ENABLE_LOCAL_PRIVATE_KEY_EXPORT` | `false` | Enable `GET /api/radio/private-key` to return the in-memory private key as hex. Disabled by default; only enable on a trusted network where you need to retrieve the key (e.g. for backup or migration). |
-| `MESHCORE_VAPID_SUBJECT` | `mailto:noreply@meshcore.local` | Subject (`sub`) claim for Web Push VAPID tokens; must be a `mailto:` or `https:` contact. Apple's push service (APNs) rejects the default `.local` domain with `403 BadJwtToken`, so iOS/Safari operators must set this to a real address. Google FCM (Chrome/Android) accepts the default. |
+| `MESHCORE_VAPID_SUBJECT` | `mailto:noreply@example.com` | Contact that push services can use if your server causes trouble (the VAPID `sub` claim). The default works, but a real address is better, for example `mailto:you@example.com`. An `https:` address must have no path. Apple refuses `.local` addresses. |
 | `MESHCORE_ALLOWED_ORIGINS` | *(none)* | Comma-separated full origins allowed to make cross-origin browser writes and WebSocket connections, for example `https://ha.example`. |
 | `MESHCORE_TRUST_FORWARDED_HOST` | `false` | Also treat `X-Forwarded-Host` as the browser host when `Host` is not loopback or a single-label upstream name. Use this only when that proxy is the only path to the app. |
 | `MESHCORE_ALLOWED_HOSTS` | (empty) | Host names (optionally `:port`) the server answers to; other `Host` values get 421 before any other check. Loopback is always allowed. Blocks DNS rebinding. |

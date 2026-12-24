@@ -564,3 +564,98 @@ async def test_blocked_senders_do_not_reach_apprise(test_db):
             {"type": "CHAN", "conversation_key": "CC", "sender_name": "Al", "text": "Al: hi"}
         )
         deliver.assert_awaited_once()
+
+
+class TestReactionsToBlockedPeople:
+    """A reaction to someone blocked is hidden, not only messages from them."""
+
+    CHANNEL = "EE" * 16
+    BOB = "aa" * 32
+    HIDDEN = [
+        ("Alice", "Alice: 👍@[Bob]\nb45pc4ek"),
+        ("Alice", "Alice: @[Bob]❤️\ntpmh79ve"),
+        ("Alice", "Alice: @[Bob] r:12ab:00"),
+        (None, "Alice: @[Bob] r:12ab:01"),
+        ("A: B", "A: B: 👍@[Bob]\nb45pc4ek"),
+    ]
+    VISIBLE = [
+        ("Alice", "Alice: 👍@[Carol]\nb45pc4ek"),
+        ("Alice", "Alice: 👍@[Bobby]\nb45pc4ek"),
+        ("Alice", "Alice: @[Bob] r:12ab:ff"),  # no such emoji
+        ("Alice", "Alice: @[Bob] nice antenna"),
+        ("Alice", "Alice: see you @[Bob]\ntomorrow"),  # "tomorrow" is a valid hash
+        ("Alice", "Alice: r:12ab:00"),
+        ("Alice", "Alice: hello"),
+    ]
+    MINE = "Me: 👍@[Bob]\nb45pc4ek"
+
+    @pytest.fixture(params=["name", "key"])
+    async def blocks(self, request, test_db):
+        await ContactRepository.upsert({"public_key": self.BOB, "name": "Bob"})
+        await ContactRepository.upsert({"public_key": "bb" * 32})  # no name
+        if request.param == "name":
+            await AppSettingsRepository.toggle_blocked_name("Bob")
+            return {"blocked_names": ["Bob"]}
+        await AppSettingsRepository.toggle_blocked_key(self.BOB)
+        await AppSettingsRepository.toggle_blocked_key("bb" * 32)
+        return {"blocked_keys": [self.BOB, "bb" * 32]}
+
+    @pytest.mark.asyncio
+    async def test_hidden_from_chat_and_unread(self, blocks):
+        await ChannelRepository.upsert(key=self.CHANNEL, name="#react")
+        await ChannelRepository.update_last_read_at(self.CHANNEL, 0)
+        now = int(time.time())
+        rows = [*self.HIDDEN, *self.VISIBLE, ("Me", self.MINE)]
+        for i, (sender, text) in enumerate(rows):
+            await MessageRepository.create(
+                msg_type="CHAN",
+                text=text,
+                received_at=now + i,
+                conversation_key=self.CHANNEL,
+                sender_timestamp=now + i,
+                sender_name=sender,
+                outgoing=text == self.MINE,
+            )
+
+        expected = {text for _, text in self.VISIBLE} | {self.MINE}
+        messages = await MessageRepository.get_all(**blocks)
+        assert {m.text for m in messages} == expected
+        around, _, _ = await MessageRepository.get_around(message_id=messages[0].id, **blocks)
+        assert {m.text for m in around} == expected
+        unreads = await MessageRepository.get_unread_counts(**blocks)
+        assert unreads["counts"][f"channel-{self.CHANNEL}"] == len(self.VISIBLE)
+
+    @pytest.mark.asyncio
+    async def test_not_announced(self, blocks):
+        from app.services.block_list import is_blocked
+
+        def event(sender, text, **extra):
+            return {
+                "type": "CHAN",
+                "conversation_key": self.CHANNEL,
+                "sender_name": sender,
+                "text": text,
+                **extra,
+            }
+
+        for row in self.HIDDEN:
+            assert await is_blocked(event(*row)), row
+        for row in self.VISIBLE:
+            assert not await is_blocked(event(*row)), row
+        assert not await is_blocked(event("Me", self.MINE, outgoing=True))
+
+    @pytest.mark.asyncio
+    async def test_reader_connections_have_the_function(self, tmp_path):
+        """A file database reads through its own connections."""
+        from app.database import Database
+
+        database = Database(str(tmp_path / "t.db"))
+        await database.connect()
+        try:
+            async with database.readonly() as conn:
+                async with conn.execute(
+                    "SELECT reaction_target(?, ?)", (self.HIDDEN[0][1], "Alice")
+                ) as cursor:
+                    assert (await cursor.fetchone())[0] == "Bob"
+        finally:
+            await database.disconnect()
