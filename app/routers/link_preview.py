@@ -1,8 +1,10 @@
 """Title and description of a web page linked in a message.
 
 The server fetches the page, so the reader's browser never contacts a host a
-stranger picked. That host does see this server's address, which is why the
-web app only asks when the user turned link previews on.
+stranger picked. That host does see this server's address, which is why pages
+are only fetched when the user turned link previews on: when a message with a
+link arrives, so the preview is there before the chat is opened, or when the web
+app asks for one that is not known yet.
 
 Anyone on a channel can post a link, so it must not reach inside this network:
 every hop is resolved here, refused unless its addresses are all public, and
@@ -11,9 +13,11 @@ connected to by that same address, so a second DNS answer cannot change it.
 
 import asyncio
 import logging
+import re
 import time
 from collections import OrderedDict
 from html.parser import HTMLParser
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -21,6 +25,9 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from app.public_address import NotPublic, resolve_public_address
+from app.repository import LinkPreviewRepository, UiPreferenceRepository
+from app.services.block_list import is_blocked
+from app.websocket import spawn_background
 
 logger = logging.getLogger(__name__)
 
@@ -28,9 +35,13 @@ router = APIRouter(prefix="/link-preview", tags=["link-preview"])
 
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_REDIRECTS = 4
+MAX_URL_LENGTH = 2000
 TOTAL_SECONDS = 12
 FAILED_FOR_SECONDS = 600
+# After this an old answer is still given at once, and the page is read again.
 KEPT_FOR_SECONDS = 86400
+_LINK = re.compile(r"https?://[^\s<>\"]+")
+_ENABLED_KEY = "meshshack-link-previews"
 MAX_CACHED = 1000
 _TIMEOUT = httpx.Timeout(8.0, connect=5.0)
 _HEADERS = {
@@ -96,7 +107,8 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> tuple[str, str]:
             page = bytearray()
             async for chunk in response.aiter_raw():
                 page += chunk
-                if len(page) >= MAX_PAGE_BYTES:
+                # Everything a preview uses is in the head.
+                if len(page) >= MAX_PAGE_BYTES or b"</head>" in page[-len(chunk) - 7 :].lower():
                     break
             try:
                 return url, page.decode(response.charset_encoding or "utf-8", errors="replace")
@@ -166,27 +178,80 @@ async def _load(url: str) -> LinkPreview | None:
         return None
 
 
-async def _load_and_keep(url: str) -> LinkPreview | None:
-    preview = await _load(url)
-    lifetime = KEPT_FOR_SECONDS if preview else FAILED_FOR_SECONDS
+def _remember(url: str, preview: LinkPreview | None, lifetime: float) -> None:
     _cache[url] = (time.monotonic() + lifetime, preview)
     _cache.move_to_end(url)
     while len(_cache) > MAX_CACHED:
         _cache.popitem(last=False)
+
+
+async def _load_and_keep(url: str) -> LinkPreview | None:
+    preview = await _load(url)
+    if preview is None:
+        # A page that is down for a moment keeps the preview it had.
+        known = _cache.get(url, (0.0, None))[1]
+        _remember(url, known, FAILED_FOR_SECONDS)
+        return known
+    _remember(url, preview, KEPT_FOR_SECONDS)
+    try:
+        await LinkPreviewRepository.save(url, preview.model_dump_json())
+    except Exception:
+        logger.warning("Could not store a link preview", exc_info=True)
     return preview
 
 
-@router.get("", response_model=LinkPreview)
-async def get_link_preview(url: str = Query(max_length=2000)) -> LinkPreview:
-    """Title and description of a public web page."""
+def _start_loading(url: str) -> asyncio.Task[LinkPreview | None]:
+    task = _running.get(url)
+    if task is None:
+        task = spawn_background(_load_and_keep(url))
+        _running[url] = task
+        task.add_done_callback(lambda _: _running.pop(url, None))
+    return task
+
+
+async def _recall(url: str) -> None:
+    """Bring a stored preview back into memory after a restart."""
+    try:
+        stored = await LinkPreviewRepository.get(url)
+        if stored and url not in _cache:
+            fetched_at, preview = stored
+            age = max(0.0, time.time() - fetched_at)
+            _remember(url, LinkPreview.model_validate_json(preview), KEPT_FOR_SECONDS - age)
+    except Exception:
+        logger.warning("Could not read a stored link preview", exc_info=True)
+
+
+async def _preview(url: str) -> LinkPreview | None:
+    if url not in _cache:
+        await _recall(url)
     expires, preview = _cache.get(url, (0.0, None))
-    if expires <= time.monotonic():
-        task = _running.get(url)
-        if task is None:
-            task = asyncio.create_task(_load_and_keep(url))
-            _running[url] = task
-            task.add_done_callback(lambda _: _running.pop(url, None))
-        preview = await asyncio.shield(task)
+    if expires > time.monotonic():
+        return preview
+    task = _start_loading(url)
+    return preview or await asyncio.shield(task)
+
+
+def first_link(text: str) -> str | None:
+    """The first link in a message, cut off like the web app does (findPreviewLink)."""
+    match = _LINK.search(text)
+    return re.sub(r"[.,;:!?)\]]+$", "", match.group()) if match else None
+
+
+async def prepare_link_preview(data: dict[str, Any]) -> None:
+    """Have the preview ready before a new message is read."""
+    url = first_link(data.get("text") or "")
+    if url is None or len(url) > MAX_URL_LENGTH:
+        return
+    if (await UiPreferenceRepository.get_all()).get(_ENABLED_KEY) != "true":
+        return
+    if not await is_blocked(data):
+        await _preview(url)
+
+
+@router.get("", response_model=LinkPreview)
+async def get_link_preview(url: str = Query(max_length=MAX_URL_LENGTH)) -> LinkPreview:
+    """Title and description of a public web page."""
+    preview = await _preview(url)
     if preview is None:
         raise HTTPException(status_code=404, detail="No preview for this link")
     return preview

@@ -143,7 +143,11 @@ class BatteryMonitor:
         self._task: asyncio.Task | None = None
 
     async def check_once(self, now: int | None = None) -> None:
-        tracked = (await AppSettingsRepository.get()).tracked_telemetry_repeaters
+        settings = await AppSettingsRepository.get()
+        if not settings.alert_kinds.battery:
+            self._low.clear()
+            return
+        tracked = settings.tracked_telemetry_repeaters
         self._low &= set(tracked)
         for key in tracked:
             result = await get_battery_forecast(key, now)

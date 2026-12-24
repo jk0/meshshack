@@ -287,6 +287,7 @@ class ContactRoutingOverrideRequest(BaseModel):
 # Contact type constants
 CONTACT_TYPE_REPEATER = 2
 CONTACT_TYPE_ROOM = 3
+CONTACT_TYPE_SENSOR = 4
 
 
 class ContactAdvertPath(BaseModel):
@@ -1084,6 +1085,18 @@ class QuietHours(BaseModel):
     allow_mentions: bool = Field(default=True, description="Mentions and watch words")
 
 
+class AlertKinds(BaseModel):
+    """Which of the app's own alerts to raise. All on unless turned off."""
+
+    quiet_companions: bool = Field(default=True, description="A favorite person went quiet")
+    quiet_repeaters: bool = Field(
+        default=True, description="A favorite repeater, room server or sensor went quiet"
+    )
+    new_routes: bool = Field(default=True, description="A new route to a favorite")
+    relaying: bool = Field(default=True, description="A repeater relays much less than usual")
+    battery: bool = Field(default=True, description="A tracked repeater's battery runs out soon")
+
+
 class DigestSettings(BaseModel):
     """A scheduled summary notification. Off unless turned on."""
 
@@ -1289,6 +1302,9 @@ class AppSettings(BaseModel):
     favorite_quiet_hours: int = Field(
         default=24,
         description="Alert when a favorite contact has not been heard for this many hours (0 = off)",
+    )
+    alert_kinds: AlertKinds = Field(
+        default_factory=AlertKinds, description="Which of the app's own alerts to raise"
     )
     push_mentions: bool = Field(
         default=False,

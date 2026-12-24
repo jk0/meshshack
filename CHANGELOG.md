@@ -1,3 +1,9 @@
+## [4.3.6] - 2026-12-24
+
+* Feature: choose which alerts you get in Settings > Radio-App Management > Alerts: companions not heard, repeaters not heard, new routes, repeaters relaying less, and low batteries. All stay on until you turn them off
+* Bugfix: link previews no longer appear a moment after you open a chat. They now survive an update or restart, the app remembers them on the device, and a new message's link is fetched when it arrives
+* Misc: the path and the recent traces on the Trace page use the full width of the window
+
 ## [4.3.5] - 2026-12-24
 
 * Feature: the Trace page draws the path as a connected route. A pulse runs along it while a trace is out, then each link lights up with its signal (strong, fair or weak), and the weakest link is named

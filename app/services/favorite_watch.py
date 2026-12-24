@@ -4,6 +4,7 @@ Checks favorites every few minutes against what this radio has heard:
 
 - Quiet: not heard for `favorite_quiet_hours` (a setting; 0 turns it off).
   One alert per quiet spell, and a note when the favorite is heard again.
+  Companions and repeaters can be turned off apart (`alert_kinds`).
 - New route: its learned direct route changed from one known route to
   another. Losing a route (back to flood) is not reported: DM retries reset
   routes on purpose.
@@ -15,7 +16,7 @@ import asyncio
 import logging
 import time
 
-from app.models import Contact
+from app.models import CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM, CONTACT_TYPE_SENSOR, Contact
 from app.repository import AppSettingsRepository, ContactRepository
 from app.services.alerts import raise_alert
 
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 CHECK_INTERVAL_SECONDS = 10 * 60
 STARTUP_DELAY_SECONDS = 180
 DEFAULT_QUIET_HOURS = 24
+_INFRASTRUCTURE = (CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM, CONTACT_TYPE_SENSOR)
 
 
 def _name(contact: Contact) -> str:
@@ -55,6 +57,7 @@ class FavoriteWatchMonitor:
         now = int(time.time()) if now is None else now
         settings = await AppSettingsRepository.get()
         quiet_after = max(0, settings.favorite_quiet_hours) * 3600
+        kinds = settings.alert_kinds
         favorites = await ContactRepository.get_favorites()
         current = {c.public_key for c in favorites}
         # Unfavorited contacts drop out of the watch.
@@ -65,7 +68,12 @@ class FavoriteWatchMonitor:
             key = contact.public_key
             last_seen = contact.last_seen
             silent_for = now - last_seen if last_seen else None
-            if quiet_after and silent_for is not None and silent_for >= quiet_after:
+            wanted = quiet_after > 0 and (
+                kinds.quiet_repeaters if contact.type in _INFRASTRUCTURE else kinds.quiet_companions
+            )
+            if not wanted:
+                self._quiet.pop(key, None)
+            elif silent_for is not None and silent_for >= quiet_after:
                 if key not in self._quiet:
                     self._quiet[key] = last_seen
                     logger.info("Favorite %s not heard for %ss", key[:12], silent_for)
@@ -82,7 +90,7 @@ class FavoriteWatchMonitor:
             route = _route(contact)
             if key in self._routes:
                 old = self._routes[key]
-                if old is not None and route is not None and route != old:
+                if kinds.new_routes and old is not None and route is not None and route != old:
                     raise_alert(
                         f"New route to {_name(contact)}",
                         level="ok",

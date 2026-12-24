@@ -10,7 +10,7 @@ import { formatTime } from '../../utils/messageParser';
 import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
-import { FavoriteAlertsSetting } from './FavoriteAlertsSetting';
+import { AlertsSetting } from './AlertsSetting';
 import { AreaAlertsSetting } from './AreaAlertsSetting';
 import { FileHostSetting } from './FileHostSetting';
 import { DigestSetting } from './DigestSetting';
@@ -251,9 +251,10 @@ export function SettingsRadioAppSection({
 
       <Separator />
 
-      <FavoriteAlertsSetting
+      <AlertsSetting
         hours={appSettings.favorite_quiet_hours ?? 24}
-        onSave={(favorite_quiet_hours) => onSaveAppSettings({ favorite_quiet_hours })}
+        kinds={appSettings.alert_kinds}
+        onSave={onSaveAppSettings}
       />
 
       <Separator />

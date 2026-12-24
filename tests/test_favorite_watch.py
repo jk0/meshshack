@@ -96,3 +96,52 @@ async def test_changing_the_setting_does_not_say_heard_again(test_db):
 
     await AppSettingsRepository.update(favorite_quiet_hours=0)
     assert await _check(monitor) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_companions_and_repeaters_are_turned_off_apart(test_db):
+    person = "cd" * 32
+    await _favorite(last_seen=NOW - 25 * 3600)
+    await ContactRepository.upsert(
+        ContactUpsert(public_key=person, name="Al", type=1, last_seen=NOW - 25 * 3600)
+    )
+    await ContactRepository.set_favorite(person, True)
+
+    async def alerts(**off):
+        await AppSettingsRepository.update(alert_kinds=off)
+        return (await _check(FavoriteWatchMonitor()))[0]
+
+    assert len(await alerts()) == 2
+    assert await alerts(quiet_companions=False) == ["Hilltop has not been heard for 25 hours"]
+    assert await alerts(quiet_repeaters=False) == ["Al has not been heard for 25 hours"]
+
+
+@pytest.mark.asyncio
+async def test_turned_off_after_an_alert_stays_silent_when_heard_again(test_db):
+    monitor = FavoriteWatchMonitor()
+    await _favorite(last_seen=NOW - 25 * 3600)
+    assert len((await _check(monitor))[0]) == 1
+
+    await AppSettingsRepository.update(alert_kinds={"quiet_repeaters": False})
+    await _favorite(last_seen=NOW)
+    assert await _check(monitor) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_new_route_alerts_can_be_off(test_db):
+    monitor = FavoriteWatchMonitor()
+    await AppSettingsRepository.update(alert_kinds={"new_routes": False})
+    await _favorite(last_seen=NOW, path="aa", path_len=1)
+    await _check(monitor)
+    await _favorite(last_seen=NOW, path="bbcc", path_len=2)
+    assert await _check(monitor) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_alert_kinds_are_saved_through_the_api(test_db):
+    from app.models import AlertKinds
+    from app.routers.settings import AppSettingsUpdate, update_settings
+
+    assert (await AppSettingsRepository.get()).alert_kinds == AlertKinds()  # all on
+    saved = await update_settings(AppSettingsUpdate(alert_kinds=AlertKinds(battery=False)))
+    assert saved.alert_kinds == AlertKinds(battery=False)

@@ -859,7 +859,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
         >
           {viaChoices.length > 0 ? (
             <div
-              className={cn('flex max-w-xl items-center gap-3', hasPath && 'hidden lg:flex')}
+              className={cn('flex items-center gap-3', hasPath && 'hidden lg:flex')}
               title="This repeater becomes the first and the last hop of every trace"
             >
               <label htmlFor="trace-via" className="shrink-0 text-sm">
@@ -882,7 +882,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
           ) : null}
 
           {hasPath ? (
-            <div className="max-w-xl space-y-4 lg:rounded-lg lg:border lg:border-border lg:bg-card lg:p-4">
+            <div className="space-y-4 lg:rounded-lg lg:border lg:border-border lg:bg-card lg:p-4">
               <div className={cn('relative', loading && 'trace-running')}>
                 {loading ? <span className="trace-pulse" aria-hidden="true" /> : null}
                 <TraceNodeRow
@@ -1034,7 +1034,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
             </p>
           )}
           {recentTraces.length > 0 ? (
-            <div className={cn('max-w-xl', hasPath && 'hidden lg:block')}>
+            <div className={cn(hasPath && 'hidden lg:block')}>
               <div className="flex items-center justify-between">
                 <h3 className={heading}>Recent traces</h3>
                 <Button

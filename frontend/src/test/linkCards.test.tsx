@@ -56,4 +56,28 @@ describe('link previews', () => {
     await waitFor(() => expect(api.getLinkPreview).toHaveBeenCalledTimes(2));
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('are there at once after the app starts again, also offline', async () => {
+    vi.mocked(api.getLinkPreview).mockResolvedValueOnce({
+      url: 'https://c.com/',
+      site: 'c.com',
+      title: 'Kept page',
+      description: null,
+    });
+    const { unmount } = render(<LinkPreviewCard url="https://c.com/" />);
+    await screen.findByText('Kept page');
+    await waitFor(() =>
+      expect(localStorage.getItem('meshshack-link-preview-answers')).toContain('Kept page')
+    );
+    unmount();
+
+    vi.resetModules();
+    const { api: freshApi } = await import('../api');
+    vi.mocked(freshApi.getLinkPreview).mockReset().mockRejectedValue(new Error('offline'));
+    const fresh = await import('../components/LinkPreviewCard');
+    render(<fresh.LinkPreviewCard url="https://c.com/" />);
+    expect(screen.getByText('Kept page')).toBeInTheDocument();
+    await waitFor(() => expect(freshApi.getLinkPreview).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Kept page')).toBeInTheDocument();
+  });
 });

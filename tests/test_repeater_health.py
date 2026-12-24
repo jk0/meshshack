@@ -151,3 +151,14 @@ async def test_relay_history_shows_the_day_a_repeater_went_deaf(test_db):
 
     assert [(w.count, w.total) for w in windows] == [(10, 10), (10, 10), (0, 10)]
     assert windows[0].start == NOW - 3 * 86400
+
+
+@pytest.mark.asyncio
+async def test_relaying_alerts_can_be_off(test_db):
+    from app.repository import AppSettingsRepository
+
+    await _history(test_db, deaf_recently=True)
+    await AppSettingsRepository.update(alert_kinds={"relaying": False})
+    with patch("app.websocket.broadcast_error") as error:
+        await RepeaterHealthMonitor().check_once(NOW)
+    error.assert_not_called()

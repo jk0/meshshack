@@ -9,6 +9,7 @@ from pydantic import BaseModel, ValidationError
 from app.database import db
 from app.models import (
     DEFAULT_SEND_GAP_SECONDS,
+    AlertKinds,
     AppSettings,
     AreaAlertSettings,
     DigestSettings,
@@ -37,6 +38,7 @@ _JSON_COLUMNS = frozenset(
         "blocked_names",
         "watch_words",
         "quick_replies",
+        "alert_kinds",
         "quiet_hours",
         "digest",
         "area_alerts",
@@ -61,6 +63,7 @@ class SettingsUpdate(TypedDict, total=False):
     blocked_names: list[str] | None
     watch_words: list[str] | None
     favorite_quiet_hours: int | None
+    alert_kinds: dict[str, Any] | None
     backup_keep: int | None
     push_mentions: bool | None
     quick_replies: list[str] | None
@@ -162,6 +165,7 @@ class AppSettingsRepository:
             blocked_names=_json_column(row, "blocked_names", []),
             watch_words=_json_column(row, "watch_words", []),
             favorite_quiet_hours=_number_column(row, "favorite_quiet_hours", int, 24),
+            alert_kinds=_model_column(row, "alert_kinds", AlertKinds),
             backup_keep=_number_column(row, "backup_keep", int, 7),
             push_mentions=bool(_number_column(row, "push_mentions", int, 0)),
             quick_replies=_json_column(row, "quick_replies", []),

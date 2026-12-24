@@ -398,6 +398,7 @@ export interface AppSettings {
   blocked_names: string[];
   watch_words?: string[];
   favorite_quiet_hours?: number;
+  alert_kinds?: AlertKinds;
   backup_keep?: number;
   push_mentions?: boolean;
   quiet_hours?: QuietHours;
@@ -529,6 +530,15 @@ export interface MessageReaction {
 }
 
 /** Server-side schedule that holds notifications; times are "HH:MM" in `timezone`. */
+/** Which of the app's own alerts to raise; all on unless turned off. */
+export interface AlertKinds {
+  quiet_companions: boolean;
+  quiet_repeaters: boolean;
+  new_routes: boolean;
+  relaying: boolean;
+  battery: boolean;
+}
+
 export interface QuietHours {
   enabled: boolean;
   start: string;
@@ -559,6 +569,7 @@ export interface AppSettingsUpdate {
   blocked_names?: string[];
   watch_words?: string[];
   favorite_quiet_hours?: number;
+  alert_kinds?: AlertKinds;
   backup_keep?: number;
   push_mentions?: boolean;
   quiet_hours?: QuietHours;

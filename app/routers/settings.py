@@ -10,6 +10,7 @@ from app.models import (
     CONTACT_TYPE_REPEATER,
     HIDDEN_SECRET,
     MAX_SEND_GAP_SECONDS,
+    AlertKinds,
     AppSettings,
     AreaAlertSettings,
     DigestSettings,
@@ -145,6 +146,9 @@ class AppSettingsUpdate(BaseModel):
         ge=0,
         le=24 * 30,
         description="Alert when a favorite has not been heard for this many hours (0 = off)",
+    )
+    alert_kinds: AlertKinds | None = Field(
+        default=None, description="Which of the app's own alerts to raise; replaces all of them"
     )
     push_mentions: bool | None = Field(
         default=None,
@@ -409,6 +413,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         kwargs["blocked_names"] = update.blocked_names
     if update.favorite_quiet_hours is not None:
         kwargs["favorite_quiet_hours"] = update.favorite_quiet_hours
+    if update.alert_kinds is not None:
+        kwargs["alert_kinds"] = update.alert_kinds.model_dump()
     if update.backup_keep is not None:
         kwargs["backup_keep"] = update.backup_keep
     if update.push_mentions is not None:

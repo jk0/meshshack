@@ -1,11 +1,13 @@
 """Link previews: what they show, and that a link cannot reach inside the network."""
 
+import asyncio
 import socket
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
+from app.repository import AppSettingsRepository, UiPreferenceRepository
 from app.routers import link_preview
 
 PAGE = """<html><head><title>Plain title</title>
@@ -15,7 +17,7 @@ description"></head><body><title>svg</title></body></html>"""
 
 
 @pytest.fixture
-def web(monkeypatch):
+def web(monkeypatch, test_db):
     """Fake DNS and web: hosts -> address, urls -> response."""
     link_preview._cache.clear()
     hosts = {"example.com": "93.184.216.34"}
@@ -147,3 +149,84 @@ async def test_a_page_with_nothing_to_show_is_a_404(web):
     pages["example.com/pdf"] = httpx.Response(200, headers={"content-type": "application/pdf"})
     assert (await get("https://example.com/empty")).status_code == 404
     assert (await get("https://example.com/pdf")).status_code == 404
+
+
+async def _settle():
+    while link_preview._running:
+        await asyncio.gather(*link_preview._running.values())
+
+
+async def test_a_restart_does_not_fetch_again(web):
+    get, _, pages, requests = web
+    pages["example.com/a"] = _html(PAGE)
+    first = await get("https://example.com/a")
+
+    link_preview._cache.clear()
+    assert (await get("https://example.com/a")).json() == first.json()
+    assert len(requests) == 1
+
+
+async def test_an_old_preview_is_given_at_once_and_renewed(web, test_db):
+    get, _, pages, requests = web
+    pages["example.com/a"] = _html("<title>Old</title>")
+    await get("https://example.com/a")
+    link_preview._cache.clear()
+    async with test_db.tx() as conn:
+        await conn.execute("UPDATE link_previews SET fetched_at = fetched_at - 90000")
+
+    pages["example.com/a"] = _html("<title>New</title>")
+    assert (await get("https://example.com/a")).json()["title"] == "Old"
+    await _settle()
+    assert (await get("https://example.com/a")).json()["title"] == "New"
+    assert len(requests) == 2
+
+
+async def test_a_page_that_goes_down_keeps_its_preview(web):
+    get, _, pages, _ = web
+    pages["example.com/a"] = _html("<title>Known</title>")
+    await get("https://example.com/a")
+    link_preview._cache["https://example.com/a"] = (
+        0.0,
+        link_preview._cache["https://example.com/a"][1],
+    )
+
+    pages["example.com/a"] = httpx.Response(503)
+    assert (await get("https://example.com/a")).json()["title"] == "Known"
+    await _settle()
+    assert (await get("https://example.com/a")).json()["title"] == "Known"
+
+
+async def test_a_new_message_has_its_preview_ready(web):
+    get, _, pages, requests = web
+    pages["example.com/a"] = _html(PAGE)
+    message = {"type": "CHAN", "sender_name": "Al", "text": "Al: see (https://example.com/a)."}
+
+    await link_preview.prepare_link_preview(message)
+    assert requests == []  # Link previews are off.
+
+    await UiPreferenceRepository.set_many({"meshshack-link-previews": "true"})
+    await AppSettingsRepository.toggle_blocked_name("Al")
+    await link_preview.prepare_link_preview(message)
+    assert requests == []  # Nobody will see it.
+
+    await AppSettingsRepository.toggle_blocked_name("Al")
+    await link_preview.prepare_link_preview(message)
+    assert len(requests) == 1
+    assert (await get("https://example.com/a")).status_code == 200
+    assert len(requests) == 1
+
+
+async def test_reads_no_further_than_the_head(web):
+    get, _, pages, _ = web
+    sent = []
+
+    async def body():
+        for part in (b"<html><head><title>Long</title></he", b"ad><body>", b"never read"):
+            sent.append(part)
+            yield part
+
+    pages["example.com/a"] = httpx.Response(
+        200, content=body(), headers={"content-type": "text/html"}
+    )
+    assert (await get("https://example.com/a")).json()["title"] == "Long"
+    assert len(sent) == 2

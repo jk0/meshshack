@@ -20,6 +20,8 @@ _FORK_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("app_settings", "backup_keep", "INTEGER NOT NULL DEFAULT 7"),
     ("app_settings", "quick_replies", "TEXT NOT NULL DEFAULT '[]'"),
     ("app_settings", "push_mentions", "INTEGER NOT NULL DEFAULT 0"),
+    # JSON of app.models.AlertKinds; '{}' means all on.
+    ("app_settings", "alert_kinds", "TEXT NOT NULL DEFAULT '{}'"),
     # JSON of app.models.QuietHours; '{}' means its defaults (off).
     ("app_settings", "quiet_hours", "TEXT NOT NULL DEFAULT '{}'"),
     # JSON of app.models.DigestSettings; '{}' means its defaults (off).
@@ -92,6 +94,14 @@ _FORK_TABLES: tuple[str, ...] = (
         key TEXT PRIMARY KEY,
         value TEXT,
         updated_at INTEGER NOT NULL
+    )
+    """,
+    # Title and description of pages linked in messages, as JSON.
+    """
+    CREATE TABLE IF NOT EXISTS link_previews (
+        url TEXT PRIMARY KEY,
+        preview TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
     )
     """,
     # Quiet-hours morning summary, one row per notifier, so a restart can still send it.

@@ -565,8 +565,9 @@ export function SettingsLocalSection({
               <Label htmlFor="link-previews">Link Previews</Label>
               <p className="text-[0.8125rem] text-muted-foreground">
                 Show the title and description of a web page under a message that links to it. Your
-                MeshShack server fetches the page, so whoever runs that site sees the server&apos;s
-                address. Anyone on a channel can post a link, so this is off by default.
+                MeshShack server fetches the page when the message arrives, so whoever runs that
+                site sees the server&apos;s address. Anyone on a channel can post a link, so this is
+                off by default.
               </p>
             </div>
           </div>

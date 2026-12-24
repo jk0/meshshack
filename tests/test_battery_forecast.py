@@ -92,7 +92,12 @@ async def test_alerts_once_and_again_after_recovery(test_db):
     await _store(test_db, low)
     assert await check() == []  # not tracked
 
-    await AppSettingsRepository.update(tracked_telemetry_repeaters=[KEY])
+    await AppSettingsRepository.update(
+        tracked_telemetry_repeaters=[KEY], alert_kinds={"battery": False}
+    )
+    assert await check() == []  # turned off
+
+    await AppSettingsRepository.update(alert_kinds={})
     (message,) = await check()
     assert message.startswith("Ridge may run out of battery in about ")
     assert await check() == []

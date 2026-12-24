@@ -50,7 +50,7 @@ Connect your radio over serial, TCP, or BLE. Then you can:
 - Use your radio from another computer on your network or VPN.
 - Send packets, messages, and repeater telemetry to MQTT, Home Assistant, LetsMesh, MeshRank, SQS, and Apprise.
 - Get alerts through Pushbullet, Pushover, or Apprise, and choose all messages, mentions only, or none for each channel.
-- Get MeshShack's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**.
+- Get MeshShack's own alerts there too (a repeater relaying much less than usual, a favorite gone quiet, a tracked repeater about to run out of battery) by turning on **Send monitor alerts**. Choose which ones you get in Settings > Radio-App Management > **Alerts**.
 - Schedule a message for later, once or every day or week, or hold a direct message until that person is next heard, for up to 7 days (the clock beside the message box). The server sends it, so the browser can be closed.
 - Keep quick replies one click away.
 - Turn on **Quiet Hours** (Settings > Radio-App Management) to hold notifications overnight, with exceptions for DMs, favorites and mentions, and one summary in the morning. Off by default.

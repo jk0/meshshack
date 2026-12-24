@@ -22,7 +22,12 @@ from typing import Literal
 
 from app.models import CONTACT_TYPE_REPEATER
 from app.path_utils import split_path_hex
-from app.repository import ContactAdvertPathRepository, ContactRepository, MessageRepository
+from app.repository import (
+    AppSettingsRepository,
+    ContactAdvertPathRepository,
+    ContactRepository,
+    MessageRepository,
+)
 from app.services.alerts import raise_alert
 
 logger = logging.getLogger(__name__)
@@ -264,6 +269,9 @@ class RepeaterHealthMonitor:
         self._task: asyncio.Task | None = None
 
     async def check_once(self, now: int | None = None) -> None:
+        if not (await AppSettingsRepository.get()).alert_kinds.relaying:
+            self._alerted.clear()
+            return
         for health in await compute_repeater_health(now):
             # The prefix grows when a longer hash of the same repeater is heard.
             alert_key = health.public_key or health.prefix

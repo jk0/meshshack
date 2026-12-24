@@ -193,6 +193,10 @@ def broadcast_event(event_type: str, data: dict, *, realtime: bool = True) -> No
             from app.push.manager import push_manager
 
             spawn_background(push_manager.dispatch_message(data))
+
+            from app.routers.link_preview import prepare_link_preview
+
+            spawn_background(prepare_link_preview(data))
         elif event_type == "raw_packet":
             spawn_background(fanout_manager.broadcast_raw(data))
         elif event_type == "contact":
