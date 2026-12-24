@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Radio, Star, X } from 'lucide-react';
 
 import { usePreferenceSync } from '../utils/livePreferences';
 import type {
@@ -15,7 +15,6 @@ import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import { getContactDisplayName } from '../utils/pubkey';
 import { formatShortAgo } from '../utils/messageParser';
 import { handleKeyboardActivate } from '../utils/a11y';
-import { ContactAvatar } from './ContactAvatar';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -30,15 +29,18 @@ import { cn } from '@/lib/utils';
 import { useSavedSetting } from '../hooks/useSavedSetting';
 import { storeSet } from '../utils/syncedStorage';
 
-const TRACE_SORT_MODES = ['alpha', 'recent', 'distance', 'traced'] as const;
+const TRACE_SORT_MODES = ['distance', 'recent', 'alpha'] as const;
 type TraceSortMode = (typeof TRACE_SORT_MODES)[number];
 type CustomHopBytes = 1 | 2 | 4;
 
 const RECENT_TRACES_KEY = 'meshshack-recent-traces';
 const MAX_RECENT_TRACES = 5;
-const RECENT_NODES_KEY = 'meshshack-recent-trace-nodes';
-const MAX_RECENT_NODES = 30;
 const MAX_RENDERED_REPEATERS = 60;
+const MAX_SHORT_LIST = 5;
+
+const isKeyList = (value: unknown) =>
+  Array.isArray(value) && value.every((key) => typeof key === 'string');
+const isKey = (value: unknown) => typeof value === 'string';
 
 interface SavedTraceHop {
   kind: 'repeater' | 'custom';
@@ -79,57 +81,28 @@ function saveRecentTrace(trace: SavedTrace): void {
   }
 }
 
-function repeaterKeysFromHops(hops: SavedTraceHop[]): string[] {
-  return [
-    ...new Set(
-      hops
-        .filter((hop) => hop.kind === 'repeater' && hop.publicKey)
-        .map((hop) => hop.publicKey as string)
-    ),
-  ];
-}
-
-function loadRecentNodeKeys(): string[] {
-  try {
-    const raw = localStorage.getItem(RECENT_NODES_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return [
-        ...new Set(
-          parsed
-            .map((entry) =>
-              typeof entry === 'string' ? entry : ((entry?.publicKey as string) ?? null)
-            )
-            .filter((key): key is string => typeof key === 'string' && key.length > 0)
-        ),
-      ].slice(0, MAX_RECENT_NODES);
-    }
-    // No usage history yet: seed from already-stored recent traces so the
-    // Recent Traced sort works immediately for users with existing history.
-    return repeaterKeysFromHops(loadRecentTraces().flatMap((trace) => trace.hops)).slice(
-      0,
-      MAX_RECENT_NODES
-    );
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentNodeKeys(hops: SavedTraceHop[]): void {
-  try {
-    // MRU order: repeaters from this trace first, then prior history.
-    const fresh = repeaterKeysFromHops(hops);
-    const rest = loadRecentNodeKeys().filter((key) => !fresh.includes(key));
-    storeSet(RECENT_NODES_KEY, JSON.stringify([...fresh, ...rest].slice(0, MAX_RECENT_NODES)));
-  } catch {
-    // localStorage may be disabled
-  }
-}
-
 type TraceDraftHop =
   | { id: string; kind: 'repeater'; publicKey: string }
   | { id: string; kind: 'custom'; hopHex: string; hopBytes: CustomHopBytes };
+
+function isSameRepeater(hop: TraceDraftHop | undefined, publicKey: string): boolean {
+  if (!hop) return false;
+  return hop.kind === 'repeater'
+    ? hop.publicKey === publicKey
+    : publicKey.toLowerCase().startsWith(hop.hopHex);
+}
+
+/** Which ends still need the repeater: a path that has it there already does not. */
+function viaEnds(
+  hops: TraceDraftHop[],
+  viaKey: string | null
+): { before: boolean; after: boolean } {
+  if (!viaKey || hops.length === 0) return { before: false, after: false };
+  return {
+    before: !isSameRepeater(hops[0], viaKey),
+    after: !isSameRepeater(hops[hops.length - 1], viaKey),
+  };
+}
 
 interface TracePaneProps {
   contacts: Contact[];
@@ -138,6 +111,13 @@ interface TracePaneProps {
     hopHashBytes: CustomHopBytes,
     hops: RadioTraceHopRequest[]
   ) => Promise<RadioTraceResponse>;
+}
+
+function matchesSearch(contact: Contact, query: string): boolean {
+  return (
+    (contact.name ?? '').toLowerCase().includes(query) ||
+    contact.public_key.toLowerCase().startsWith(query)
+  );
 }
 
 function getHeardTimestamp(contact: Contact): number {
@@ -192,49 +172,47 @@ function nextDraftHopId(prefix: string, currentLength: number): string {
 
 function TraceNodeRow({
   title,
+  hint,
   subtitle,
   badge,
-  meta,
   fixed = false,
   actions,
   snr,
 }: {
   title: string;
-  subtitle: string;
+  /** Shown on hover: the key. */
+  hint?: string;
+  subtitle?: string;
   badge?: string;
-  meta?: string | null;
   fixed?: boolean;
   actions?: ReactNode;
   snr?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2">
+    <div className="flex min-h-11 items-center gap-3 py-1">
       <div
         className={cn(
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[0.625rem] font-semibold uppercase tracking-wide',
-          fixed
-            ? 'border-primary/30 bg-primary/10 text-primary'
-            : 'border-border bg-muted text-muted-foreground'
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium',
+          fixed ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
         )}
+        aria-hidden="true"
       >
-        {fixed ? 'Self' : (badge ?? 'Hop')}
+        {badge ?? <Radio className="h-3.5 w-3.5" />}
       </div>
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="truncate text-sm font-medium">{title}</span>
-        <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
-        {meta ? (
-          <span className="shrink-0 text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
-            {meta}
-          </span>
+        <span className={cn('truncate text-sm', !fixed && 'font-medium')} title={hint}>
+          {title}
+        </span>
+        {subtitle ? (
+          <span className="shrink-0 text-xs text-muted-foreground">{subtitle}</span>
         ) : null}
       </div>
+      {actions ? <div className="flex shrink-0 items-center">{actions}</div> : null}
       {snr ? (
-        <div className="flex shrink-0 items-baseline gap-1">
-          <span className="text-[0.6875rem] text-muted-foreground">SNR</span>
-          <span className="font-mono text-sm">{snr}</span>
-        </div>
+        <span className="shrink-0 font-mono text-sm" title="Signal (SNR)">
+          {snr}
+        </span>
       ) : null}
-      {actions ? <div className="ml-1 flex items-center gap-1">{actions}</div> : null}
     </div>
   );
 }
@@ -244,7 +222,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useSavedSetting<TraceSortMode>(
     'meshshack-trace-sort',
-    'alpha',
+    'distance',
     (value) => TRACE_SORT_MODES.includes(value as TraceSortMode)
   );
   const [draftHops, setDraftHops] = useState<TraceDraftHop[]>([]);
@@ -256,10 +234,18 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const [customHopHexDraft, setCustomHopHexDraft] = useState('');
   const [customHopError, setCustomHopError] = useState<string | null>(null);
   const [recentTraces, setRecentTraces] = useState<SavedTrace[]>(loadRecentTraces);
-  const [recentTracesOpen, setRecentTracesOpen] = useState(false);
-  const [recentNodeKeys, setRecentNodeKeys] = useState<string[]>(loadRecentNodeKeys);
+  const [browseAll, setBrowseAll] = useState(false);
+  // A phone shows the list or the path, not both: back to the list to add a hop.
+  const [addingHop, setAddingHop] = useState(false);
   usePreferenceSync(() => setRecentTraces(loadRecentTraces()), RECENT_TRACES_KEY);
-  usePreferenceSync(() => setRecentNodeKeys(loadRecentNodeKeys()), RECENT_NODES_KEY);
+  const [favoriteKeys, setFavoriteKeys] = useSavedSetting<string[]>(
+    'meshshack-trace-favorites',
+    [],
+    isKeyList
+  );
+  const [savedViaKey, setSavedViaKey] = useSavedSetting<string>('meshshack-trace-via', '', isKey);
+  // A recent trace that did not go through the repeater runs again as it was.
+  const [viaSkipped, setViaSkipped] = useState(false);
   const activeRunTokenRef = useRef(0);
 
   const repeaters = useMemo(() => {
@@ -280,70 +266,52 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     [repeaters]
   );
 
-  const tracedIndexByKey = useMemo(
-    () => new Map(recentNodeKeys.map((key, index) => [key, index])),
-    [recentNodeKeys]
-  );
-
   const canSortByDistance = !!config && isValidLocation(config.lat, config.lon);
 
+  // Without a location of our own there is no distance to go by.
+  const sort: TraceSortMode = sortMode === 'distance' && !canSortByDistance ? 'recent' : sortMode;
+  const query = searchQuery.trim().toLowerCase();
+
   const filteredRepeaters = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    let matching = query
-      ? repeaters.filter(
-          (contact) =>
-            (contact.name ?? '').toLowerCase().includes(query) ||
-            contact.public_key.toLowerCase().startsWith(query)
-        )
-      : repeaters;
+    const name = (contact: Contact) =>
+      getContactDisplayName(contact.name, contact.public_key, contact.last_advert);
+    const matching = repeaters.filter((contact) => matchesSearch(contact, query));
+    if (sort === 'alpha') return matching.sort((a, b) => name(a).localeCompare(name(b)));
+    // Nearest or latest first. Repeaters without a known distance come last.
+    const rank = new Map(
+      matching.map((contact) => [
+        contact.public_key,
+        sort === 'distance'
+          ? (getDistanceKm(contact, config) ?? Number.MAX_VALUE)
+          : -getHeardTimestamp(contact),
+      ])
+    );
+    return matching.sort(
+      (a, b) =>
+        (rank.get(a.public_key) ?? 0) - (rank.get(b.public_key) ?? 0) ||
+        name(a).localeCompare(name(b))
+    );
+  }, [config, query, repeaters, sort]);
 
-    // Traced shows only repeaters actually used in traces; Dist. shows only
-    // repeaters with a computable distance (when the local radio has one).
-    if (sortMode === 'traced') {
-      matching = matching.filter((contact) => tracedIndexByKey.has(contact.public_key));
-    }
-    const distanceByKey =
-      sortMode === 'distance'
-        ? new Map(matching.map((contact) => [contact.public_key, getDistanceKm(contact, config)]))
-        : null;
-    if (distanceByKey && canSortByDistance) {
-      matching = matching.filter((contact) => distanceByKey.get(contact.public_key) !== null);
-    }
-
-    return [...matching].sort((left, right) => {
-      if (sortMode === 'traced') {
-        const leftIndex = tracedIndexByKey.get(left.public_key) ?? Infinity;
-        const rightIndex = tracedIndexByKey.get(right.public_key) ?? Infinity;
-        if (leftIndex !== rightIndex) {
-          return leftIndex - rightIndex;
-        }
-      }
-      if (sortMode === 'recent') {
-        const leftTs = getHeardTimestamp(left);
-        const rightTs = getHeardTimestamp(right);
-        if (leftTs !== rightTs) {
-          return rightTs - leftTs;
-        }
-      }
-      if (distanceByKey) {
-        const leftDistance = distanceByKey.get(left.public_key) ?? null;
-        const rightDistance = distanceByKey.get(right.public_key) ?? null;
-        if (leftDistance !== null && rightDistance !== null && leftDistance !== rightDistance) {
-          return leftDistance - rightDistance;
-        }
-        if (leftDistance !== null && rightDistance === null) return -1;
-        if (leftDistance === null && rightDistance !== null) return 1;
-      }
-      return getContactDisplayName(left.name, left.public_key, left.last_advert).localeCompare(
-        getContactDisplayName(right.name, right.public_key, right.last_advert)
-      );
-    });
-  }, [canSortByDistance, config, repeaters, searchQuery, sortMode, tracedIndexByKey]);
-
-  const visibleRepeaters = useMemo(
-    () => filteredRepeaters.slice(0, MAX_RENDERED_REPEATERS),
-    [filteredRepeaters]
+  const favorites = useMemo(
+    () =>
+      favoriteKeys
+        .map((key) => repeatersByKey.get(key))
+        .filter((contact): contact is Contact => !!contact)
+        .sort((left, right) =>
+          getContactDisplayName(left.name, left.public_key, left.last_advert).localeCompare(
+            getContactDisplayName(right.name, right.public_key, right.last_advert)
+          )
+        ),
+    [favoriteKeys, repeatersByKey]
   );
+  const showAll = browseAll || query !== '';
+  // The page opens with the favorites (or a few nearby), not everything ever heard.
+  const listedRepeaters = showAll
+    ? filteredRepeaters.slice(0, MAX_RENDERED_REPEATERS)
+    : favorites.length > 0
+      ? favorites
+      : filteredRepeaters.slice(0, MAX_SHORT_LIST);
 
   const localRadioName = config?.name || 'Local radio';
   const localRadioKey = config?.public_key ?? null;
@@ -352,6 +320,24 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     [draftHops]
   );
   const effectiveHopHashBytes: CustomHopBytes = customHopBytesLocked ?? 4;
+
+  const viaContact = viaSkipped ? null : (repeatersByKey.get(savedViaKey) ?? null);
+  const viaKey = viaContact?.public_key ?? null;
+  const viaName = viaContact
+    ? getContactDisplayName(viaContact.name, viaContact.public_key, viaContact.last_advert)
+    : '';
+  // The one in use stays on offer after its star is taken away.
+  const viaChoices =
+    viaContact && !favorites.includes(viaContact) ? [viaContact, ...favorites] : favorites;
+  const via = viaEnds(draftHops, viaKey);
+  const viaHop: TraceDraftHop[] = viaKey
+    ? [{ id: 'via', kind: 'repeater', publicKey: viaKey }]
+    : [];
+  const pathHops = [...(via.before ? viaHop : []), ...draftHops, ...(via.after ? viaHop : [])];
+
+  useEffect(() => {
+    if (draftHops.length === 0) setViaSkipped(false);
+  }, [draftHops.length]);
 
   useEffect(() => {
     if (!customDialogOpen) return;
@@ -367,7 +353,22 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     if (error) setError(null);
   };
 
+  const toggleFavorite = (publicKey: string) =>
+    setFavoriteKeys(
+      favoriteKeys.includes(publicKey)
+        ? favoriteKeys.filter((key) => key !== publicKey)
+        : [...favoriteKeys, publicKey]
+    );
+
+  const handleViaChange = (publicKey: string) => {
+    setViaSkipped(false);
+    setSavedViaKey(publicKey);
+    clearPendingResult();
+  };
+
   const handleAddRepeater = (publicKey: string) => {
+    setAddingHop(false);
+    setSearchQuery('');
     setDraftHops((current) => [
       ...current,
       {
@@ -397,6 +398,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     ]);
     clearPendingResult();
     setCustomDialogOpen(false);
+    setAddingHop(false);
   };
 
   const handleRemoveHop = (id: string) => {
@@ -430,11 +432,10 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const recordTraceRun = (hops: SavedTraceHop[]) => {
     saveRecentTrace({ hops, ranAt: Date.now() });
     setRecentTraces(loadRecentTraces());
-    saveRecentNodeKeys(hops);
-    setRecentNodeKeys(loadRecentNodeKeys());
   };
 
   const handleLoadRecentTrace = async (trace: SavedTrace) => {
+    const viaRepeaterKey = repeatersByKey.get(savedViaKey)?.public_key ?? null;
     const hops: TraceDraftHop[] = trace.hops.map((h, i) => {
       if (h.kind === 'repeater' && h.publicKey) {
         return {
@@ -450,7 +451,13 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
         hopBytes: h.hopBytes ?? (1 as CustomHopBytes),
       };
     });
-    setDraftHops(hops);
+    const throughVia =
+      !!viaRepeaterKey &&
+      isSameRepeater(hops[0], viaRepeaterKey) &&
+      isSameRepeater(hops[hops.length - 1], viaRepeaterKey);
+    setViaSkipped(!throughVia);
+    // Its ends show as the "through" rows again, so hops can be added in between.
+    setDraftHops(throughVia && hops.length > 2 ? hops.slice(1, -1) : hops);
 
     // Determine hop hash bytes from the loaded hops
     const customHop = hops.find((h) => h.kind === 'custom');
@@ -472,7 +479,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
       if (activeRunTokenRef.current !== runToken) return;
       setResult(traceResult);
 
-      // Re-save to bump this trace and its nodes to the top of recents
+      // Re-save to bump this trace to the top of recents
       recordTraceRun(trace.hops);
     } catch (err) {
       if (activeRunTokenRef.current !== runToken) return;
@@ -494,7 +501,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     try {
       const traceResult = await onRunTracePath(
         effectiveHopHashBytes,
-        draftHops.map((hop) =>
+        pathHops.map((hop) =>
           hop.kind === 'repeater' ? { public_key: hop.publicKey } : { hop_hex: hop.hopHex }
         )
       );
@@ -504,7 +511,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
       setResult(traceResult);
 
       // Persist to recent traces
-      const savedHops: SavedTraceHop[] = draftHops.map((hop) => {
+      const savedHops: SavedTraceHop[] = pathHops.map((hop) => {
         if (hop.kind === 'repeater') {
           const c = repeatersByKey.get(hop.publicKey);
           return {
@@ -533,280 +540,250 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
     }
   };
 
-  const resultNodes: RadioTraceNode[] = result
-    ? [
-        {
-          role: 'local',
-          public_key: localRadioKey,
-          name: localRadioName,
-          observed_hash: null,
-          snr: null,
-        },
-        ...result.nodes,
-      ]
-    : [];
+  // The answer lists the same nodes as the path, in order, then the local radio.
+  const resultNodes: (RadioTraceNode | undefined)[] =
+    result && result.nodes.length === pathHops.length + 1 ? result.nodes : [];
+  const snrAt = (index: number) => {
+    const node = resultNodes[index];
+    return node ? formatSNR(node.snr) : null;
+  };
+
+  const renderViaRow = (index: number) => (
+    <TraceNodeRow
+      title={viaName}
+      hint={viaKey ?? undefined}
+      subtitle="through"
+      badge={String(index + 1)}
+      snr={snrAt(index)}
+    />
+  );
+
+  const renderRepeater = (contact: Contact) => {
+    const displayName = getContactDisplayName(
+      contact.name,
+      contact.public_key,
+      contact.last_advert
+    );
+    const distanceKm = getDistanceKm(contact, config);
+    const selectedCount = draftHops.filter(
+      (hop) => hop.kind === 'repeater' && hop.publicKey === contact.public_key
+    ).length;
+    const heardAt = getHeardTimestamp(contact);
+    const details = [
+      distanceKm !== null ? `${formatDistance(distanceKm, distanceUnit)} away` : null,
+      heardAt ? `heard ${formatShortAgo(heardAt)} ago` : null,
+      selectedCount > 0 ? `added${selectedCount > 1 ? ` ${selectedCount} times` : ''}` : null,
+    ].filter(Boolean);
+    const matchedByKey = query !== '' && contact.public_key.toLowerCase().startsWith(query);
+    if (matchedByKey || details.length === 0) details.unshift(getShortKey(contact.public_key));
+    const isFavorite = favoriteKeys.includes(contact.public_key);
+    return (
+      <div
+        key={contact.public_key}
+        className={cn(
+          'flex w-full items-center rounded-md transition-colors hover:bg-accent',
+          selectedCount > 0 && 'bg-primary/10'
+        )}
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Add repeater ${displayName}`}
+          title={contact.public_key}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left"
+          onClick={() => handleAddRepeater(contact.public_key)}
+          onKeyDown={handleKeyboardActivate}
+        >
+          <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{displayName}</div>
+            <div className="truncate text-xs text-muted-foreground">{details.join(' · ')}</div>
+          </div>
+        </div>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="h-11 w-11 shrink-0 text-muted-foreground"
+          aria-label={`${isFavorite ? 'Remove' : 'Add'} ${displayName} ${isFavorite ? 'from' : 'to'} trace favorites`}
+          title={isFavorite ? 'Remove from trace favorites' : 'Add to trace favorites'}
+          aria-pressed={isFavorite}
+          onClick={() => toggleFavorite(contact.public_key)}
+        >
+          <Star className={cn('h-4 w-4', isFavorite && 'fill-current text-favorite')} />
+        </Button>
+      </div>
+    );
+  };
+
+  const hasPath = draftHops.length > 0;
+  const heading = 'text-xs font-medium text-muted-foreground';
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-border px-4 py-3">
         <h2 className="text-base font-semibold">Trace</h2>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Build a repeater loop and trace it back to the local radio. The selectable hop list only
-          includes known full-key repeaters, but you can also add custom repeater prefixes.
+        <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
+          Send a trace through one or more repeaters and back, to see how well each one hears the
+          one before it.
         </p>
       </div>
 
-      <div className="flex flex-1 flex-col gap-4 p-4 lg:min-h-0 lg:flex-row lg:overflow-hidden">
-        <section className="flex w-full flex-col rounded-lg border border-border bg-card lg:min-h-0 lg:max-w-[24rem]">
-          <div className="shrink-0 border-b border-border p-4">
-            <h3 className="text-sm font-semibold">Repeater Hops</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Search by name or key, then add repeaters in the order you want to traverse them.
-            </p>
+      <div className="min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
+        <section
+          className={cn(
+            'flex flex-col gap-3 p-4 lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-border',
+            hasPath && !addingHop && 'hidden lg:flex'
+          )}
+          aria-label="Repeaters"
+        >
+          {hasPath ? (
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              className="mt-3"
-              onClick={() => setCustomDialogOpen(true)}
+              variant="ghost"
+              className="-ml-3 self-start lg:hidden"
+              onClick={() => setAddingHop(false)}
             >
-              Custom path
+              <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+              Back to the path
             </Button>
+          ) : null}
+          <div>
             <Input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search name or public key"
+              placeholder="Search repeaters"
               aria-label="Search repeaters"
-              className="mt-3"
             />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(
-                [
-                  ['alpha', 'A/Z', 'Sort alphabetically'],
-                  ['recent', 'Heard', 'Most recently heard first'],
-                  ['traced', 'Traced', 'Most recently used in traces first'],
-                  ['distance', 'Dist.', 'Closest first'],
-                ] as const
-              ).map(([value, label, description]) => (
-                <Button
-                  key={value}
-                  type="button"
-                  size="sm"
-                  variant={sortMode === value ? 'default' : 'outline'}
-                  title={description}
-                  onClick={() => setSortMode(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-            {sortMode === 'distance' && !canSortByDistance ? (
-              <p className="mt-2 text-[0.6875rem] text-muted-foreground">
-                Distance sorting is using known repeater coordinates, but the local radio does not
-                currently have a valid location.
-              </p>
+            {showAll ? (
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Sort by">
+                {(
+                  [
+                    ['distance', 'Dist.', 'Closest first'],
+                    ['recent', 'Heard', 'Most recently heard first'],
+                    ['alpha', 'A/Z', 'Sort alphabetically'],
+                  ] as const
+                ).map(([value, label, description]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    size="sm"
+                    variant={sort === value ? 'default' : 'outline'}
+                    aria-pressed={sort === value}
+                    disabled={value === 'distance' && !canSortByDistance}
+                    title={
+                      value === 'distance' && !canSortByDistance
+                        ? 'Your radio has no location set'
+                        : description
+                    }
+                    onClick={() => setSortMode(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
             ) : null}
           </div>
-
-          <div className="max-h-[40vh] overflow-y-auto p-2 lg:min-h-0 lg:max-h-none lg:flex-1">
-            {filteredRepeaters.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
-                {sortMode === 'traced' && recentNodeKeys.length === 0
-                  ? 'No repeaters have been used in traces yet. Run a trace and its repeaters will show up here.'
-                  : sortMode === 'traced'
-                    ? 'No known repeaters match your recent trace history.'
-                    : sortMode === 'distance' && canSortByDistance
-                      ? 'No repeaters with a known distance matched this search.'
-                      : 'No repeaters matched this search.'}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {visibleRepeaters.map((contact) => {
-                  const displayName = getContactDisplayName(
-                    contact.name,
-                    contact.public_key,
-                    contact.last_advert
-                  );
-                  const distanceKm = getDistanceKm(contact, config);
-                  const selectedCount = draftHops.filter(
-                    (hop) => hop.kind === 'repeater' && hop.publicKey === contact.public_key
-                  ).length;
-                  return (
-                    <div
-                      key={contact.public_key}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Add repeater ${displayName}`}
-                      className={cn(
-                        'flex w-full items-center gap-3 rounded-md border px-3 py-3 text-left transition-colors',
-                        selectedCount > 0
-                          ? 'border-primary/30 bg-primary/5'
-                          : 'border-border bg-background hover:bg-accent'
-                      )}
-                      onClick={() => handleAddRepeater(contact.public_key)}
-                      onKeyDown={handleKeyboardActivate}
-                    >
-                      <ContactAvatar
-                        name={contact.name}
-                        publicKey={contact.public_key}
-                        size={28}
-                        contactType={contact.type}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{displayName}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {getShortKey(contact.public_key)}
-                        </div>
-                        {sortMode === 'distance' && distanceKm !== null ? (
-                          <div className="mt-1 text-[0.6875rem] text-muted-foreground">
-                            {formatDistance(distanceKm, distanceUnit)} away
-                          </div>
-                        ) : null}
-                        {selectedCount > 0 ? (
-                          <div className="mt-1 text-[0.6875rem] text-muted-foreground">
-                            Added {selectedCount} time{selectedCount === 1 ? '' : 's'}
-                          </div>
-                        ) : null}
-                      </div>
-                      <span
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground"
-                        aria-hidden="true"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </span>
-                    </div>
-                  );
-                })}
-                {filteredRepeaters.length > MAX_RENDERED_REPEATERS ? (
-                  <p className="px-1 pt-1 text-center text-[0.6875rem] text-muted-foreground">
-                    Showing the first {MAX_RENDERED_REPEATERS} of {filteredRepeaters.length}{' '}
-                    repeaters. Search to narrow the list.
-                  </p>
-                ) : null}
-              </div>
-            )}
-          </div>
+          {!showAll ? (
+            <h3 className={heading}>
+              {favorites.length > 0
+                ? 'Favorites'
+                : sort === 'distance'
+                  ? 'Nearest'
+                  : sort === 'recent'
+                    ? 'Heard lately'
+                    : 'Repeaters'}
+            </h3>
+          ) : null}
+          <div className="-mx-2">{listedRepeaters.map(renderRepeater)}</div>
+          {listedRepeaters.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              {query ? 'No repeaters matched this search.' : 'No repeaters heard yet.'}
+            </p>
+          ) : null}
+          {showAll && filteredRepeaters.length > MAX_RENDERED_REPEATERS ? (
+            <p className="text-center text-xs text-muted-foreground">
+              Showing the first {MAX_RENDERED_REPEATERS} of {filteredRepeaters.length} repeaters.
+              Search to narrow the list.
+            </p>
+          ) : null}
+          {!showAll && favorites.length === 0 && repeaters.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Star the ones you trace often to keep them here. You can also send every trace through
+              one of them, such as your own.
+            </p>
+          ) : null}
+          {query === '' ? (
+            <div className="-ml-3 flex flex-wrap">
+              {repeaters.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={browseAll}
+                  onClick={() => setBrowseAll((open) => !open)}
+                >
+                  {browseAll ? 'Show fewer' : `Browse all ${repeaters.length}`}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="text-muted-foreground"
+                onClick={() => setCustomDialogOpen(true)}
+              >
+                Add by key prefix
+              </Button>
+            </div>
+          ) : null}
         </section>
 
-        <section className="flex flex-1 flex-col gap-4 lg:min-h-0 lg:overflow-hidden">
-          <div className="flex flex-col rounded-lg border border-border bg-card lg:min-h-0 lg:flex-1 lg:overflow-hidden">
-            <div className="shrink-0 flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-              <div>
-                <h3 className="text-sm font-semibold">Trace Path</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  The first node is display-only. The terminal node is the local radio.
-                </p>
-                {recentTraces.length > 0 && (
-                  <div className="mt-2">
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-muted-foreground font-medium hover:text-foreground transition-colors"
-                      onClick={() => setRecentTracesOpen((o) => !o)}
-                    >
-                      {recentTracesOpen ? (
-                        <ChevronDown className="h-3 w-3" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3" />
-                      )}
-                      Recent traces ({recentTraces.length})
-                    </button>
-                    {recentTracesOpen && (
-                      <ul className="mt-1.5 flex flex-col gap-1.5" aria-label="Recent traces">
-                        {recentTraces.map((trace, i) => {
-                          const fullLabel = trace.hops
-                            .map((h) =>
-                              h.kind === 'repeater' && h.publicKey
-                                ? `${h.displayName} (${h.publicKey.slice(0, 12)})`
-                                : h.displayName
-                            )
-                            .join(' → ');
-                          return (
-                            <li key={i}>
-                              <button
-                                type="button"
-                                className="flex w-full items-start gap-3 rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled={loading}
-                                title={fullLabel}
-                                aria-label={`Load trace: ${fullLabel}`}
-                                onClick={() => handleLoadRecentTrace(trace)}
-                              >
-                                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5">
-                                  {trace.hops.map((h, j) => (
-                                    <span
-                                      key={j}
-                                      className="inline-flex min-w-0 items-center gap-1"
-                                    >
-                                      {j > 0 && (
-                                        <ChevronRight
-                                          className="h-3 w-3 shrink-0 text-muted-foreground"
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                      <span
-                                        className={cn(
-                                          'truncate',
-                                          h.kind === 'custom' && 'font-mono text-xs'
-                                        )}
-                                      >
-                                        {h.displayName}
-                                      </span>
-                                    </span>
-                                  ))}
-                                </span>
-                                <span className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
-                                  {trace.hops.length} {trace.hops.length === 1 ? 'hop' : 'hops'}
-                                  {trace.ranAt ? ` · ${formatShortAgo(trace.ranAt / 1000)}` : ''}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-              {draftHops.length > 0 ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="text-muted-foreground"
-                    onClick={handleReverseLink}
-                    disabled={draftHops.length < 2}
-                    title="Append the reversed hop chain to build a return path"
-                  >
-                    Reverse link
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="text-muted-foreground"
-                    onClick={() => {
-                      setDraftHops([]);
-                      clearPendingResult();
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </div>
-              ) : null}
+        <section
+          className={cn(
+            'flex flex-col gap-4 p-4 lg:min-w-0 lg:flex-1 lg:overflow-y-auto',
+            !hasPath && 'pt-0 lg:pt-4',
+            hasPath && addingHop && 'hidden lg:flex'
+          )}
+          aria-label="Path"
+        >
+          {viaChoices.length > 0 ? (
+            <div
+              className={cn('flex max-w-xl items-center gap-3', hasPath && 'hidden lg:flex')}
+              title="This repeater becomes the first and the last hop of every trace"
+            >
+              <label htmlFor="trace-via" className="shrink-0 text-sm">
+                Always go through
+              </label>
+              <select
+                id="trace-via"
+                value={viaKey ?? ''}
+                onChange={(event) => handleViaChange(event.target.value)}
+                className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">No repeater</option>
+                {viaChoices.map((contact) => (
+                  <option key={contact.public_key} value={contact.public_key}>
+                    {getContactDisplayName(contact.name, contact.public_key, contact.last_advert)}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="space-y-2 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-              <TraceNodeRow
-                title={localRadioName}
-                subtitle={getShortKey(localRadioKey)}
-                meta="Origin"
-                fixed
-              />
-              {draftHops.length === 0 ? (
-                <div className="rounded-md border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-                  Add at least one hop to build a trace loop.
-                </div>
-              ) : (
-                draftHops.map((hop, index) => {
+          ) : null}
+
+          {hasPath ? (
+            <div className="max-w-xl space-y-4">
+              <div>
+                <TraceNodeRow
+                  title={localRadioName}
+                  hint={localRadioKey ?? undefined}
+                  subtitle="start"
+                  fixed
+                />
+                {via.before ? renderViaRow(0) : null}
+                {draftHops.map((hop, index) => {
+                  const pathIndex = index + (via.before ? 1 : 0);
                   const contact =
                     hop.kind === 'repeater' ? (repeatersByKey.get(hop.publicKey) ?? null) : null;
                   const displayName =
@@ -818,44 +795,50 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
                         )
                       : 'Custom hop';
                   const subtitle =
-                    hop.kind === 'repeater'
-                      ? getShortKey(hop.publicKey)
-                      : `${hop.hopHex.toUpperCase()} (${hop.hopBytes}-byte)`;
+                    hop.kind === 'custom'
+                      ? `${hop.hopHex.toUpperCase()} (${hop.hopBytes}-byte)`
+                      : undefined;
                   return (
                     <div key={hop.id}>
                       <TraceNodeRow
                         title={displayName}
                         subtitle={subtitle}
-                        badge={String(index + 1)}
+                        hint={hop.kind === 'repeater' ? hop.publicKey : undefined}
+                        badge={String(pathIndex + 1)}
+                        snr={snrAt(pathIndex)}
                         actions={
                           <>
+                            {draftHops.length > 1 ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-9 w-9 text-muted-foreground"
+                                  aria-label={`Move ${displayName} up`}
+                                  onClick={() => handleMoveHop(index, -1)}
+                                  disabled={index === 0}
+                                >
+                                  <ArrowUp className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-9 w-9 text-muted-foreground"
+                                  aria-label={`Move ${displayName} down`}
+                                  onClick={() => handleMoveHop(index, 1)}
+                                  disabled={index === draftHops.length - 1}
+                                >
+                                  <ArrowDown className="h-4 w-4" />
+                                </Button>
+                              </>
+                            ) : null}
                             <Button
                               type="button"
                               size="icon"
-                              variant="outline"
-                              className="h-8 w-8"
-                              aria-label={`Move ${displayName} up`}
-                              onClick={() => handleMoveHop(index, -1)}
-                              disabled={index === 0}
-                            >
-                              <ArrowUp className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="outline"
-                              className="h-8 w-8"
-                              aria-label={`Move ${displayName} down`}
-                              onClick={() => handleMoveHop(index, 1)}
-                              disabled={index === draftHops.length - 1}
-                            >
-                              <ArrowDown className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="outline"
-                              className="h-8 w-8"
+                              variant="ghost"
+                              className="h-9 w-9 text-muted-foreground"
                               aria-label={`Remove ${displayName}`}
                               onClick={() => handleRemoveHop(hop.id)}
                             >
@@ -866,91 +849,132 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
                       />
                     </div>
                   );
-                })
-              )}
-              <TraceNodeRow
-                title={localRadioName}
-                subtitle={getShortKey(localRadioKey)}
-                meta="Terminal"
-                fixed
-              />
-            </div>
-            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-              <div className="min-w-0 flex-1 text-xs text-muted-foreground">
-                {draftHops.length === 0
-                  ? 'No hops selected'
-                  : `${draftHops.length} hop${draftHops.length === 1 ? '' : 's'} selected · ${effectiveHopHashBytes}-byte trace · you must be able to hear the final repeater for trace success`}
+                })}
+                {via.after ? renderViaRow(pathHops.length - 1) : null}
+                <TraceNodeRow
+                  title={localRadioName}
+                  hint={localRadioKey ?? undefined}
+                  subtitle="back"
+                  snr={snrAt(pathHops.length)}
+                  fixed
+                />
               </div>
-              <Button onClick={handleRunTrace} disabled={loading || draftHops.length === 0}>
-                {loading ? 'Tracing...' : 'Send trace'}
+              {error ? (
+                <div
+                  role="alert"
+                  className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {error}
+                </div>
+              ) : null}
+              {result ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  The trace came back. Each number is how well that one heard the one before it.
+                </p>
+              ) : null}
+              <Button
+                className="h-11 w-full lg:h-10 lg:w-auto"
+                onClick={handleRunTrace}
+                disabled={loading}
+              >
+                {loading ? 'Tracing...' : result ? 'Trace again' : 'Send trace'}
               </Button>
-            </div>
-          </div>
-
-          {result || error ? (
-            <div className="flex flex-col rounded-lg border border-border bg-card lg:min-h-0 lg:flex-1">
-              <div className="shrink-0 flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                <h3 className="text-sm font-semibold">
-                  Results{result ? ` (${result.timeout_seconds.toFixed(1)}s)` : ''}
-                </h3>
+              <div className="-ml-3 flex flex-wrap">
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="shrink-0 text-muted-foreground"
+                  className="lg:hidden"
+                  onClick={() => setAddingHop(true)}
+                >
+                  Add hop
+                </Button>
+                {draftHops.length > 1 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleReverseLink}
+                    title="Add the same hops in reverse, to come back the same way"
+                  >
+                    Return the same way
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-muted-foreground"
                   onClick={() => {
-                    setResult(null);
-                    setError(null);
+                    setDraftHops([]);
+                    setAddingHop(false);
+                    clearPendingResult();
                   }}
                 >
                   Clear
                 </Button>
               </div>
-              <div className="min-h-0 flex-1 space-y-2 p-4 lg:overflow-y-auto">
-                {error ? (
-                  <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    {error}
-                  </div>
-                ) : null}
-                {result
-                  ? resultNodes.map((node, index) => {
-                      const title =
-                        node.name ||
-                        (node.role === 'custom'
-                          ? 'Custom hop'
-                          : node.role === 'local'
-                            ? localRadioName
-                            : getShortKey(node.public_key));
-                      const subtitle =
-                        node.role === 'custom'
-                          ? `Key prefix ${node.observed_hash?.toUpperCase() ?? 'unknown'}`
-                          : node.observed_hash &&
-                              node.public_key &&
-                              node.observed_hash.toLowerCase() !==
-                                getShortKey(node.public_key).toLowerCase()
-                            ? `${getShortKey(node.public_key)} · key prefix ${node.observed_hash.toUpperCase()}`
-                            : getShortKey(node.public_key);
-                      return (
-                        <div
-                          key={`${node.role}-${node.public_key ?? node.observed_hash ?? 'local'}-${index}`}
-                        >
-                          <TraceNodeRow
-                            title={title}
-                            subtitle={subtitle}
-                            badge={String(index)}
-                            meta={
-                              index === 0 ? 'Origin' : node.role === 'local' ? 'Terminal' : null
-                            }
-                            fixed={node.role === 'local'}
-                            snr={index === 0 ? null : formatSNR(node.snr)}
-                          />
-                        </div>
-                      );
-                    })
-                  : null}
-              </div>
             </div>
-          ) : null}
+          ) : (
+            <>
+              <p className="hidden text-sm text-muted-foreground lg:block">
+                Pick a repeater to trace.
+              </p>
+              {recentTraces.length > 0 ? (
+                <div className="max-w-xl space-y-1">
+                  <h3 className={heading}>Recent traces</h3>
+                  <ul className="-mx-2" aria-label="Recent traces">
+                    {recentTraces.map((trace, i) => {
+                      const fullLabel = trace.hops
+                        .map((h) =>
+                          h.kind === 'repeater' && h.publicKey
+                            ? `${h.displayName} (${h.publicKey.slice(0, 12)})`
+                            : h.displayName
+                        )
+                        .join(' → ');
+                      return (
+                        <li key={i}>
+                          <button
+                            type="button"
+                            className="flex w-full items-start gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled={loading}
+                            title={fullLabel}
+                            aria-label={`Load trace: ${fullLabel}`}
+                            onClick={() => handleLoadRecentTrace(trace)}
+                          >
+                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5">
+                              {trace.hops.map((h, j) => (
+                                <span key={j} className="inline-flex min-w-0 items-center gap-1">
+                                  {j > 0 && (
+                                    <ChevronRight
+                                      className="h-3 w-3 shrink-0 text-muted-foreground"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span
+                                    className={cn(
+                                      'truncate',
+                                      h.kind === 'custom' && 'font-mono text-xs'
+                                    )}
+                                  >
+                                    {h.displayName}
+                                  </span>
+                                </span>
+                              ))}
+                            </span>
+                            <span className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
+                              {trace.hops.length} {trace.hops.length === 1 ? 'hop' : 'hops'}
+                              {trace.ranAt ? ` · ${formatShortAgo(trace.ranAt / 1000)}` : ''}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          )}
         </section>
       </div>
 

@@ -38,7 +38,6 @@ const SYNCED_KEYS = [
   'meshshack-packet-feed-stats-hidden',
   'meshshack-packet-feed-stats-window',
   'meshshack-recent-emoji',
-  'meshshack-recent-trace-nodes',
   'meshshack-recent-traces',
   'meshshack-render-rich-payloads',
   'meshshack-reopen-last-conversation',
@@ -55,7 +54,9 @@ const SYNCED_KEYS = [
   'meshshack-status-dot-pulse',
   'meshshack-text-replace-enabled',
   'meshshack-text-replace-map',
+  'meshshack-trace-favorites',
   'meshshack-trace-sort',
+  'meshshack-trace-via',
   'meshshack-visualizer-settings',
 ] as const;
 

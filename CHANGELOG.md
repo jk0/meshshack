@@ -1,3 +1,10 @@
+## [4.3.4] - 2026-12-24
+
+* Feature: star repeaters on the Trace page, and it opens with those instead of every repeater ever heard. These favorites are separate from your contact favorites
+* Feature: "Always go through" on the Trace page sends every trace out and back through a starred repeater, such as your own
+* Misc: the Trace page is simpler. A phone shows the repeaters or the path, one at a time, the signal shows on the path itself, and the full list sorts by distance unless you pick another order
+* Misc: Web Push is no longer marked as beta testing. It is confirmed on an iPhone; Chrome, Edge and Android should work the same way but are not confirmed yet
+
 ## [4.3.3] - 2026-12-24
 
 * Bugfix: Web Push no longer drops a device after 15 failed notifications, for example while the server had no internet. Only a device its push service says is gone is removed
