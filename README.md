@@ -9,6 +9,7 @@
 > [!NOTE]
 > **MeshShack was called RemoteTerm before 4.0.0.** It is an independent project with its own features, fixes and releases. It is based on [statico/remoteterm-meshcore](https://github.com/statico/remoteterm-meshcore), which continues [jkingsman/Remote-Terminal-for-MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore), the original RemoteTerm. Thanks to both and to everyone who contributed there.
 >
+> - **Running MeshShack?** Say hello in [this thread](https://github.com/jk0/meshshack/discussions/1). The app doesn't report back to this project, so it's the best way to let us know. If you turn on a community MQTT feed, the feed does include the app's name and version, and public maps may show them.
 > - **Problems and ideas** belong in [this project's issues](https://github.com/jk0/meshshack/issues), not in theirs. They do not support this version.
 > - **Versions** have been this project's own since 4.0.0. Older ones, such as `3.31.0+jk0.26`, were the version it was based on plus a counter.
 > - **Docker images** are on GitHub Container Registry as [`ghcr.io/jk0/meshshack`](https://github.com/jk0/meshshack/pkgs/container/meshshack). `latest` follows `main`; each release also has its own tag, such as `4.0.0`.
