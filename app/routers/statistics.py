@@ -10,7 +10,10 @@ from app.models import (
     HeardChannels,
     HeardDirectEntry,
     HeardDirectResponse,
+    LongestRangeEntry,
+    LongestRangeResponse,
     MeshReport,
+    MessagePath,
     MostHopsResponse,
     NodeCoverageEntry,
     RelayHistoryDay,
@@ -33,6 +36,9 @@ from app.services.repeater_health import (
     compute_repeater_health,
     compute_repeater_relay_history,
 )
+
+# A longer average link means a wrong location, not a record.
+MAX_KM_PER_LINK = 500
 
 router = APIRouter(prefix="/statistics", tags=["statistics"])
 
@@ -111,6 +117,11 @@ def _has_location(lat: float | None, lon: float | None) -> bool:
     return lat is not None and lon is not None and not (lat == 0 and lon == 0)
 
 
+def _my_location() -> tuple[float | None, float | None]:
+    info = (radio_manager.meshcore.self_info or {}) if radio_manager.meshcore else {}
+    return info.get("adv_lat"), info.get("adv_lon")
+
+
 @router.get("/report", response_model=MeshReport)
 async def get_report(days: int = Query(default=7, ge=1, le=30)) -> MeshReport:
     """What changed on the mesh, from stored data: messages, new and lost nodes, routes."""
@@ -133,8 +144,7 @@ async def get_heard_direct(days: int = Query(default=7, ge=1, le=90)) -> HeardDi
         for node in await compute_coverage(days)
         if node.direct_snr is not None
     }
-    info = (radio_manager.meshcore.self_info or {}) if radio_manager.meshcore else {}
-    my_lat, my_lon = info.get("adv_lat"), info.get("adv_lon")
+    my_lat, my_lon = _my_location()
     nodes = []
     for row in rows:
         distance = None
@@ -174,6 +184,43 @@ async def get_most_hops(
         blocked_names=settings.blocked_names,
     )
     return MostHopsResponse(days=days, entries=entries)
+
+
+@router.get("/longest-range", response_model=LongestRangeResponse)
+async def get_longest_range(
+    days: int = Query(default=0, ge=0, le=365, description="0 = everything stored"),
+    limit: int = Query(default=10, ge=1, le=50),
+) -> LongestRangeResponse:
+    """Fixed nodes heard from far away over few hops: the longest average link first."""
+    my_lat, my_lon = _my_location()
+    if my_lat is None or my_lon is None or not _has_location(my_lat, my_lon):
+        return LongestRangeResponse(days=days, located=False, entries=[])
+    settings = await AppSettingsRepository.get()
+    blocked_keys = {key.lower() for key in settings.blocked_keys}
+    entries = []
+    for row in await StatisticsRepository.get_shortest_routes(
+        int(time.time()) - days * 86400 if days else 0
+    ):
+        if row["public_key"].lower() in blocked_keys or row["name"] in settings.blocked_names:
+            continue
+        distance = _distance_km(my_lat, my_lon, row["lat"], row["lon"])
+        per_link = distance / (row["path_len"] + 1)
+        if per_link > MAX_KM_PER_LINK:
+            continue
+        entries.append(
+            LongestRangeEntry(
+                public_key=row["public_key"],
+                name=row["name"],
+                hops=row["path_len"],
+                distance_km=round(distance, 1),
+                km_per_link=round(per_link, 1),
+                path=MessagePath(
+                    path=row["path_hex"], path_len=row["path_len"], received_at=row["last_seen"]
+                ),
+            )
+        )
+    entries.sort(key=lambda e: e.km_per_link, reverse=True)
+    return LongestRangeResponse(days=days, located=True, entries=entries[:limit])
 
 
 @router.get("/channel/{channel_key}", response_model=ChannelActivityResponse)

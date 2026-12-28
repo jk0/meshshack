@@ -3,6 +3,7 @@
 import itertools
 import json
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -129,3 +130,47 @@ async def test_most_hops_takes_each_senders_longest_route(test_db, client):
     week = [(12, "Al", "#far"), (5, "Bo", "Board"), (4, "Cy", None)]
     assert await listed(7) == week
     assert await listed(0) == [(20, "Old", "#far"), *week]
+
+
+@pytest.mark.asyncio
+async def test_longest_range_ranks_by_average_link(test_db, client, monkeypatch):
+    now = int(time.time())
+    here = {"adv_lat": 0.0, "adv_lon": 10.0}
+    monkeypatch.setattr(
+        "app.routers.statistics.radio_manager",
+        SimpleNamespace(meshcore=SimpleNamespace(self_info=here)),
+    )
+
+    async def node(key: str, name: str, lon: float | None, hops: int, at: int = now, type=2):
+        await ContactRepository.upsert(
+            ContactUpsert(
+                public_key=key * 32, name=name, type=type, lat=None if lon is None else 0.0, lon=lon
+            )
+        )
+        await _advert_path(test_db, key * 32, hops, at)
+
+    # One degree is about 111 km here.
+    await node("aa", "Few", 12.0, 1)
+    await _advert_path(test_db, "aa" * 32, 5, now)  # a longer route does not count
+    await node("bb", "Farther", 13.0, 5)
+    await node("cc", "Board", 14.0, 9, type=3)
+    await node("dd", "Traveller", 14.0, 0, type=1)  # people move
+    await node("ee", "Nowhere", None, 0)
+    await node("ff", "Wrong", 90.0, 1)
+    await node("a1", "Blocked", 14.0, 1)
+    await node("a2", "Old", 13.0, 1, at=now - 9 * 86400)
+    await AppSettingsRepository.update(blocked_names=["Blocked"])
+
+    async def listed(days: int):
+        response = await client.get(f"/api/statistics/longest-range?days={days}")
+        assert response.status_code == 200
+        assert response.json()["located"]
+        return [(e["name"], e["hops"]) for e in response.json()["entries"]]
+
+    week = [("Few", 1), ("Farther", 5), ("Board", 9)]
+    assert await listed(7) == week
+    assert await listed(0) == [("Old", 1), *week]
+
+    here.clear()
+    answer = (await client.get("/api/statistics/longest-range")).json()
+    assert (answer["located"], answer["entries"]) == (False, [])

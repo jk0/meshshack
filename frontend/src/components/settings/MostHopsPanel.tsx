@@ -17,13 +17,7 @@ import {
   type SenderInfo,
 } from '../../utils/pathUtils';
 import { RouteMapDialog } from '../RouteMapDialog';
-import { Button } from '../ui/button';
-
-const PERIODS = [
-  { days: 7, label: 'Week' },
-  { days: 30, label: 'Month' },
-  { days: 0, label: 'All' },
-] as const;
+import { HopRow, isPeriod, PeriodButtons } from './HopList';
 
 const NO_CONTACTS: Contact[] = [];
 
@@ -60,9 +54,7 @@ export function MostHopsPanel({
   config?: RadioConfig | null;
 }) {
   const { distanceUnit } = useDistanceUnit();
-  const [days, setDays] = useSavedSetting<number>('meshshack-most-hops-days', 0, (value) =>
-    PERIODS.some((period) => period.days === value)
-  );
+  const [days, setDays] = useSavedSetting<number>('meshshack-most-hops-days', 0, isPeriod);
   const [entries, setEntries] = useState<MostHopsEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [mapped, setMapped] = useState<{ resolved: ResolvedPath; senderInfo: SenderInfo } | null>(
@@ -100,20 +92,7 @@ export function MostHopsPanel({
         Messages that came through the most repeaters to reach this radio: the longest route of each
         sender. A distance shows when the sender, or enough of the repeaters, share their location.
       </p>
-      <div className="mb-2 flex gap-1" role="group" aria-label="Period for most hops">
-        {PERIODS.map((period) => (
-          <Button
-            key={period.days}
-            type="button"
-            size="sm"
-            variant={days === period.days ? 'secondary' : 'ghost'}
-            aria-pressed={days === period.days}
-            onClick={() => setDays(period.days)}
-          >
-            {period.label}
-          </Button>
-        ))}
-      </div>
+      <PeriodButtons label="Period for most hops" days={days} onChange={setDays} />
       {failed ? (
         <p className="text-sm text-muted-foreground">Could not load the list.</p>
       ) : !entries ? (
@@ -123,38 +102,19 @@ export function MostHopsPanel({
       ) : (
         <ol className="divide-y divide-border">
           {rows.map(({ entry, senderInfo, resolved }) => (
-            <li key={entry.message_id} className="flex items-center gap-3 py-2 text-sm">
-              <div className="w-10 flex-shrink-0 text-center">
-                <div className="text-lg font-bold leading-none tabular-nums">{entry.hops}</div>
-                <div className="text-[0.625rem] text-muted-foreground">
-                  {entry.hops === 1 ? 'hop' : 'hops'}
-                </div>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{senderInfo.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {[
-                    entry.type === 'PRIV' && !entry.conversation_name
-                      ? 'Direct message'
-                      : entry.conversation_name || 'Unknown channel',
-                    distanceText(resolved, (km) => formatDistance(km, distanceUnit)),
-                    formatShortAgo(entry.path.received_at),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-shrink-0"
-                aria-label={`Map route from ${senderInfo.name}`}
-                onClick={() => setMapped({ resolved, senderInfo })}
-              >
-                Map route
-              </Button>
-            </li>
+            <HopRow
+              key={entry.message_id}
+              hops={entry.hops}
+              name={senderInfo.name}
+              details={[
+                entry.type === 'PRIV' && !entry.conversation_name
+                  ? 'Direct message'
+                  : entry.conversation_name || 'Unknown channel',
+                distanceText(resolved, (km) => formatDistance(km, distanceUnit)),
+                formatShortAgo(entry.path.received_at),
+              ]}
+              onMap={() => setMapped({ resolved, senderInfo })}
+            />
           ))}
         </ol>
       )}

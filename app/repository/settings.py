@@ -8,6 +8,9 @@ from pydantic import BaseModel, ValidationError
 
 from app.database import db
 from app.models import (
+    CONTACT_TYPE_REPEATER,
+    CONTACT_TYPE_ROOM,
+    CONTACT_TYPE_SENSOR,
     DEFAULT_SEND_GAP_SECONDS,
     AlertKinds,
     AppSettings,
@@ -622,6 +625,33 @@ class StatisticsRepository:
             "region_scope_24h": region_scope,
             "packets_per_hour_72h": packets_per_hour_72h,
         }
+
+    @staticmethod
+    async def get_shortest_routes(since: int) -> list[dict[str, Any]]:
+        """Fewest hops an advert took from each fixed node that shares its location.
+
+        People are left out: only their latest location is kept, so one heard
+        nearby who then travelled would seem to have been heard from far away.
+        """
+        async with db.readonly() as conn:
+            async with conn.execute(
+                f"""
+                SELECT * FROM (
+                    SELECT p.public_key, p.path_hex, p.path_len, p.last_seen,
+                           c.name, c.lat, c.lon, ROW_NUMBER() OVER (
+                               PARTITION BY p.public_key ORDER BY p.path_len, p.last_seen DESC
+                           ) AS place
+                    FROM contact_advert_paths p JOIN contacts c ON c.public_key = p.public_key
+                    WHERE p.last_seen >= ? AND p.path_len >= 0
+                      AND c.type IN ({CONTACT_TYPE_REPEATER}, {CONTACT_TYPE_ROOM},
+                                     {CONTACT_TYPE_SENSOR})
+                      AND c.lat IS NOT NULL AND c.lon IS NOT NULL
+                      AND NOT (c.lat = 0 AND c.lon = 0)
+                ) WHERE place = 1
+                """,
+                (since,),
+            ) as cursor:
+                return [dict(row) for row in await cursor.fetchall()]
 
     @staticmethod
     async def get_heard_direct(since: int) -> list[dict[str, Any]]:

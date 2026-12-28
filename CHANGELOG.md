@@ -1,3 +1,7 @@
+## [4.3.8] - 2026-12-28
+
+* Feature: Settings > Statistics lists the repeaters, room servers and sensors heard from farthest away over the fewest hops, with the average distance of each link and the route on a map
+
 ## [4.3.7] - 2026-12-24
 
 * Bugfix: uploaded files and pictures no longer redraw or move the chat each time you open it

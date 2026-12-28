@@ -15,6 +15,7 @@ import { Separator } from '../ui/separator';
 import { ChannelsHeardPanel } from './ChannelsHeardPanel';
 import { HeardDirectPanel } from './HeardDirectPanel';
 import { MeshReportPanel } from './MeshReportPanel';
+import { LongestRangePanel } from './LongestRangePanel';
 import { MostHopsPanel } from './MostHopsPanel';
 import { RepeaterHealthPanel } from './RepeaterHealthPanel';
 import { api } from '../../api';
@@ -413,6 +414,15 @@ export function SettingsStatisticsSection({
           <div>
             <h3 className="text-base font-semibold tracking-tight mb-2">Most hops heard</h3>
             <MostHopsPanel contacts={contacts} config={config} />
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="text-base font-semibold tracking-tight mb-2">
+              Longest range, fewest hops
+            </h3>
+            <LongestRangePanel contacts={contacts} config={config} />
           </div>
 
           <Separator />

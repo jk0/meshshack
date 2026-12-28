@@ -989,6 +989,24 @@ export interface MostHopsEntry {
   path: MessagePath;
 }
 
+export interface LongestRangeEntry {
+  public_key: string;
+  name: string | null;
+  hops: number;
+  distance_km: number;
+  /** Distance divided by hops + 1. */
+  km_per_link: number;
+  path: MessagePath;
+}
+
+export interface LongestRangeResponse {
+  /** 0 = everything stored. */
+  days: number;
+  /** Whether this radio has a location to measure from. */
+  located: boolean;
+  entries: LongestRangeEntry[];
+}
+
 export interface MostHopsResponse {
   /** 0 = everything stored. */
   days: number;

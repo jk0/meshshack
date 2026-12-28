@@ -1602,6 +1602,23 @@ class MostHopsResponse(BaseModel):
     entries: list[MostHopsEntry]
 
 
+class LongestRangeEntry(BaseModel):
+    """The shortest route an advert took from one fixed node that shares its location."""
+
+    public_key: str
+    name: str | None = None
+    hops: int
+    distance_km: float
+    km_per_link: float = Field(description="Distance divided by hops + 1")
+    path: MessagePath
+
+
+class LongestRangeResponse(BaseModel):
+    days: int = Field(description="0 = everything stored")
+    located: bool = Field(description="Whether this radio has a location to measure from")
+    entries: list[LongestRangeEntry]
+
+
 class ChannelSender(BaseModel):
     name: str | None = Field(description="Sender name; null for your own messages")
     is_you: bool
