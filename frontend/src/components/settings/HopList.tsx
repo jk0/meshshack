@@ -1,3 +1,5 @@
+import { MapPin } from 'lucide-react';
+
 import { Button } from '../ui/button';
 
 const PERIODS = [
@@ -60,13 +62,14 @@ export function HopRow({
       </div>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
-        className="flex-shrink-0"
+        variant="ghost"
+        size="icon"
+        className="flex-shrink-0 text-muted-foreground"
+        title="Map route"
         aria-label={`Map route from ${name}`}
         onClick={onMap}
       >
-        Map route
+        <MapPin className="h-4 w-4" aria-hidden="true" />
       </Button>
     </li>
   );

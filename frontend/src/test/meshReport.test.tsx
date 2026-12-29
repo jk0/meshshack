@@ -53,11 +53,11 @@ describe('MeshReportPanel', () => {
     });
     localStorage.clear();
     render(<MeshReportPanel />);
-    await screen.findByText(/12 channel messages/);
+    expect(await screen.findByText('+33% vs week before')).toBeInTheDocument();
     vi.mocked(api.getMeshReport).mockReturnValue(new Promise(() => {}));
     fireEvent.click(screen.getByRole('button', { name: 'Month' }));
     expect(await screen.findByText('Loading…')).toBeInTheDocument();
-    expect(screen.queryByText(/12 channel messages/)).toBeNull();
+    expect(screen.queryByText('Channel messages')).toBeNull();
   });
 });
 

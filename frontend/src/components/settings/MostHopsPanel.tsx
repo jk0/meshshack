@@ -18,6 +18,7 @@ import {
 } from '../../utils/pathUtils';
 import { RouteMapDialog } from '../RouteMapDialog';
 import { HopRow, isPeriod, PeriodButtons } from './HopList';
+import { useShortList } from './StatPieces';
 
 const NO_CONTACTS: Contact[] = [];
 
@@ -86,12 +87,10 @@ export function MostHopsPanel({
     [entries, contacts, config, heardDirectKeys]
   );
 
+  const [shown, more] = useShortList(rows);
+
   return (
     <div>
-      <p className="mb-2 text-xs text-muted-foreground">
-        Messages that came through the most repeaters to reach this radio: the longest route of each
-        sender. A distance shows when the sender, or enough of the repeaters, share their location.
-      </p>
       <PeriodButtons label="Period for most hops" days={days} onChange={setDays} />
       {failed ? (
         <p className="text-sm text-muted-foreground">Could not load the list.</p>
@@ -100,23 +99,26 @@ export function MostHopsPanel({
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No messages through a repeater yet.</p>
       ) : (
-        <ol className="divide-y divide-border">
-          {rows.map(({ entry, senderInfo, resolved }) => (
-            <HopRow
-              key={entry.message_id}
-              hops={entry.hops}
-              name={senderInfo.name}
-              details={[
-                entry.type === 'PRIV' && !entry.conversation_name
-                  ? 'Direct message'
-                  : entry.conversation_name || 'Unknown channel',
-                distanceText(resolved, (km) => formatDistance(km, distanceUnit)),
-                formatShortAgo(entry.path.received_at),
-              ]}
-              onMap={() => setMapped({ resolved, senderInfo })}
-            />
-          ))}
-        </ol>
+        <>
+          <ol className="divide-y divide-border">
+            {shown.map(({ entry, senderInfo, resolved }) => (
+              <HopRow
+                key={entry.message_id}
+                hops={entry.hops}
+                name={senderInfo.name}
+                details={[
+                  entry.type === 'PRIV' && !entry.conversation_name
+                    ? 'Direct message'
+                    : entry.conversation_name || 'Unknown channel',
+                  distanceText(resolved, (km) => formatDistance(km, distanceUnit)),
+                  formatShortAgo(entry.path.received_at),
+                ]}
+                onMap={() => setMapped({ resolved, senderInfo })}
+              />
+            ))}
+          </ol>
+          {more}
+        </>
       )}
       <RouteMapDialog
         title={mapped ? `Route from ${mapped.senderInfo.name}` : undefined}

@@ -53,12 +53,6 @@ export function RepeaterHealthPanel() {
 
   return (
     <div>
-      <p className="mb-2 text-xs text-muted-foreground">
-        Share of channel messages heard through each repeater in the last {data.recent_hours} hours,
-        against the {data.baseline_days} days before. A repeater that suddenly carries much less
-        than usual may be deaf or offline. You also get an alert when that happens. Select a
-        repeater to see its last two weeks.
-      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

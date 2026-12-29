@@ -52,6 +52,7 @@ const SYNCED_KEYS = [
   'meshshack-sidebar-repeater-temperature',
   'meshshack-sidebar-section-sort-orders',
   'meshshack-sortOrder',
+  'meshshack-statistics-tab',
   'meshshack-status-dot-pulse',
   'meshshack-text-replace-enabled',
   'meshshack-text-replace-map',

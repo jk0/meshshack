@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsModal } from '../components/SettingsModal';
@@ -909,29 +910,26 @@ describe('SettingsModal', () => {
       desktopSection: 'statistics',
     });
 
-    await waitFor(() => {
-      expect(screen.getByText('Network')).toBeInTheDocument();
-    });
-
-    // Verify key labels are present
-    expect(screen.getByText('Contacts')).toBeInTheDocument();
-    expect(screen.getByText('Repeaters')).toBeInTheDocument();
-    expect(screen.getByText('Direct Messages')).toBeInTheDocument();
-    expect(screen.getByText('Channel Messages')).toBeInTheDocument();
-    expect(screen.getByText('Sent (Outgoing)')).toBeInTheDocument();
-    expect(screen.getByText('Total stored')).toBeInTheDocument();
-    expect(screen.getByText('Decrypted')).toBeInTheDocument();
-    expect(screen.getByText('Undecrypted')).toBeInTheDocument();
-    expect(screen.getByText('Path Hash Width (24h)')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Parsed stored raw packets from the last 24 hours: 120/)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Contacts')).toBeInTheDocument();
+    expect(screen.getByText('Direct messages')).toBeInTheDocument();
+    expect(screen.getByText('Sent')).toBeInTheDocument();
     expect(screen.getByText('Contacts heard')).toBeInTheDocument();
-    expect(screen.getByText('Repeaters heard')).toBeInTheDocument();
-    expect(screen.getByText('Known-channels active')).toBeInTheDocument();
+    expect(screen.getByText('Known channels active')).toBeInTheDocument();
+    // Only the tab in view is drawn.
+    expect(screen.queryByText('Path Hash Width (24h)')).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Channels' }));
     expect(screen.getByText('Busiest Channels (24h)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Radio' }));
+    expect(screen.getByText('Undecrypted')).toBeInTheDocument();
     expect(screen.getByText('Noise Floor (24h)')).toBeInTheDocument();
     expect(screen.getByText('Region Scope (24h)')).toBeInTheDocument();
+    const about = screen.getByText(/From 120 packets stored in the last 24 hours/);
+    expect(about).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'About Path Hash Width (24h)' }));
+    expect(about).toBeVisible();
     // Fractions, not bare percentages — the sample size matters at this sparsity
     expect(screen.getByText(/40 of 120/)).toBeInTheDocument();
     expect(screen.getByText(/3 of 12/)).toBeInTheDocument();
@@ -994,6 +992,7 @@ describe('SettingsModal', () => {
       })
     );
 
+    localStorage.setItem('meshshack-statistics-tab', '"radio"');
     renderModal({ externalSidebarNav: true, desktopSection: 'statistics' });
 
     await waitFor(() => {
@@ -1060,6 +1059,7 @@ describe('SettingsModal', () => {
       })
     );
 
+    localStorage.setItem('meshshack-statistics-tab', '"radio"');
     renderModal({ externalSidebarNav: true, desktopSection: 'statistics' });
 
     await waitFor(() => {
@@ -1137,7 +1137,7 @@ describe('SettingsModal', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Network')).toBeInTheDocument();
+      expect(screen.getByText('Contacts heard')).toBeInTheDocument();
     });
   });
 

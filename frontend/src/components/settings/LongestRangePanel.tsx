@@ -16,8 +16,10 @@ import {
 } from '../../utils/pathUtils';
 import { RouteMapDialog } from '../RouteMapDialog';
 import { HopRow, isPeriod, PeriodButtons } from './HopList';
+import { useShortList } from './StatPieces';
 
 const NO_CONTACTS: Contact[] = [];
+const NO_ENTRIES: LongestRangeEntry[] = [];
 
 /** Fixed nodes heard from far away over few hops, the longest average link first. */
 export function LongestRangePanel({
@@ -71,37 +73,37 @@ export function LongestRangePanel({
           ? 'No adverts heard from a node that shares its location.'
           : null;
 
+  const [shown, more] = useShortList(result?.entries ?? NO_ENTRIES);
+
   return (
     <div>
-      <p className="mb-2 text-xs text-muted-foreground">
-        Repeaters, room servers and sensors heard from far away over few hops, by the average
-        distance of each link on the way. Only nodes that share their location count, and one with a
-        wrong location can rank too high. People are left out because they move around.
-      </p>
       <PeriodButtons label="Period for longest range" days={days} onChange={setDays} />
       {note ? (
         <p className="text-sm text-muted-foreground">{note}</p>
       ) : (
-        <ol className="divide-y divide-border">
-          {result?.entries.map((entry) => {
-            const name = entry.name || entry.public_key.slice(0, 12);
-            return (
-              <HopRow
-                key={entry.public_key}
-                hops={entry.hops}
-                name={name}
-                details={[
-                  `${formatDistance(entry.distance_km, distanceUnit)} away`,
-                  entry.hops > 0
-                    ? `${formatDistance(entry.km_per_link, distanceUnit)} per link`
-                    : 'heard directly',
-                  formatShortAgo(entry.path.received_at),
-                ]}
-                onMap={() => showRoute(entry, name)}
-              />
-            );
-          })}
-        </ol>
+        <>
+          <ol className="divide-y divide-border">
+            {shown.map((entry) => {
+              const name = entry.name || entry.public_key.slice(0, 12);
+              return (
+                <HopRow
+                  key={entry.public_key}
+                  hops={entry.hops}
+                  name={name}
+                  details={[
+                    `${formatDistance(entry.distance_km, distanceUnit)} away`,
+                    entry.hops > 0
+                      ? `${formatDistance(entry.km_per_link, distanceUnit)} per link`
+                      : 'heard directly',
+                    formatShortAgo(entry.path.received_at),
+                  ]}
+                  onMap={() => showRoute(entry, name)}
+                />
+              );
+            })}
+          </ol>
+          {more}
+        </>
       )}
       <RouteMapDialog
         title={mapped ? `Route from ${mapped.senderInfo.name}` : undefined}

@@ -9,7 +9,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
 import { toast } from '../ui/sonner';
 
-const SHOWN = 15;
+const SHOWN = 8;
 const RETRY_MS = 15_000;
 
 function errorText(err: unknown): string {
@@ -104,11 +104,6 @@ export function ChannelsHeardPanel() {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Open and hashtag channels your radio heard in the last {data.days} days. Packets carry no
-        channel name, so hashtag names are found by trying common words and names mentioned in
-        messages. Private channels are not listed.
-      </p>
       {waiting && (
         <p className="text-xs text-muted-foreground" role="status">
           Still looking through recent packets. Channels you have not added show up in a few
@@ -161,7 +156,12 @@ export function ChannelsHeardPanel() {
         </table>
       )}
       {data.channels.length > SHOWN && (
-        <Button variant="ghost" size="sm" onClick={() => setShowAll((value) => !value)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-3"
+          onClick={() => setShowAll((value) => !value)}
+        >
           {showAll ? 'Show fewer' : `Show all ${data.channels.length}`}
         </Button>
       )}

@@ -6,6 +6,7 @@ import type { MeshReport, ReportNode } from '../../types';
 import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from '../../types';
 import { formatShortAgo } from '../../utils/messageParser';
 import { Button } from '../ui/button';
+import { StatTile, useShortList } from './StatPieces';
 
 const PERIODS = [
   { days: 1, label: 'Day' },
@@ -24,25 +25,27 @@ function kind(type: number): string {
   return '';
 }
 
-function Section({
-  title,
-  empty,
-  children,
-}: {
-  title: string;
-  empty: string;
-  children: ReactNode[];
-}) {
+function Section({ title, children }: { title: string; children: ReactNode[] }) {
+  const [shown, more] = useShortList(children, 'Show more');
   return (
     <div>
       <h4 className="mb-1 text-sm font-medium">{title}</h4>
       {children.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+        <p className="text-sm text-muted-foreground">None.</p>
       ) : (
-        <ul className="space-y-0.5 text-sm">{children}</ul>
+        <ul className="space-y-1 text-sm">{shown}</ul>
       )}
+      {more}
     </div>
   );
+}
+
+/** "+9% vs week before"; nothing without a period to compare with. */
+function change(now: number, before: number, days: number): string | null {
+  if (before === 0) return null;
+  const percent = Math.round((100 * (now - before)) / before);
+  const period = PERIODS.find((p) => p.days === days)?.label.toLowerCase() ?? 'period';
+  return `${percent > 0 ? '+' : ''}${percent}% vs ${period} before`;
 }
 
 function Row({ name, detail }: { name: string; detail: string }) {
@@ -121,24 +124,27 @@ export function MeshReportPanel() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
         <>
-          <div className="space-y-0.5 text-sm">
-            <p>
-              {report.channel_messages} channel messages ({report.channel_messages_before} in the
-              period before), {report.direct_messages} direct messages, {report.mentions} mentions.
-            </p>
-            {report.top_channels.length > 0 && (
-              <p className="text-muted-foreground">
-                Busiest: {report.top_channels.map((c) => `${c.name} (${c.count})`).join(', ')}
-              </p>
-            )}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <StatTile
+              value={report.channel_messages}
+              label="Channel messages"
+              note={change(report.channel_messages, report.channel_messages_before, days)}
+            />
+            <StatTile value={report.direct_messages} label="Direct messages" />
+            <StatTile value={report.mentions} label="Mentions" />
           </div>
-          <Section title={`New nodes (${report.new_count})`} empty="None.">
+          {report.top_channels.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Busiest: {report.top_channels.map((c) => `${c.name} (${c.count})`).join(', ')}
+            </p>
+          )}
+          <Section title={`New nodes (${report.new_count})`}>
             {nodeRows(report.new_nodes, report.new_count)}
           </Section>
-          <Section title={`Gone quiet (${report.quiet_count})`} empty="None.">
+          <Section title={`Gone quiet (${report.quiet_count})`}>
             {nodeRows(report.quiet_nodes, report.quiet_count)}
           </Section>
-          <Section title="Route changes" empty="None.">
+          <Section title="Route changes">
             {report.route_changes.map((route) => (
               <Row
                 key={route.public_key}
@@ -147,7 +153,7 @@ export function MeshReportPanel() {
               />
             ))}
           </Section>
-          <Section title="Repeaters carrying more or less" empty="None.">
+          <Section title="Repeaters carrying more or less">
             {report.relay_changes.map((relay) => (
               <Row
                 key={relay.public_key ?? relay.name}
@@ -156,11 +162,6 @@ export function MeshReportPanel() {
               />
             ))}
           </Section>
-          <p className="text-xs text-muted-foreground">
-            Gone quiet means a node this radio heard often and has not heard for 3 days. Route
-            changes cover repeaters and favorites, by the fewest hops their adverts took. The last
-            list is the share of channel messages that reached this radio through each repeater.
-          </p>
         </>
       )}
     </div>

@@ -132,7 +132,7 @@ frontend/src/
 │   ├── PacketVisualizer3D.tsx
 │   ├── PathModal.tsx
 │   ├── PathRouteMap.tsx
-│   ├── RouteMapDialog.tsx      # Dialog around PathRouteMap (path dialog, Most hops heard)
+│   ├── RouteMapDialog.tsx      # Dialog around PathRouteMap (path dialog, Most hops heard, Longest range)
 │   ├── BotCodeEditor.tsx
 │   ├── ContactAvatar.tsx
 │   ├── ContactInfoPane.tsx     # Contact detail sheet (stats, name history, paths)
@@ -157,7 +157,8 @@ frontend/src/
 │   │   ├── SettingsFanoutSection.tsx     # Fanout integrations: MQTT, bots, config CRUD
 │   │   ├── SettingsRadioAppSection.tsx    # Radio-App Management: tracked telemetry, contact management, blocked lists
 │   │   ├── SettingsDatabaseSection.tsx   # Database: DB size, storage cleanup, auto-decrypt
-│   │   ├── SettingsStatisticsSection.tsx # Read-only mesh network stats (incl. region-scope adoption)
+│   │   ├── SettingsStatisticsSection.tsx # Read-only mesh network stats in tabs (incl. region-scope adoption)
+│   │   ├── StatPieces.tsx      # Its shared pieces: StatSection (help behind an info button), StatTile, useShortList
 │   │   ├── SettingsAboutSection.tsx     # Version, author, license, links
 │   │   └── BulkDeleteContactsModal.tsx # Bulk contact deletion dialog
 │   ├── repeater/

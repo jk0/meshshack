@@ -1,3 +1,7 @@
+## [4.3.9] - 2026-12-29
+
+* Feature: Settings > Statistics is split into Overview, Nodes, Range, Channels and Radio, and opens on the one you used last. Long lists start with a few rows, and what a number means is behind the info button
+
 ## [4.3.8] - 2026-12-28
 
 * Feature: Settings > Statistics lists the repeaters, room servers and sensors heard from farthest away over the fewest hops, with the average distance of each link and the route on a map
