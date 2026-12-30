@@ -183,7 +183,15 @@ self.addEventListener("push", (event) => {
     ...(data.message_id && { actions: [{ action: "reply", title: "Reply" }] }),
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      // The number on the app's icon. iOS adds none by itself.
+      Number.isInteger(data.badge_count) && self.navigator.setAppBadge
+        ? self.navigator.setAppBadge(data.badge_count).catch(() => {})
+        : null,
+    ])
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

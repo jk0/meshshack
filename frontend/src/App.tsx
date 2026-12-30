@@ -14,6 +14,7 @@ import { useConversationActions } from './hooks/useConversationActions';
 import { useConversationNavigation } from './hooks/useConversationNavigation';
 import { useRealtimeAppState } from './hooks/useRealtimeAppState';
 import { useBrowserNotifications } from './hooks/useBrowserNotifications';
+import { useAppBadge } from './hooks/useAppBadge';
 import { useFaviconBadge, useUnreadTitle } from './hooks/useFaviconBadge';
 import { toast } from './components/ui/sonner';
 import { useWhatsNew, WhatsNewDialog } from './components/WhatsNewDialog';
@@ -440,6 +441,14 @@ export function App() {
   useOfflineCopies(channels, contacts, lastMessageTimes, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
   useUnreadTitle(unreadCounts, contacts, channels);
+  useAppBadge({
+    unreadCounts,
+    mentions,
+    contacts,
+    pushConversations: pushSubscription.pushConversations,
+    pushMentions: appSettings?.push_mentions === true,
+    ready: contactsLoaded && appSettings !== null && pushSubscription.conversationsLoaded,
+  });
 
   const handleToggleMute = useCallback(
     async (key: string) => {

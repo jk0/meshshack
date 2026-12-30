@@ -122,6 +122,8 @@ export interface PushSubscriptionState {
   allSubscriptions: PushSubscriptionInfo[];
   /** Global list of push-enabled conversation state keys (device-independent). */
   pushConversations: string[];
+  /** False until the server has sent that list. */
+  conversationsLoaded: boolean;
   loading: boolean;
   subscribe: () => Promise<string | null>;
   unsubscribe: () => Promise<void>;
@@ -134,11 +136,14 @@ export interface PushSubscriptionState {
   refreshConversations: () => Promise<void>;
 }
 
+const NO_CONVERSATIONS: string[] = [];
+
 export function usePushSubscription(): PushSubscriptionState {
   const [isSupported, setIsSupported] = useState(false);
   const [currentSubscriptionId, setCurrentSubscriptionId] = useState<string | null>(null);
   const [allSubscriptions, setAllSubscriptions] = useState<PushSubscriptionInfo[]>([]);
-  const [pushConversations, setPushConversations] = useState<string[]>([]);
+  const [loadedConversations, setPushConversations] = useState<string[] | null>(null);
+  const pushConversations = loadedConversations ?? NO_CONVERSATIONS;
   const [loading, setLoading] = useState(false);
   const vapidKeyRef = useRef<string | null>(null);
   const subscribeRef = useRef<(fresh?: boolean) => Promise<string | null>>(async () => null);
@@ -377,6 +382,7 @@ export function usePushSubscription(): PushSubscriptionState {
     currentSubscriptionId,
     allSubscriptions,
     pushConversations,
+    conversationsLoaded: loadedConversations !== null,
     loading,
     subscribe,
     unsubscribe,

@@ -4,14 +4,27 @@ from typing import Any, Literal
 
 from fastapi import HTTPException
 
-from app.models import Message
+from app.models import AppSettings, Message
 from app.repository import (
     AppSettingsRepository,
     ChannelRepository,
     ContactRepository,
     MessageRepository,
 )
+from app.services.radio_runtime import radio_runtime as radio_manager
 from app.websocket import broadcast_read_state
+
+
+async def get_current_unreads(settings: AppSettings) -> dict:
+    """Unread counts and mention flags of all conversations, as the app shows them."""
+    mc = radio_manager.meshcore
+    name = (mc.self_info.get("name") or None) if mc and mc.self_info else None
+    return await MessageRepository.get_unread_counts(
+        name,
+        blocked_keys=settings.blocked_keys or None,
+        blocked_names=settings.blocked_names or None,
+        watch_words=settings.watch_words,
+    )
 
 
 async def mark_unread_from_message(msg: Message) -> dict[str, Any]:

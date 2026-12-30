@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pywebpush import WebPushException
 from requests.exceptions import RequestException
 
+from app.push.badge import get_badge_count
 from app.push.send import send_push
 from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.channels import ChannelRepository
@@ -101,6 +102,20 @@ def _build_payload(data: dict, room_name: str | None = None) -> str:
             "message_id": data.get("id"),
         }
     )
+
+
+async def _with_badge(payload: str) -> str:
+    """Add the number for the app's icon, which iOS shows only when told."""
+    try:
+        count = await get_badge_count()
+    except Exception:
+        logger.debug("Push dispatch: failed to count unread messages", exc_info=True)
+        return payload  # the icon keeps the number it has
+    info = json.loads(payload)
+    # A mention in a muted channel notifies, but is not in the unread counts.
+    if info.get("url_hash", "").startswith(("#channel/", "#contact/")):
+        count = max(count, 1)
+    return json.dumps({**info, "badge_count": count})
 
 
 def _subscription_info(sub: dict) -> dict:
@@ -288,6 +303,7 @@ class PushManager:
             logger.debug("Push dispatch: no VAPID key configured, skipping")
             return
 
+        payload = await _with_badge(payload)
         results = await asyncio.gather(
             *(self._send_one(sub, payload, vapid_key) for sub in subs),
             return_exceptions=True,

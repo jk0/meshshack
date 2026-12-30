@@ -10,6 +10,7 @@ const defaultState: PushSubscriptionState = {
   currentSubscriptionId: null,
   allSubscriptions: [],
   pushConversations: [],
+  conversationsLoaded: false,
   loading: false,
   subscribe: noopAsyncNull,
   unsubscribe: noopAsync,

@@ -1185,7 +1185,7 @@ class TestReadStateEndpoints:
         # Mock radio_manager.meshcore to return a name
         mock_mc = MagicMock()
         mock_mc.self_info = {"name": "RadioUser"}
-        with patch("app.routers.read_state.radio_manager") as mock_rm:
+        with patch("app.services.read_state.radio_manager") as mock_rm:
             mock_rm.meshcore = mock_mc
             response = await client.get("/api/read-state/unreads")
 
@@ -1211,7 +1211,7 @@ class TestReadStateEndpoints:
         )
 
         # Mock radio_manager.meshcore as None (disconnected)
-        with patch("app.routers.read_state.radio_manager") as mock_rm:
+        with patch("app.services.read_state.radio_manager") as mock_rm:
             mock_rm.meshcore = None
             response = await client.get("/api/read-state/unreads")
 

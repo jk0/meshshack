@@ -1,3 +1,7 @@
+## [4.3.10] - 2026-12-30
+
+* Bugfix: the app's icon on an iPhone or iPad Home Screen shows how many unread messages you have, in the chats that notify you. It goes down as you read them
+
 ## [4.3.9] - 2026-12-29
 
 * Feature: Settings > Statistics is split into Overview, Nodes, Range, Channels and Radio, and opens on the one you used last. Long lists start with a few rows, and what a number means is behind the info button

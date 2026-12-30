@@ -10,9 +10,8 @@ from app.repository import (
     AppSettingsRepository,
     ChannelRepository,
     ContactRepository,
-    MessageRepository,
 )
-from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.read_state import get_current_unreads
 from app.websocket import broadcast_read_state
 
 logger = logging.getLogger(__name__)
@@ -28,19 +27,7 @@ async def get_unreads() -> UnreadCounts:
     The radio's own name is sourced directly from the connected radio
     for @mention detection.
     """
-    name: str | None = None
-    mc = radio_manager.meshcore
-    if mc and mc.self_info:
-        name = mc.self_info.get("name") or None
-    settings = await AppSettingsRepository.get()
-    blocked_keys = settings.blocked_keys or None
-    blocked_names = settings.blocked_names or None
-    data = await MessageRepository.get_unread_counts(
-        name,
-        blocked_keys=blocked_keys,
-        blocked_names=blocked_names,
-        watch_words=settings.watch_words,
-    )
+    data = await get_current_unreads(await AppSettingsRepository.get())
     return UnreadCounts(**data)
 
 
