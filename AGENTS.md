@@ -510,6 +510,7 @@ Web Push is a standalone subsystem (`app/push/`) that sends browser push notific
 - Expired subscriptions (HTTP 404/410 from push service) are auto-deleted, and nothing else deletes one. Sends that may work later (offline, 429, 5xx) are tried again three times.
 - Frontend: service worker (`sw.js`) handles push display, notification click navigation, and offline reading. The `BellRing` icon in `ChatHeader` toggles per-conversation push. Device management lives in Settings > Local.
 - The number on the app's icon (iOS shows none by itself): each push carries `badge_count` for `sw.js`, and `useAppBadge` keeps it right while the app is open. `app/push/badge.py` and `getAppBadgeCount` hold the same rule; keep the two in step.
+- `useClearReadNotifications` closes notifications that were read, by the `received_at` each push carries.
 
 ### Server-Side Decryption
 

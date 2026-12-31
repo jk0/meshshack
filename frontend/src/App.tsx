@@ -15,6 +15,7 @@ import { useConversationNavigation } from './hooks/useConversationNavigation';
 import { useRealtimeAppState } from './hooks/useRealtimeAppState';
 import { useBrowserNotifications } from './hooks/useBrowserNotifications';
 import { useAppBadge } from './hooks/useAppBadge';
+import { useClearReadNotifications } from './hooks/useClearReadNotifications';
 import { useFaviconBadge, useUnreadTitle } from './hooks/useFaviconBadge';
 import { toast } from './components/ui/sonner';
 import { useWhatsNew, WhatsNewDialog } from './components/WhatsNewDialog';
@@ -441,6 +442,7 @@ export function App() {
   useOfflineCopies(channels, contacts, lastMessageTimes, contactsLoaded && channelsLoaded);
   useFaviconBadge(unreadCounts, mentions, channels);
   useUnreadTitle(unreadCounts, contacts, channels);
+  useClearReadNotifications(activeConversation, unreadLastReadAts);
   useAppBadge({
     unreadCounts,
     mentions,

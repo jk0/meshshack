@@ -177,7 +177,11 @@ self.addEventListener("push", (event) => {
     badge: "./favicon-96x96.png",
     tag: data.tag || "meshcore-push",
     renotify: Boolean(data.tag),
-    data: { url_hash: data.url_hash || "", message_id: data.message_id || null },
+    data: {
+      url_hash: data.url_hash || "",
+      message_id: data.message_id || null,
+      received_at: data.received_at || null,
+    },
     // Browsers without buttons on notifications (Safari) leave it out; there the
     // chat offers the reply once it is open.
     ...(data.message_id && { actions: [{ action: "reply", title: "Reply" }] }),

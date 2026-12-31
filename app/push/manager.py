@@ -100,6 +100,8 @@ def _build_payload(data: dict, room_name: str | None = None) -> str:
             "url_hash": url_hash,
             # Lets the notification offer a reply to this message.
             "message_id": data.get("id"),
+            # Lets the app take the notification down once this has been read.
+            "received_at": data.get("received_at"),
         }
     )
 
@@ -151,6 +153,7 @@ class _Held:
     count: int = 0
     title: str = ""
     url_hash: str = ""
+    received_at: int | None = None
     task: asyncio.Task | None = None
 
 
@@ -185,6 +188,7 @@ class PushManager:
         held.count += 1
         info = json.loads(payload)
         held.title, held.url_hash = info.get("title", ""), info.get("url_hash", "")
+        held.received_at = info.get("received_at")
         if held.task is None:
             delay = CONVERSATION_COOLDOWN_SECONDS - (now - last)
             held.task = asyncio.create_task(self._flush_after(state_key, delay))
@@ -204,6 +208,7 @@ class PushManager:
                     "body": f"{held.count} more new {noun}",
                     "tag": f"meshcore-{state_key}-held-{int(self._last_sent[state_key])}",
                     "url_hash": held.url_hash,
+                    "received_at": held.received_at,
                 }
             )
         )

@@ -175,12 +175,14 @@ async def test_busy_conversation_is_summed_up_but_mentions_are_not_held(test_db)
         patch.object(push_module, "CONVERSATION_COOLDOWN_SECONDS", 1.5),
     ):
         for i, text in enumerate(["Al: one", "Al: two", "Al: three", "Al: N0CALL look"]):
-            await manager.dispatch_message({**msg, "id": i, "text": text})
+            await manager.dispatch_message({**msg, "id": i, "text": text, "received_at": 100 + i})
+        assert [d["received_at"] for d in delivered] == [100, 103]
         assert [d["body"] for d in delivered] == ["Al: one", "Al: N0CALL look"]
 
         await asyncio.sleep(2)
         assert delivered[-1]["body"] == "2 more new messages"
         assert delivered[-1]["title"] == "#local"
+        assert delivered[-1]["received_at"] == 102
 
 
 @pytest.mark.asyncio

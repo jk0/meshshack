@@ -1,3 +1,7 @@
+## [4.3.11] - 2026-12-30
+
+* Feature: a notification goes away once you have read its message, on that device or another. On Android the dot on the app's icon goes with it
+
 ## [4.3.10] - 2026-12-30
 
 * Bugfix: the app's icon on an iPhone or iPad Home Screen shows how many unread messages you have, in the chats that notify you. It goes down as you read them
