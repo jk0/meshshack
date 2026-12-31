@@ -67,6 +67,7 @@ describe('typed text survives updates', () => {
         onSaveAppSettings={vi.fn(async () => {})}
         onSetPrivateKey={vi.fn(async () => {})}
         onReboot={vi.fn(async () => {})}
+        onRefreshConfig={vi.fn(async () => {})}
         onDisconnect={vi.fn(async () => {})}
         onReconnect={vi.fn(async () => {})}
         onAdvertise={vi.fn(async () => {})}

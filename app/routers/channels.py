@@ -20,6 +20,7 @@ from app.models import (
     ChannelUnreadSummaryResponse,
 )
 from app.packet_processor import create_message_from_decrypted
+from app.radio_sync import refresh_channel_slots
 from app.region_resolver import packet_region
 from app.region_scope import parse_override_input
 from app.repository import (
@@ -30,7 +31,12 @@ from app.repository import (
 )
 from app.services.ollama_summary import MAX_MESSAGES_FOR_SUMMARY, summarize_channel_messages
 from app.services.read_state import mark_conversation_unread
-from app.websocket import broadcast_event, broadcast_read_state, broadcast_success
+from app.websocket import (
+    broadcast_event,
+    broadcast_read_state,
+    broadcast_success,
+    spawn_background,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/channels", tags=["channels"])
@@ -251,15 +257,14 @@ async def get_channel_detail(key: str) -> ChannelDetail:
 async def create_channel(request: CreateChannelRequest) -> Channel:
     """Create a channel in the database.
 
-    Channels are NOT pushed to radio on creation. They are loaded to the radio
-    automatically when sending a message (see messages.py send_channel_message).
+    The channel is loaded into a radio slot in the background if one is available,
+    and otherwise when sending a message (see messages.py send_channel_message).
     """
     requested_name = request.name
     key_hex, channel_name, is_hashtag = _derive_channel_identity(requested_name, request.key)
 
     logger.info("Creating channel %s: %s (hashtag=%s)", key_hex, channel_name, is_hashtag)
 
-    # Store in database only - radio sync happens at send time
     await ChannelRepository.upsert(
         key=key_hex,
         name=channel_name,
@@ -272,6 +277,7 @@ async def create_channel(request: CreateChannelRequest) -> Channel:
         raise HTTPException(status_code=500, detail="Channel was created but could not be reloaded")
 
     _broadcast_channel_update(stored)
+    spawn_background(refresh_channel_slots())
     return stored
 
 
@@ -325,6 +331,9 @@ async def bulk_create_hashtag_channels(
             )
             decrypt_started = True
             response.status_code = status.HTTP_202_ACCEPTED
+
+    if created_channels:
+        spawn_background(refresh_channel_slots())
 
     message = (
         f"Created {len(created_channels)} room{'s' if len(created_channels) != 1 else ''}"
@@ -476,8 +485,8 @@ async def set_channel_path_hash_mode_override(
 async def delete_channel(key: str) -> dict:
     """Delete a channel from the database by key.
 
-    Note: This does not clear the channel from the radio. The radio's channel
-    slots are managed separately (channels are loaded temporarily when sending).
+    Its radio slot is cleared in the background. If the radio is disconnected at the
+    time, the next connect imports the channel again and it has to be deleted again.
     """
     if is_public_channel_key(key):
         raise HTTPException(
@@ -488,5 +497,6 @@ async def delete_channel(key: str) -> dict:
     await ChannelRepository.delete(key)
 
     broadcast_event("channel_deleted", {"key": key})
+    spawn_background(refresh_channel_slots())
 
     return {"status": "ok"}

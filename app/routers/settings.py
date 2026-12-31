@@ -585,6 +585,11 @@ async def toggle_favorite(request: FavoriteRequest) -> FavoriteToggleResponse:
         await ChannelRepository.set_favorite(request.id, new_value)
         logger.info("%s channel favorite: %s", "Added" if new_value else "Removed", request.id[:12])
         updated = await ChannelRepository.get_by_key(request.id)
+        # Favorites get a radio slot first
+        if new_value:
+            from app.radio_sync import refresh_channel_slots
+
+            spawn_background(refresh_channel_slots())
 
     # Shown in other open tabs too; nothing was heard, so integrations are not told.
     if updated:

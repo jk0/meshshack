@@ -1,3 +1,8 @@
+## [4.3.12] - 2026-12-30
+
+* Bugfix: long channel messages (about 140 characters or more, including the sender name) no longer go missing. MeshShack now keeps your channels loaded on the radio, favorites first, up to the number of slots the radio has. These messages show no path or signal
+* Feature: Settings > Radio has a console for the radio MeshShack is connected to, for settings the page does not show, such as duty cycle, receive gain, GPS and screen options. It needs companion firmware 1.18 or newer
+
 ## [4.3.11] - 2026-12-30
 
 * Feature: a notification goes away once you have read its message, on that device or another. On Android the dot on the app's icon goes with it

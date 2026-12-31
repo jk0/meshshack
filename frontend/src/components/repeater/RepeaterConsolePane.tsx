@@ -14,12 +14,14 @@ export function ConsolePane({
   loading,
   onSend,
   suggestion,
+  docsUrl = 'https://docs.meshcore.io/cli_commands/',
 }: {
   history: Array<{ command: string; response: string; timestamp: number; outgoing: boolean }>;
   loading: boolean;
   onSend: (command: string) => Promise<void>;
   /** A command to put in the input (not send); a new `nonce` puts it there again. */
   suggestion?: { command: string; nonce: number } | null;
+  docsUrl?: string;
 }) {
   const [input, setInput] = useState('');
   // -1 = editing the live input; 0+ = index into sentCommands (most recent first)
@@ -89,7 +91,7 @@ export function ConsolePane({
       <div className="px-3 py-2 bg-muted/50 border-b border-border flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">Console</h3>
         <a
-          href="https://docs.meshcore.io/cli_commands/"
+          href={docsUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-primary hover:underline"
@@ -122,7 +124,7 @@ export function ConsolePane({
           ref={inputRef}
           type="text"
           autoComplete="off"
-          // Repeater CLI commands are case-sensitive, so mobile keyboards must
+          // CLI commands are case-sensitive, so mobile keyboards must
           // not helpfully capitalise or correct them.
           autoCapitalize="none"
           autoCorrect="off"
