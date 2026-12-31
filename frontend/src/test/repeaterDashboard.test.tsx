@@ -277,6 +277,26 @@ describe('RepeaterDashboard', () => {
     expect(localStorage.getItem(storageKey)).toBe(null);
   });
 
+  it.each([
+    [true, 'Logged in as admin'],
+    [false, /^Logged in without admin rights/],
+    [null, null],
+  ])('says what a confirmed login may do (admin: %s)', (isAdmin, text) => {
+    mockHook.loggedIn = true;
+    mockHook.lastLoginAttempt = {
+      method: 'password',
+      outcome: 'confirmed',
+      summary: 'Login confirmed by the repeater.',
+      details: null,
+      heardBack: true,
+      isAdmin,
+      at: Date.now(),
+    };
+    render(<RepeaterDashboard {...defaultProps} />);
+    if (text) expect(screen.getByText(text)).toBeInTheDocument();
+    else expect(screen.queryByText(/^Logged in/)).not.toBeInTheDocument();
+  });
+
   it('shows pane error when fetch fails', () => {
     mockHook.loggedIn = true;
     mockHook.paneStates.status = { loading: false, attempt: 3, error: 'Timeout' };

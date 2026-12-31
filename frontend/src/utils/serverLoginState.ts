@@ -9,6 +9,8 @@ export type ServerLoginAttemptState =
       summary: string;
       details: string | null;
       heardBack: true;
+      /** Null when not known; false can also come from an old server that never says. */
+      isAdmin: boolean | null;
       at: number;
     }
   | {
@@ -60,6 +62,7 @@ export function buildServerLoginAttemptFromResponse(
       summary: `Login confirmed by ${target}.`,
       details: null,
       heardBack: true,
+      isAdmin: result.is_admin ?? null,
       at,
     };
   }

@@ -1,3 +1,8 @@
+## [4.3.13] - 2026-12-30
+
+* Feature: after you log in to a repeater or room server, MeshShack says whether you have admin rights there, and what will not load without them. The login response of the API has it too, as `is_admin`
+* Misc: security updates for frontend development tools (js-yaml, minimatch). They are not part of the app
+
 ## [4.3.12] - 2026-12-30
 
 * Bugfix: long channel messages (about 140 characters or more, including the sender name) no longer go missing. MeshShack now keeps your channels loaded on the radio, favorites first, up to the number of slots the radio has. These messages show no path or signal

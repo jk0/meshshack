@@ -18,6 +18,7 @@ import { AclPane } from './repeater/RepeaterAclPane';
 import { LppTelemetryPane } from './repeater/RepeaterLppTelemetryPane';
 import { ConsolePane } from './repeater/RepeaterConsolePane';
 import { RepeaterLogin } from './RepeaterLogin';
+import { ServerAccessNote } from './ServerAccessNote';
 import { useRememberedServerPassword } from '../hooks/useRememberedServerPassword';
 import {
   buildServerLoginAttemptFromError,
@@ -418,6 +419,7 @@ export function RoomServerPanel({
       outcome: 'confirmed',
       heardBack: true,
       details: null,
+      isAdmin: null,
     });
     setLoginError(null);
     saveLastSync(contact.public_key, Date.now());
@@ -615,7 +617,11 @@ export function RoomServerPanel({
               </div>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-4">
+          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            <ServerAccessNote
+              attempt={lastLoginAttempt}
+              limits="The ACL and most console commands need them."
+            />
             <div className="grid gap-3 xl:grid-cols-2">
               <TelemetryPane
                 data={paneData.status}

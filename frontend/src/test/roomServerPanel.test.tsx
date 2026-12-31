@@ -68,6 +68,13 @@ describe('RoomServerPanel', () => {
     expect(mockApi.roomLogin).not.toHaveBeenCalled();
   });
 
+  it('says in the tools whether the login has admin rights', async () => {
+    mockApi.roomLogin.mockResolvedValue({ ...okResult, is_admin: true });
+    render(<RoomServerPanel contact={roomContact} />);
+    fireEvent.click(await screen.findByLabelText('Show Tools'));
+    expect(await screen.findByText('Logged in as admin')).toBeInTheDocument();
+  });
+
   it('connects on open with a blank login and shows a cancellable spinner', async () => {
     let resolveLogin: (value: unknown) => void = () => {};
     mockApi.roomLogin.mockReturnValueOnce(new Promise((resolve) => (resolveLogin = resolve)));

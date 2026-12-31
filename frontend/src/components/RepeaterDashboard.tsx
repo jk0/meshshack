@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 import { Bell, Info, Route, Star, Trash2 } from 'lucide-react';
 import { DirectTraceIcon } from './DirectTraceIcon';
 import { RepeaterLogin } from './RepeaterLogin';
+import { ServerAccessNote } from './ServerAccessNote';
 import { ServerLoginStatusBanner } from './ServerLoginStatusBanner';
 import { useRememberedServerPassword } from '../hooks/useRememberedServerPassword';
 import { useRepeaterDashboard } from '../hooks/useRepeaterDashboard';
@@ -341,6 +342,10 @@ export function RepeaterDashboard({
               onRetryBlank={handleRepeaterGuestLogin}
               onReenterPassword={handleReenterPassword}
               blankRetryLabel="Retry Existing-Access Login"
+            />
+            <ServerAccessNote
+              attempt={lastLoginAttempt}
+              limits="Radio settings, the ACL, the actions and the console need them, so they may not load."
             />
             {/* Top row: Telemetry + Radio Settings | Node Info + Neighbors */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch">
